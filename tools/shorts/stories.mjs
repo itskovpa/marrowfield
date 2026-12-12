@@ -10,6 +10,7 @@ import { crossingPairs, inspectSurface, surfacesCross } from '../../src/geometry
 import { createStudio, ease, amber, mint, coral, paper, bone, orange, green } from './studio.mjs';
 import { skinStory } from './skin.mjs';
 import { tissueStory } from './tissue.mjs';
+import { anchorStory } from './anchors.mjs';
 
 const colors = { radius: orange, ulna: green, humerus: bone };
 const pose = (arm, bend, turn) => poseArm(arm, 'left', bend * radians, turn * radians);
@@ -17,6 +18,7 @@ const pose = (arm, bend, turn) => poseArm(arm, 'left', bend * radians, turn * ra
 export function createStory({ recipe, before, story, still }) {
   const session = readSession(recipe);
   const { arm, rig } = session;
+  if (story === 'anchors') return anchorStory(session);
   if (story === 'tissue') return tissueStory(session, still);
   if (story === 'skin') return skinStory(rig, still);
   if (story === 'body') return bodyStory(rig);
@@ -49,7 +51,7 @@ function passiveStory(studio, rig) {
     throw new Error('Check initial force and resting pose captions');
   }
   fiberTorque(fibers, release.angle[60], release.speed[60]);
-  if (fibers[0].tensionN <= 0 || fibers[1].tensionN || release.speed[75] <= 0) throw new Error('Expected front fiber rebound');
+  if (fibers[0].tensionN <= 0 || fibers[1].tensionN || release.speed[90] <= 0) throw new Error('Expected front fiber rebound');
   const bones = rig.arm.parts.filter(part => shaftIds.includes(part.id));
   return time => {
     studio.begin();

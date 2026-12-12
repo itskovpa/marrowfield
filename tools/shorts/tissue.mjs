@@ -23,7 +23,7 @@ function study(session, render, arm) {
   const layer = new OffscreenCanvas(720, 1480), raster = createRaster(layer);
   const frames = framesAt(session);
   const layers = [['bones', 'Skeleton', '206 proxy bones'], ['ligaments', 'Ligaments', 'Gold under tension'],
-    ['muscles', 'Muscle & tendon', `${focus.muscles[0].force[frame].toFixed(0)} N flexor tension`],
+    ['muscles', 'Muscle & tendon', `${focus.muscles[0].force[frame].toFixed(0)} N biceps tension`],
     ['fascia', 'Fascia', 'Gold shows motion'], ['skin', 'Coupled skin', '14 simplified joints']];
   for (const [index, [name, title, caption]] of layers.entries()) {
     const detail = index > 0 && index < 4;
@@ -73,7 +73,7 @@ export function tissueStory(session, still) {
     view.paint();
     if (time < 3) return studio.finish(time, '06', 'Inside the elbow', ['Ligaments only pull.', 'Gold means tension.'], amber);
     if (time < 6) return studio.finish(time, '06', 'Muscles pull', [`${recipe.field.downN} N load at the palm.`,
-      `${focus.muscles[0].force[frame].toFixed(0)} N in the flexor.`], coral);
+      `${focus.muscles[0].force[frame].toFixed(0)} N in the biceps.`], coral);
     if (time < 9) return studio.finish(time, '06', 'Fascia shifts', ['Muscle volume stays fixed.', 'Gold shows tissue motion.'], mint);
     return studio.finish(time, '06', 'Skin follows', ['14 simplified joints.', 'No motor on the elbow.'], mint);
   };

@@ -8,7 +8,7 @@ const cross = (first, second) => [
   first[0] * second[1] - first[1] * second[0],
 ];
 
-function pierces(points, [origin, second, third]) {
+function pierces(points, [origin, second, third], witness) {
   const edge = delta(second, origin), side = delta(third, origin);
   for (let index = 0; index < 3; index++) {
     const start = points[index];
@@ -23,7 +23,10 @@ function pierces(points, [origin, second, third]) {
     const across = dot(direction, perpendicular) / determinant;
     if (across < 0 || along + across > 1) continue;
     const fraction = dot(side, perpendicular) / determinant;
-    if (fraction > 1e-7 && fraction < 1 - 1e-7) return true;
+    if (fraction > 1e-7 && fraction < 1 - 1e-7) {
+      if (witness) for (let axis = 0; axis < 3; axis++) witness[axis] = start[axis] + fraction * direction[axis];
+      return true;
+    }
   }
   return false;
 }
@@ -58,13 +61,13 @@ export function inspectSurface({ positions, indices }, matrix) {
   return { ...bounds(vertices), faces };
 }
 
-export function surfacesCross(first, second) {
+export function surfacesCross(first, second, witness) {
   if (!overlaps(first, second)) return false;
   for (const face of first.faces) {
     if (!overlaps(face, second)) continue;
     for (const other of second.faces) {
       if (!overlaps(face, other)) continue;
-      if (pierces(face.points, other.points) || pierces(other.points, face.points)) return true;
+      if (pierces(face.points, other.points, witness) || pierces(other.points, face.points, witness)) return true;
     }
   }
   return false;

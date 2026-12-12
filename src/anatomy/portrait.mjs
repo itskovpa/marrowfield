@@ -27,8 +27,9 @@ function face(across, height, row = section(height)) {
   const distance = Math.abs(across);
   const feature = (center, level, radius, length) => bell((distance - center) / radius) * bell((height - level) / length);
   const curve = Math.max(0, 1 - (across / width) ** 2) ** 0.37;
-  const orbit = 8 * feature(33, 1665, 27, 8) - 7 * feature(32, 1648, 21, 12) + 8 * feature(44, 1624, 21, 19);
-  const nose = 16 * feature(0, 1632, 10, 28) + 16 * feature(0, 1615, 12, 11) + 10 * feature(12, 1610, 6, 6);
+  const orbit = 8 * feature(33, 1665, 27, 8) - 7 * feature(32, 1648, 21, 12) + 8 * feature(44, 1624, 21, 19)
+    + 19 * feature(64, 1626, 17, 29);
+  const nose = 21 * feature(0, 1635, 15, 30) + 16 * feature(0, 1615, 12, 11) + 10 * feature(12, 1610, 6, 6);
   const lips = 5 * feature(0, 1585, 25, 16) + 3 * feature(7, 1586, 13, 4) + 4 * feature(0, 1578, 16, 5);
   return (back + front) / 2 + curve * ((front - back) / 2 + orbit + nose + lips + 5 * feature(0, 1556, 22, 10));
 }
@@ -120,6 +121,7 @@ export function sculptHead(mesh, skin) {
     previous = loop;
   }
   mesh.cap(previous, [0, 1536, 66]);
+  const shellEnd = mesh.indices.length;
   for (const sign of [-1, 1]) {
     mesh.bind(`${sign > 0 ? 'left' : 'right'}:temporal`, 'head');
     mesh.color = skin;
@@ -130,4 +132,5 @@ export function sculptHead(mesh, skin) {
     eye(mesh, sign);
   }
   hairline(mesh);
+  return shellEnd;
 }

@@ -12,6 +12,7 @@ Capture a visible change while the earlier state is still reproducible. Make the
 | `04-passive.mp4` | The [passive elbow](workbench.md#passive-elbow) from `3162791` releases at 140°. The first 1.5 s replay at quarter speed with live tension in N. A second release at 72° stays still. | Lines show virtual straight paths, not measured ligament insertions. This is a gravity-free hinge with damping, not a medical model. |
 | `05-skin.mp4` | Wipe from the 206 bones to the [assembled surface](workbench.md#skin-preview) at the same pose and camera angle. Turn the head and replay the authored stride from two distances. | Visual joint blending, not active muscle, cloth or tissue physics. |
 | `06-tissue.mp4` | [Muscle lift](tissue.md) at half speed: elbow ligaments, tendon force under a 32 N palm load, fascia displacement, then the coupled character lowering both arms. | Reduced muscle groups and authored paths, not measured anatomy or balance. The readout is simulated tension, not a motion-capture measurement. |
+| `07-anchors.mp4` | The two modeled flexor insertions, a replay of the bend showing triceps leverage before and after wrapping, then fascia and coupled skin. | The triceps follows a geometric guide, not measured cartilage. Labels mark the procedural insertions. The angles and leverage come from this take. |
 
 Each cut is 12 seconds, portrait 1080 × 1920, 30 fps. The MP4s use H.264 with 4:2:0 color and AAC audio. Captions are part of the picture. The quiet tone cues are synthesized locally without music or recorded samples.
 
@@ -36,6 +37,9 @@ node tools/tissue.mjs --sweep
 node tools/shorts.mjs tissue --still
 node tools/shorts.mjs tissue --preview
 node tools/shorts.mjs tissue
+node tools/enclosure.mjs --full
+node tools/shorts.mjs anchors --preview
+node tools/shorts.mjs anchors
 ```
 
 `tissue --still` writes five matched-pose layers to `out/layers.png`. `skin --still` writes the earlier pose-only study to `out/character.png`. `--preview` writes a twelve-frame PNG contact sheet, replacing only the sheet. Review it before encoding. The MP4 command refuses to overwrite a previous cut. Archive that file first. The exact font rendering depends on the local browser and fonts.

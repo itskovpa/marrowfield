@@ -1,10 +1,9 @@
 import { measurePath } from './fiber.mjs';
+import { measureCylinder } from './wrap.mjs';
 
 export function measureMuscle(path, angle) {
-  if (path.wrapM) {
-    path.lengthM = path.straightM + path.wrapM * (path.arcRad + angle);
-    path.momentArmM = -path.wrapM;
-  } else measurePath(path, Math.cos(angle), Math.sin(angle));
+  if (path.wrap) measureCylinder(path, angle);
+  else measurePath(path, Math.cos(angle), Math.sin(angle));
 }
 
 export function createMuscle(path, maxN, radiusM, optimalAngle = 0) {

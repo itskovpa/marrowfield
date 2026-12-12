@@ -1,5 +1,4 @@
 import { identity } from '../geometry/frame.mjs';
-import { Surface } from '../geometry/surface.mjs';
 import { buildSkin } from '../anatomy/skin.mjs';
 import { buildTissue } from '../anatomy/tissue.mjs';
 import { chainRenderer } from './chains.mjs';
@@ -22,7 +21,7 @@ export function anatomyLayers(rig, contraction) {
       }
       if (layer !== 'fascia') return;
     }
-    const mesh = layer === 'base' ? Surface.updateNormals(skin.deform(frames)) : tissue.deform(frames, frame, layer);
+    const mesh = layer === 'base' ? skin.deform(frames) : tissue.deform(frames, frame, layer);
     if (!region) return draw(mesh, identity);
     const key = [...region].join(',');
     if (lastRegion !== key || lastIndices !== mesh.indices) {

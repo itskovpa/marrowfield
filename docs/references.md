@@ -1,6 +1,6 @@
 # External reference decisions · arm and motion
 
-Reviewed 2026-12-12. **Use measurements to challenge our model, not to replace it.** The renderer, procedural geometry, animation and solver still run with no third-party packages, network or external data files. Two identifier tables and six atlas meshes were inspected offline. No external geometry, recorded performance, biomechanics parameters or source code ship with the game.
+Reviewed 2026-12-12. **Use measurements to challenge our model, not to replace it.** The renderer, procedural geometry, animation and solver still run with no third-party packages, network or external data files. Two identifier tables and six atlas meshes were inspected offline. No external meshes, measurement files, recorded performances or third-party source code ship with the game.
 
 ## Use now
 
@@ -16,7 +16,29 @@ Use the [BodyParts3D 4.0 IS-A release](https://dbarchive.biosciencedbc.jp/en/bod
 
 These are projected bounds in two different rest poses, **not** registered lengths, joint gaps or an accuracy score. The proxy has greater vertical spans than this atlas. Its distal humeral width is similar, but the proximal ulna is particularly shallow in this window. A shift in which vertices fall inside the band can change that result. Treat this heavily reduced single adult male atlas as a coarse comparison, not cartilage geometry or population variation. Do not commit the files or report as a fixture.
 
-**Next calibration:** register one arm using shaft directions, segment lengths and joint centres. Fit low-dimensional shaft profiles; hold out epicondyles and styloids. Compare held-out landmark errors in mm, axis errors in degrees and the [crossing report](workbench.md#checking-for-intersections) against the current proxy. Do not fit and score the same landmarks. A static atlas cannot determine a moving joint path.
+**Shaft comparison.** The same command now also runs [transverse sections](../tools/sections.mjs). On each bone separately, intersect triangles at 20% and 80% of world vertical extent and use the line between the two bounding-box centers as a shaft direction. Align to +Y. Cut at 20–80% of the aligned extent, every 5% from inferior to superior. Average the projected diameter over 32 in-plane directions, without normalizing the diameters by length. This reduces sensitivity to roll. It cannot measure shape asymmetry, curvature, registration between bones or articular congruence.
+
+Changes to the BodyParts3D comparison: the six verified meshes supply the offline measurements only. The original procedural lofts were adjusted by hand using the seven left-arm stations at 10% spacing. Mean absolute diameter error at the six intervening stations, in mm, using the same evaluator on `48468f9` and the revised shapes:
+
+| Shaft | Left before → after | Right before → after |
+| --- | ---: | ---: |
+| Humerus | 1.280 → 0.225 | 1.297 → 0.245 |
+| Radius | 0.832 → 0.277 | 0.885 → 0.285 |
+| Ulna | 2.258 → 0.428 | 2.194 → 0.410 |
+
+These are interpolation checks in **one** reduced atlas. Right and left are not independent subjects. For the next calibration, register the arm as a unit and compare held-out epicondyles and styloids in mm, axis errors in degrees and the [crossing report](workbench.md#checking-for-intersections). A static atlas cannot determine a moving joint path.
+
+### Elbow leverage
+
+[Murray, Buchanan & Delp (2000), methods and table 2](https://nmbl.stanford.edu/publications/pdf/Murray2000.pdf) estimated moment arms from tendon excursion in ten cadaveric arms (nine for brachialis), at neutral forearm rotation. The modeled lift uses zero twist; the two neutral poses have not been registered. `node tools/tissue.mjs` measures the signed mean by dividing negative excursion by angular travel in radians, and estimates peak magnitude on a 1° grid. The comparison below uses absolute values in mm, converting the paper's cm. It compares our analytic curves to group summaries of filtered measurements.
+
+| Proxy / study comparator | Elbow interval | Model mean / peak | Study mean / peak |
+| --- | --- | ---: | ---: |
+| Biceps | 20–120° | 38.93 / 44.66 | 37 / 47 |
+| Brachialis | 20–120° | 24.45 / 27.92 | 21 / 26 |
+| Triceps | 30–120° | 19.87 / 23.59 | 20 / 23 |
+
+The comparison informed guide and insertion choices. It is not independent validation. Brachialis mean leverage is still high by 3.45 mm. Matching a mean and peak would not establish the curve, attachment sites, participant variation, tension, joint reactions or shoulder coupling. Compare a separate measured curve before claiming predictive motion.
 
 ### Solver and interchange: borrow questions, not implementations
 

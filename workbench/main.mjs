@@ -208,7 +208,7 @@ function restartRelease() {
 const layerNotes = {
   bones: 'Joint motion comes from opposing muscle forces. No motor drives this take.',
   ligaments: 'Gold fibers are in tension. Teal fibers are slack. Values show the load-side elbow.',
-  muscles: 'Red shows muscle groups, ivory shows tendons. Forces are for the load-side elbow.',
+  muscles: 'Red shows muscles, ivory shows tendons. Flexors combine biceps and brachialis on the load side.',
   fascia: 'Teal to gold shows fascia movement from 0 to 5 mm. Only modeled regions are covered.',
   skin: '14 simplified joints drive the pose. Fascia transfers muscle bulge to skin. Values show the load-side elbow.',
   base: 'Same joint angles, without tissue displacement. Compare with Coupled skin.',
@@ -359,7 +359,7 @@ function updateMotion(refit) {
   if (session.contraction) {
     const { muscles, passive } = session.contraction.focus;
     element('active-angle').textContent = `${degrees.toFixed(1)}°`;
-    element('flexor').textContent = `${muscles[0].force[frame].toFixed(0)} N`;
+    element('flexor').textContent = `${(muscles[0].force[frame] + muscles[2].force[frame]).toFixed(0)} N`;
     element('extensor').textContent = `${muscles[1].force[frame].toFixed(0)} N`;
     element('passive-torque').textContent = `${passive[frame].toFixed(2)} N·m`;
   }

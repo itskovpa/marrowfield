@@ -8,7 +8,7 @@ function footBones(region, stretch) {
   };
   joint('Talus', 98, 56, 5, 19, 16, 24);
   const heel = joint('Calcaneus', 102, 22, -15, 20, 17, 42);
-  heel.oval([101, 20, -35 * stretch], 17, 20, 22 * stretch, 16);
+  heel.oval([101, 23, -35 * stretch], 17, 16, 22 * stretch, 16);
   joint('Navicular', 82, 45, 50, 23, 12, 16);
   joint('Cuboid', 122, 28, 48, 14, 14, 22);
   joint('Medial cuneiform', 67, 37, 80, 11, 13, 16);

@@ -14,8 +14,10 @@ const preview = options.includes('--preview');
 const still = ['skin', 'tissue'].includes(story) && options.includes('--still');
 const path = options.find(option => option !== '--preview');
 const source = story === 'snapshot' && options[1] ? pathToFileURL(resolve(options[1]) + '/') : new URL('../', import.meta.url);
-const recipe = JSON.parse(await readFile(new URL(story === 'tissue' ? 'examples/muscle.json' : 'examples/lift.json', source), 'utf8'));
-const names = { arm: '01-arm', elbow: '02-elbow', body: '03-body', passive: '04-passive', skin: '05-skin', tissue: '06-tissue' };
+const active = ['tissue', 'anchors'].includes(story);
+const recipe = JSON.parse(await readFile(new URL(active ? 'examples/muscle.json' : 'examples/lift.json', source), 'utf8'));
+const names = { arm: '01-arm', elbow: '02-elbow', body: '03-body', passive: '04-passive', skin: '05-skin', tissue: '06-tissue',
+  anchors: '07-anchors' };
 const fps = 30, seconds = 12;
 
 if (story === 'snapshot' && path) {
@@ -31,7 +33,8 @@ if (story === 'snapshot' && path) {
   if (!preview && !still && existsSync(`${output}.mp4`)) throw new Error(`Archive ${output}.mp4 before rendering again`);
   const before = story === 'elbow' ? JSON.parse(await readFile(path, 'utf8')) : null;
   if (story === 'passive') execFileSync(process.execPath, ['tools/passive.mjs'], { stdio: 'inherit' });
-  if (story === 'tissue') execFileSync(process.execPath, ['tools/tissue.mjs'], { stdio: 'inherit' });
+  if (active) execFileSync(process.execPath, ['tools/tissue.mjs'], { stdio: 'inherit' });
+  if (story === 'anchors') execFileSync(process.execPath, ['tools/enclosure.mjs', '--sweep', '--panels'], { stdio: 'inherit' });
   if (story === 'elbow') {
     if (!Array.isArray(before?.parts)) throw new Error('Expected an elbow snapshot');
     execFileSync(process.execPath, ['tools/clearance.mjs', '--sweep'], { stdio: 'inherit' });
@@ -72,7 +75,7 @@ if (story === 'snapshot' && path) {
     await browser.close();
   }
 } else {
-  throw new Error('Usage: node tools/shorts.mjs snapshot <new.json> [trusted-checkout] | arm [--preview] | body [--preview] | passive [--preview] | skin [--still|--preview] | tissue [--still|--preview] | elbow <before.json> [--preview]');
+  throw new Error('Usage: node tools/shorts.mjs snapshot <new.json> [trusted-checkout] | arm [--preview] | body [--preview] | passive [--preview] | skin [--still|--preview] | tissue [--still|--preview] | anchors [--preview] | elbow <before.json> [--preview]');
 }
 
 function audio() {
@@ -80,7 +83,7 @@ function audio() {
   const samples = new Float32Array(rate * seconds);
   const cues = story === 'passive' ? [[0, 440], [0.68, 330], [1.07, 294], [1.91, 370], [3, 440], [4, 370],
     [5, 330], [6.3, 294], [7.3, 370], [8.6, 440], [9, 220], [9.18, 330], [9.36, 440], [10.8, 554]] :
-    ['body', 'skin', 'tissue'].includes(story) ? [[0, 220], [0.65, 330], [1.25, 440], [1.85, 554], [2.35, 660], [3, 294],
+    ['body', 'skin', 'tissue', 'anchors'].includes(story) ? [[0, 220], [0.65, 330], [1.25, 440], [1.85, 554], [2.35, 660], [3, 294],
     [3.55, 370], [4.1, 440], [4.65, 554], [6, 247], [7, 370], [8, 494], [9, 330], [9.6, 440], [10.2, 554], [10.8, 660]] :
     story === 'arm' ? [[0, 220], [2, 294], [2.4, 370], [2.8, 440], [5, 330], [5.45, 440],
     [5.9, 554], [6.15, 660], [6.4, 880], [8, 294], [10, 440]] : [[0, 220], [1.5, 165], [3, 165],

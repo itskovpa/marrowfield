@@ -16,7 +16,7 @@ Open `out/workbench.html` in a recent browser. **Muscle lift** opens on the asse
 
 Select **Forearm lift** for the original motor comparison and manual joint controls, or **Stride** for authored playback. **Save recipe** downloads JSON that **Open** can restore. See [controls, coordinate frames and limitations](docs/workbench.md).
 
-Run `node tools/tissue.mjs --sweep` to check the active chain, including disconnection tests. Run `node tools/character.mjs --sweep` to check the [procedural skin](docs/workbench.md#skin-preview) and write a static colored model to `out/character.glb`. Pass a saved JSON path to export another pose. No external models or runtime libraries are required.
+Run `node tools/tissue.mjs --sweep` to check the active chain, including disconnection tests. Run `node tools/enclosure.mjs --full` to check surface attachments and containment throughout the default lift. Run `node tools/character.mjs --sweep` to check the [procedural skin](docs/workbench.md#skin-preview) and write a static colored model to `out/character.glb`. Pass a saved JSON path to export another pose. No external models or runtime libraries are required.
 
 Choose **Passive elbow** and press Play to release the joint without a motor or gravity. Change the release angle, stiffness and slack, then watch the two virtual fibers take turns pulling. See the [experiment and controls](docs/workbench.md#passive-elbow) or run `node tools/passive.mjs --sweep` without the viewer.
 
@@ -42,6 +42,6 @@ To make a variation, copy [the recipe](examples/lift.json) to `out/variant.json`
 - [Working modes](AGENTS.md) — how to request autonomous, interactive, or steering work.
 - [Project memory](learning/README.md) — the current principles, why they exist, and what would change them.
 
-**Current scope:** gate 1 in progress, with a working reduced experiment through skin. Fourteen pitch coordinates use 52 virtual ligament fibers and 28 contractile units. The lift is not whole-body dynamics: joints lack coupled inertia and contact, and the head, hands and feet lack individual muscle sets. Some bones intersect the envelope. Measured attachments, containment, balance and automatic fidelity selection remain open.
+**Current scope:** gate 1 in progress, with a working reduced experiment through skin. Fourteen pitch coordinates use 52 ligament fibers and 30 contractile units. Their endpoints are attached to generated bone triangles, not measured insertion footprints. See the [shaft and leverage comparisons](docs/references.md) and [limits of the containment check](docs/tissue.md#enclosure). The model lacks coupled inertia, articular contact, balance, individual face and digit actuation and automatic fidelity selection.
 
 This is a game-development project, not a medical model. Body proportions and mechanical properties start as explicit, editable approximations. The plan distinguishes those approximations from anatomy still to be researched and validated.

@@ -38,7 +38,7 @@ export function recordContraction({ rig, lift, recipe }, rate = 960, chains = bu
     const lean = elbow && chains.find(item => item.key === 'lean').angle;
     const reach = elbow && chains.find(item => item.key === 'reach' && item.side === chain.side).angle;
     const wrist = elbow && chains.find(item => item.key === 'wrist' && item.side === chain.side).angle;
-    const capacity = muscles[0].maxN * muscles[0].path.momentArmM;
+    const capacity = muscles.reduce((sum, unit) => sum + unit.maxN * Math.max(0, unit.path.momentArmM), 0);
     const gain = Math.min(1.75, 380 * hinge.inertiaKgM2 / capacity);
     const damping = 1.4 * Math.sqrt(gain * hinge.inertiaKgM2 / capacity);
     const drag = hinge.inertiaKgM2 * 6;
@@ -53,10 +53,9 @@ export function recordContraction({ rig, lift, recipe }, rate = 960, chains = bu
       const brace = 0.025 + 0.04 * (clip.angle[frame] - clip.angle[0]);
       const passive = fiberTorque(chain.fibers, state.angle, state.speed);
       let torque = 0;
-      for (let index = 0; index < muscles.length; index++) {
-        const unit = muscles[index];
+      for (const unit of muscles) {
         measureMuscle(unit.path, state.angle);
-        const stimulus = brace + Math.max(0, index ? -command : command);
+        const stimulus = brace + Math.max(0, unit.path.momentArmM < 0 ? -command : command);
         if (tick) torque += stepMuscle(unit, drive * Math.min(1, stimulus), dt);
         if (!sample) {
           unit.length[frame] = unit.lengthM;

@@ -47,23 +47,31 @@ export function chainRenderer(scale) {
     if (layer === 'ligaments') return;
     for (const unit of muscles) {
       const { path } = unit;
-      const start = path.fixed, end = path.tangent ?? transform(rotation, path.moving);
+      const start = path.fixed, insertion = transform(rotation, path.moving);
+      const wrapped = path.wrap && angle > path.wrap.onset;
+      const end = wrapped ? path.wrap.contact(angle, 0) : insertion;
       const axis = end.map((value, index) => value - start[index]);
       const length = Math.hypot(...axis), contractile = unit.length[frame];
       const point = distance => start.map((value, index) => value + distance * axis[index] / length);
       const offset = Math.min(0.06 * length, Math.max(0, length - contractile));
       const activation = unit.activity[frame];
-      strand(draw, parent, start, end, 0.0045 * scale, tendon, id);
+      const radius = Math.min(0.003 * scale, 0.2 * unit.radiusM);
+      strand(draw, parent, unit.origin.point, start, radius, tendon, id);
+      strand(draw, parent, start, end, radius, tendon, id);
+      if (path.moving !== unit.insertion.point) {
+        strand(draw, parent, end, transform(rotation, unit.insertion.point), radius, tendon, id);
+      }
       belly(draw, parent, point(offset), point(offset + contractile), bellyRadius(unit, contractile),
         [186 + 100 * activation, 63 + 80 * activation, 53 + 22 * activation], id);
-      if (path.wrapM) {
+      if (wrapped) {
         let last = end;
-        for (let index = 1; index <= 12; index++) {
-          const arc = index / 12 * (path.arcRad + angle);
-          const next = [0, -path.wrapM * Math.sin(arc), -path.wrapM * Math.cos(arc)];
-          strand(draw, parent, last, next, 0.0045 * scale, tendon, id);
+        const segments = Math.ceil(8 * (angle - path.wrap.onset));
+        for (let index = 1; index <= segments; index++) {
+          const next = path.wrap.contact(angle, index / segments);
+          strand(draw, parent, last, next, radius, tendon, id);
           last = next;
         }
+        strand(draw, parent, last, insertion, radius, tendon, id);
       }
     }
   };

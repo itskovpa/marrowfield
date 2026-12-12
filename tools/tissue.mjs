@@ -22,25 +22,41 @@ const difference = (first, second) => peak(first.map((value, index) => value - s
 
 function geometricLength(path, hinge, angle) {
   const rotation = rotate(hinge.axis, angle, hinge.pivot);
-  const end = path.tangent ?? transform(rotation, path.moving);
-  const distance = Math.hypot(...path.fixed.map((value, axis) => value - end[axis]));
-  if (!path.wrapM) return distance;
-  const insertion = transform(rotate(hinge.axis, path.arcRad), end);
-  const moved = transform(rotation, insertion);
-  return distance + path.wrapM * Math.atan2(-moved[1], -moved[2]);
+  const end = transform(rotation, path.moving);
+  const distance = (first, second) => Math.hypot(...first.map((value, axis) => value - second[axis]));
+  if (!path.wrap || angle <= path.wrap.onset) return distance(path.fixed, end);
+  const entry = path.wrap.contact(angle, 0), exit = path.wrap.contact(angle, 1);
+  const angular = 2 * Math.asin(Math.hypot(entry[1] - exit[1], entry[2] - exit[2]) / (2 * path.wrap.radiusM));
+  return distance(path.fixed, entry) + Math.hypot(entry[0] - exit[0], angular * path.wrap.radiusM) + distance(exit, end);
 }
 
 function checkPaths({ chains }) {
   for (const { hinge, muscles, angle, torque, key } of chains) {
     for (const [index, unit] of muscles.entries()) {
       const { path, restM, radiusM } = unit;
+      if (path.wrap) {
+        const { onset, radiusM: radius, contact } = path.wrap;
+        assert(onset > hinge.minRad && onset < hinge.maxRad);
+        const delta = 1e-8;
+        measureMuscle(path, onset - delta);
+        const { lengthM, momentArmM } = path;
+        measureMuscle(path, onset + delta);
+        assert(Math.abs(path.lengthM - lengthM) < 1e-8 && Math.abs(path.momentArmM - momentArmM) < 1e-8);
+        for (const bend of [onset, (onset + hinge.maxRad) / 2, hinge.maxRad]) {
+          const end = transform(rotate(hinge.axis, bend, hinge.pivot), path.moving);
+          for (const [site, tip] of [[contact(bend, 0), path.fixed], [contact(bend, 1), end]]) {
+            assert(Math.abs(Math.hypot(site[1], site[2]) - radius) < 1e-10);
+            assert(Math.abs(site[1] * (tip[1] - site[1]) + site[2] * (tip[2] - site[2])) < 1e-10);
+          }
+        }
+      }
       for (let sample = 0; sample <= 50; sample++) {
         const value = hinge.minRad + (hinge.maxRad - hinge.minRad) * sample / 50;
         const step = 1e-5;
         const slope = (geometricLength(path, hinge, value + step) - geometricLength(path, hinge, value - step)) / (2 * step);
         measureMuscle(path, value);
         assert(Math.abs(path.momentArmM + slope) < 1e-8, `${key} path derivative`);
-        assert(index ? path.momentArmM < 0 : path.momentArmM > 0, `${key} antagonist direction`);
+        assert(index === 1 ? path.momentArmM < 0 : path.momentArmM > 0, `${key} antagonist direction`);
       }
       for (const [sample, length] of unit.length.entries()) {
         measureMuscle(path, angle[sample]);
@@ -70,6 +86,17 @@ assert.equal(session.lift.steps, 0);
 assert.equal(chains.length, 14);
 assert.equal(chains.reduce((count, item) => count + item.fibers.length, 0), 52);
 checkPaths(contraction);
+for (const { name, path } of focus.muscles) {
+  const length = degrees => geometricLength(path, focus.hinge, degrees * radians);
+  const start = name === 'Triceps' ? 30 : 20;
+  const mean = (length(start) - length(120)) * 1000 / ((120 - start) * radians);
+  let maximum = 0;
+  for (let degree = start; degree <= 120; degree++) {
+    measureMuscle(path, degree * radians);
+    maximum = Math.max(maximum, Math.abs(path.momentArmM) * 1000);
+  }
+  console.log(`${name} (${start}–120°): ${mean.toFixed(2)} mm mean signed lever, ${maximum.toFixed(2)} mm peak magnitude`);
+}
 const error = checkRate(session);
 assert(error < 0.15);
 const repeat = readSession(JSON.parse(JSON.stringify(recipe)));
@@ -142,7 +169,7 @@ if (process.argv.includes('--sweep')) {
     render((mesh, matrix) => {
       if (mesh.name === 'Belly') bellies.push(inspectSurface(mesh, matrix));
     }, frames, sample, 'muscles');
-    assert.equal(bellies.length, 28);
+    assert.equal(bellies.length, 30);
     for (const layer of ['fascia', 'skin']) {
       const outer = inspectSurface(tissue.deform(frames, sample, layer), identity);
       for (const [index, muscle] of bellies.entries()) {

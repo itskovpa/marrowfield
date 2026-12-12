@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildArm, shaftIds } from '../src/anatomy/arm.mjs';
 import { buildBody } from '../src/anatomy/body.mjs';
+import { diameters } from './sections.mjs';
 
 const directory = process.argv[2];
 if (!directory) throw new Error('Usage: node tools/atlas.mjs <BodyParts3D IS-A directory> [--profiles]');
@@ -56,7 +57,20 @@ async function compareProfile(bone, part) {
   for (let offset = 0; offset < part.positions.length; offset += 3) {
     proxy.push(Array.from(part.positions.subarray(offset, offset + 3), value => value * 1000));
   }
-  return { atlas: profileMm(atlas, bone.id), proxy: profileMm(proxy, bone.id) };
+  const indices = lines.filter(line => line.startsWith('f ')).flatMap(line => {
+    const face = line.trim().split(/\s+/).slice(1).map(token => Number(token.split('/')[0]) - 1);
+    if (face.length !== 3 || !face.every(index => atlas[index])) throw new Error(`Unexpected face in ${file}`);
+    return face;
+  });
+  const fractions = Array.from({ length: 13 }, (_, index) => (4 + index) / 20);
+  const reference = diameters(atlas, indices, fractions), model = diameters(proxy, part.indices, fractions);
+  const errors = model.map((value, index) => Math.abs(value - reference[index]));
+  const mean = values => values.reduce((total, value) => total + value, 0) / values.length;
+  const round = value => Number(value.toFixed(3));
+  return { atlas: profileMm(atlas, bone.id), proxy: profileMm(proxy, bone.id),
+    shaft: { fractions, reference: reference.map(round), model: model.map(round),
+      calibrationMAE: round(mean(errors.filter((_, index) => !(index % 2)))),
+      intermediateMAE: round(mean(errors.filter((_, index) => index % 2))) } };
 }
 
 const ordinal = { Thumb: 'first', Index: 'second', Middle: 'third', Ring: 'fourth', Little: 'fifth' };
@@ -101,7 +115,7 @@ console.log(JSON.stringify({
   attribution: 'BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International',
   license: 'https://creativecommons.org/licenses/by/4.0/',
   changes: 'Selected and joined upper-limb identifiers from the IS-A tables with Marrowfield bone IDs and sides.' +
-    (profiles ? ' Mapped OBJ vertices to (X,Z,-Y) mm; measured vertical span and width/depth within the elbow-end 10% of vertical span.' : ''),
+    (profiles ? ' Mapped OBJ vertices to (X,Z,-Y) mm; measured vertical and elbow-end bounds and aligned shaft diameters.' : ''),
   sha256: hashes,
   bones: [...requested.values()],
 }, null, 2));

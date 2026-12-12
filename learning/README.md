@@ -13,7 +13,7 @@ This is the small, current set of rules to load before work. Evidence lives in [
 | [L007](decisions.md#l007) | Refining joint surfaces | Test actual transformed meshes, not just projected silhouettes or aligned pivots. | [Crossing probes](../docs/workbench.md#checking-for-intersections) on both sides. |
 | [L008](decisions.md#l008) | Making a visible development change | Preserve the before state and make a short, annotated vertical clip at the milestone. Keep media local for review. | [Clip workflow](../docs/shorts.md#next-milestone): check claims, muted playback and encoded files. |
 | [L009](decisions.md#l009) | Expanding a rig | Separate shared shape IDs from side-specific pose and selection IDs. Validate the composed skeleton, not only individual limbs. | `node tools/body.mjs --sweep` and a mirrored edit round trip. |
-| [L010](decisions.md#l010) | Binding a visible surface | Distinguish visual deformation from tissue mechanics. Check topology and posed silhouettes separately. | `node tools/character.mjs --sweep` plus [multi-view pose checks](../docs/workbench.md#skin-preview). |
+| [L010](decisions.md#l010) | Binding a visible surface | Check topology, enclosure and tissue response separately. Distinguish mesh attachment from measured anatomy. | `node tools/character.mjs --sweep`, `node tools/enclosure.mjs --full` and [multi-view pose checks](../docs/workbench.md#skin-preview). |
 | [L011](decisions.md#l011) | Interpreting a downstream milestone | Build through its prerequisites in order. Never substitute the appearance of the endpoint for the mechanisms underneath. | Trace an input to the final output and interrupt each coupling. Report coverage and missing links explicitly. |
 
 ## Updating the memory
