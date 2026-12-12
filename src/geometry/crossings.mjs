@@ -69,13 +69,17 @@ export function segmentCrosses(start, end, surface) {
   return surface.faces.some(face => overlaps(box, face) && pierces(points, face.points));
 }
 
+export function facesCross(first, second, witness) {
+  return pierces(first.points, second.points, witness) || pierces(second.points, first.points, witness);
+}
+
 export function surfacesCross(first, second, witness) {
   if (!overlaps(first, second)) return false;
   for (const face of first.faces) {
     if (!overlaps(face, second)) continue;
     for (const other of second.faces) {
       if (!overlaps(face, other)) continue;
-      if (pierces(face.points, other.points, witness) || pierces(other.points, face.points, witness)) return true;
+      if (facesCross(face, other, witness)) return true;
     }
   }
   return false;

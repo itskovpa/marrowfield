@@ -1,7 +1,8 @@
 import { buildArm, poseArm, shaftIds } from '../src/anatomy/arm.mjs';
 import { buildBody } from '../src/anatomy/body.mjs';
-import { identity, transform } from '../src/geometry/frame.mjs';
+import { compose, identity, rotate, transform } from '../src/geometry/frame.mjs';
 import { inspectSurface, surfacesCross } from '../src/geometry/crossings.mjs';
+import { surfaceGap } from '../src/geometry/proximity.mjs';
 import { attach } from '../src/geometry/attachment.mjs';
 import { centers } from './sections.mjs';
 
@@ -24,12 +25,12 @@ function normal(first, second) {
   }));
 }
 
-export function armFrame(shafts) {
+export function armFrame(shafts, transverse) {
   const [upper, radial, ulnar] = shafts.map(mean);
   const lower = mean([radial, ulnar]);
   const origin = mean([upper, lower]);
   const up = normalized(difference(upper, lower));
-  const forward = normal(difference(radial, ulnar), up);
+  const forward = normal(transverse ?? difference(radial, ulnar), up);
   const lateral = normal(up, forward);
   return point => {
     const local = difference(point, origin);
@@ -46,20 +47,32 @@ export function pointsMm(part, frame) {
   return points;
 }
 
+export function trialFrames(arm, side, bend, turn, carry = 0) {
+  const frames = poseArm(arm, side, bend, turn);
+  if (!carry) return frames;
+  const tilt = rotate([0, 0, 1], carry);
+  frames.ulna = compose(frames.ulna, tilt);
+  frames.radius = compose(frames.ulna, rotate(arm.rotation.axis, turn, arm.rotation.pivot));
+  return frames;
+}
+
 function generator(body) {
   const arm = buildArm(buildBody(body));
   arm.origin = [0, 0, 0];
   const bones = arm.parts.filter(part => shaftIds.includes(part.id));
-  return (manualDeg = 0, turnDeg = 0) => {
-    const frames = poseArm(arm, 'left', manualDeg * Math.PI / 180, turnDeg * Math.PI / 180);
-    return Object.fromEntries(bones.map(part => [part.id, { points: pointsMm(part, frames[part.frame]), indices: part.indices }]));
+  const radians = Math.PI / 180;
+  const humerus = { points: pointsMm(bones[0]), indices: bones[0].indices };
+  return (manualDeg = 0, turnDeg = 0, carryDeg = 0) => {
+    const frames = trialFrames(arm, 'left', manualDeg * radians, turnDeg * radians, carryDeg * radians);
+    return Object.fromEntries(bones.map(part => [part.id, part.id === 'humerus' ? humerus :
+      { points: pointsMm(part, frames[part.frame]), indices: part.indices }]));
   };
 }
 
-function align(arm, trim) {
+function align(arm, trim, transverse) {
   const stations = Array.from({ length: 5 }, (_, index) => trim + index * (1 - 2 * trim) / 4);
   const cuts = shaftIds.map(id => centers(arm[id].points, arm[id].indices, stations));
-  const project = armFrame(cuts);
+  const project = armFrame(cuts, transverse);
   return { project, samples: cuts.flat().map(project) };
 }
 
@@ -102,18 +115,55 @@ export function elbowSpacing(arm) {
     const lower = surface(id);
     const crossing = surfacesCross(humerus.shape, lower.shape);
     const gapMm = crossing ? null : round(Math.min(nearest(humerus, lower), nearest(lower, humerus)));
-    return [id, { crossing, gapMm }];
+    const closest = surfaceGap(humerus.shape, lower.shape);
+    return [id, { crossing, gapMm, surfaceMm: round(closest.distance), feature: closest.kind }];
   }));
 }
 
-function compare(model, reference, trim) {
-  const fitted = align(model, trim), target = align(reference, trim);
+function compare(model, reference, trim, transverse) {
+  const fitted = align(model, trim, transverse), target = align(reference, trim, transverse);
   const actual = features(model, fitted.project), expected = features(reference, target.project);
   const axis = ends => normalized(difference(ends.lateral, ends.medial));
   const cosine = dot(axis(actual), axis(expected));
   return { shaftRmsMm: round(shaftError(fitted, target)),
     endsMm: Object.fromEntries(Object.keys(actual).map(key => [key, round(distance(actual[key], expected[key]))])),
     epicondylarLineDeg: round(Math.acos(Math.max(-1, Math.min(1, cosine))) * 180 / Math.PI) };
+}
+
+function poseSearch(pose, target, trim, transverse, tilt) {
+  let best = Infinity, manualDeg = 0, turnDeg = 0, carryDeg = 0;
+  function trial(bend, turn, carry) {
+    if (bend < 0 || bend > 30 || turn < 0 || turn > 125 || carry < 0 || carry > 24) return;
+    const error = shaftError(align(pose(bend, turn, carry), trim, transverse), target);
+    if (error >= best) return;
+    best = error;
+    manualDeg = bend;
+    turnDeg = turn;
+    carryDeg = carry;
+  }
+  for (let bend = 0; bend <= 30; bend += 5) {
+    for (let turn = 0; turn <= 125; turn += 5) {
+      for (let carry = 0; carry <= (tilt ? 24 : 0); carry += 4) trial(bend, turn, carry);
+    }
+  }
+  const coarseBend = manualDeg, coarseTurn = turnDeg, coarseCarry = carryDeg;
+  for (let bend = coarseBend - 3; bend <= coarseBend + 3; bend++) {
+    for (let turn = coarseTurn - 3; turn <= coarseTurn + 3; turn++) {
+      for (let delta = tilt ? -2 : 0; delta <= (tilt ? 2 : 0); delta++) trial(bend, turn, coarseCarry + delta);
+    }
+  }
+  return { manualDeg, turnDeg, carryDeg };
+}
+
+function fixedAxisStudy(initial, pose, reference, trim) {
+  const lateral = [1, 0, 0], target = align(reference.left, trim, lateral);
+  const evaluate = model => ({ left: compare(model, reference.left, trim, lateral), right: compare(model, reference.right, trim, lateral) });
+  function trial(tilt) {
+    const angles = poseSearch(pose, target, trim, lateral, tilt);
+    const candidate = pose(angles.manualDeg, angles.turnDeg, angles.carryDeg);
+    return { ...angles, ...evaluate(candidate), elbow: elbowSpacing(candidate) };
+  }
+  return { before: evaluate(initial), fitted: trial(false), tilted: trial(true) };
 }
 
 export function fitArm(body, reference) {
@@ -138,25 +188,11 @@ export function fitArm(body, reference) {
     }
   }
   const pose = generator(fitted), updated = pose();
-  let manualDeg = 0, turnDeg = 0;
-  function trial(bend, turn) {
-    if (bend < 0 || bend > 30 || turn < 0 || turn > 125) return;
-    const error = shaftError(align(pose(bend, turn), trim), target);
-    if (error >= best) return;
-    best = error;
-    manualDeg = bend;
-    turnDeg = turn;
-  }
-  for (let bend = 0; bend <= 30; bend += 5) {
-    for (let turn = 0; turn <= 125; turn += 5) trial(bend, turn);
-  }
-  const coarseBend = manualDeg, coarseTurn = turnDeg;
-  for (let bend = coarseBend - 3; bend <= coarseBend + 3; bend++) {
-    for (let turn = coarseTurn - 3; turn <= coarseTurn + 3; turn++) trial(bend, turn);
-  }
+  const { manualDeg, turnDeg } = poseSearch(pose, target, trim);
   const posed = pose(manualDeg, turnDeg);
   const report = side => ({ before: compare(initial, reference[side], trim), after: compare(updated, reference[side], trim),
     posed: compare(posed, reference[side], trim), alternateFrame: compare(posed, reference[side], 0.30) });
   return { body: fitted, manualDeg, turnDeg, left: report('left'), right: report('right'),
+    fixedAxis: fixedAxisStudy(initial, pose, reference, trim),
     elbow: { generated: elbowSpacing(posed), left: elbowSpacing(reference.left), right: elbowSpacing(reference.right) } };
 }

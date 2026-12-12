@@ -40,6 +40,8 @@
 
 **Experiment · 2026-12-12 · geometric fit.** [Registering the arm as one unit](../docs/references.md#whole-arm-registration) reduced right shaft-center RMS from 22.46 to 6.92 mm, but the direction between the humeral end features diverged by 32.21° instead of 5.08°. Both variants passed the crossing grid. Keep the fit objective separate from independent end-feature and contact checks. Do not select a new rest pose on shaft error alone.
 
+**Experiment · 2026-12-12 · clearance.** A fixed lateral convention and an extra 13° forearm tilt reduced all four end errors while introducing a humerus–radius crossing. The closest humerus–ulna pair in each atlas arm was edge–edge, missed by the vertex-only estimate. Use `node tools/proximity.mjs` and the [atlas-backed registration check](../docs/references.md#whole-arm-registration). Check direction, end positions and triangle clearance together. Never use an unsigned gap as a penetration depth.
+
 ## L008
 
 **Owner direction · 2026-12-12 · project.** Preserve development progress in short annotated videos for later social editing. Before changing an observable behavior, keep its reproducible input or local snapshot. At a visible milestone, render one clear comparison or demonstration using the actual project. Guard: verify any claims, inspect the [vertical cut](../docs/shorts.md) at phone size without sound, then decode the final video and audio. Keep generated footage outside Git. Preparing a clip is not permission to post it. Revisit the format when editorial feedback changes it.

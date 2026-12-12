@@ -120,7 +120,7 @@ console.log(JSON.stringify({
   license: 'https://creativecommons.org/licenses/by/4.0/',
   changes: 'Selected and joined upper-limb identifiers from the IS-A tables with Marrowfield bone IDs and sides.' +
     (profiles ? ' Mapped OBJ vertices to (X,Z,-Y) mm; measured vertical and elbow-end bounds and aligned shaft diameters.' : '') +
-    (fit ? ' Mirrored right arm, registered each arm as a unit, fit two procedural lengths and a pose to left shaft centers, and compared end features and sampled bone spacing.' : ''),
+    (fit ? ' Mirrored right arm, registered each arm as a unit, fit lengths and pose to left shaft centers, and compared end features, orientation assumptions and triangle clearance.' : ''),
   registration: fit ? fitArm(recipe.body, referenceArms) : undefined,
   sha256: hashes,
   bones: [...requested.values()],

@@ -51,6 +51,18 @@ For **evaluation only**, take vertices in the distal 15% of each registered bone
 
 At that fitted pose, the closest sampled humerus–radius / humerus–ulna separations were 2.664 / 5.333 mm for the generated arm versus 4.362 / 0.213 mm left and 4.378 / 0.262 mm right in the atlas. First reject triangle crossings. Otherwise project vertices from the elbow-side 20% of each bone onto the opposite mesh in both directions. The minimum sampled distance is an upper bound on the actual minimum; edge–edge minima can be missed. Do not turn these numbers into cartilage thickness or force parameters.
 
+**Surface clearance.** `registration.elbow` retains that upper bound as `gapMm` for comparison. `surfaceMm` checks all triangle pairs whose bounding boxes could improve the best distance. Test piercing, both sets of vertex projections onto face interiors and all nine segment pairs, including degenerate edges. Return unsigned distance and witness points in the input frame. The closest atlas humerus–ulna points are on edges, 0.207 mm left and 0.246 mm right. This answers a geometric question about reduced meshes, not a physiological one. No signed penetration depth, containment test or continuous collision detection. Run `node tools/proximity.mjs` for disjoint edges with interior minima, point and parallel segments, tangency, intersection and rigid-transform checks.
+
+**Orientation sensitivity.** `registration.fixedAxis` holds the fitted lengths and replaces the radius–ulna direction with the shared +X convention projected perpendicular to the same up direction. This removes one source of frame rotation, not all pose dependence. It assumes comparable shoulder orientation, not a measured axis. Repeat the left-only pose search, then allow an additional offline rotation of the entire forearm about local +Z through the elbow before flexion (0–24°, 4° steps, then 1° refinement). Keep the right side and the distal features out of the objective.
+
+| Fixed-axis comparison, mirrored right | Shaft RMS, mm | Medial / lateral, mm | Radius / ulna tips, mm | Humeral line error | Crossings at fit |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Original | 22.28 | 22.67 / 22.58 | 41.34 / 41.93 | 3.27° | None |
+| 14° bend, 0° turn | 9.14 | 24.39 / 25.17 | 19.15 / 24.06 | 2.73° | None |
+| Same plus 13° tilt | 7.26 | 14.02 / 13.54 | 9.85 / 10.00 | 6.19° | Humerus–radius |
+
+**Decision: neither variant replaces the rest arm.** The first improves line direction but worsens both humeral endpoints. The second improves all four endpoint distances but interpenetrates on both sides. The offline tilt is not a new game joint. The atlas-backed `registration-check` requires this failure to remain visible until the surfaces or fit method change. Revisit with separately labeled landmarks and multi-subject evidence.
+
 ### Elbow leverage
 
 [Murray, Buchanan & Delp (2000), methods and table 2](https://nmbl.stanford.edu/publications/pdf/Murray2000.pdf) estimated moment arms from tendon excursion in ten cadaveric arms (nine for brachialis), at neutral forearm rotation. The modeled lift uses zero twist; the two neutral poses have not been registered. `node tools/tissue.mjs` measures the signed mean by dividing negative excursion by angular travel in radians, and estimates peak magnitude on a 1° grid. The comparison below uses absolute values in mm, converting the paper's cm. It compares our analytic curves to group summaries of filtered measurements.
