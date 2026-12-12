@@ -46,6 +46,14 @@ export class Surface {
     }
   }
 
+  profile(rows, sides = 16) {
+    let last = this.vertex(rows[0].slice(0, 3));
+    for (const [across, height, depth, width, thickness, skew = 0] of rows) {
+      last = this.ring([across, height, depth], [1, 0, skew], [0, 0, 1], width, thickness, sides, last);
+    }
+    this.close(rows.at(-1).slice(0, 3), last, sides);
+  }
+
   oval([centerX, centerY, centerZ], width, height, depth, sides = 12) {
     let last = this.vertex([centerX, centerY - height, centerZ]);
     for (let row = 1; row < sides / 2; row++) {

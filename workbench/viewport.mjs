@@ -1,11 +1,10 @@
-import { poseArm } from '../src/anatomy/arm.mjs';
-import { buildScaffold } from '../src/anatomy/skeleton.mjs';
 import { compose, rotate, transform } from '../src/geometry/frame.mjs';
 import { createRaster } from '../src/render/raster.mjs';
-import { attachment, poseAngle, radians } from '../examples/arm.mjs';
+import { attachment } from '../examples/arm.mjs';
+import { framesAt, poseAngle, radians, regionParts } from '../examples/pose.mjs';
 
 const colors = {
-  ivory: [255, 242, 211], copper: [300, 158, 66], context: [144, 166, 162], ghost: [136, 219, 211],
+  ivory: [255, 242, 211], copper: [300, 158, 66], ghost: [136, 219, 211],
 };
 const views = { orbit: [48, 9], front: [0, 0], side: [90, 0], top: [0, 90] };
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -86,7 +85,7 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
   const raster = createRaster(canvas);
   const context = overlay.getContext('2d');
   let yaw = 48, pitch = 9, zoom = 1, panX = 0, panY = 0;
-  let session, options, scaffold, backdropKey, drag, pending, bounds, lastSide;
+  let session, options, drag, pending, bounds, lastSide, lastScope, drawn;
 
   function invalidate(refit = false) {
     if (refit) bounds = null;
@@ -100,38 +99,29 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
     if (!width || !height) return;
     const density = Math.min(2, Math.sqrt(1700000 / (width * height)));
     const { arm, recipe, lift } = session;
-    const { side, turnDeg, yawDeg, selected, offsets, frame } = recipe.workbench;
-    const { body, isolate, marks, axes, compare, marker, animate } = options;
-    const includeBody = body && !isolate;
-    const view = compose(rotate([1, 0, 0], pitch * radians), rotate([0, 1, 0], yaw * radians * (side === 'left' ? 1 : -1)));
-    const projectArm = (angle, active = true) => {
-      const current = active ? side : side === 'left' ? 'right' : 'left';
-      const frames = poseArm(arm, current, angle, turnDeg * radians, yawDeg * radians);
+    const { side, selected, offsets, frame, take } = recipe.workbench;
+    const { isolate, marks, axes, compare, marker, animate } = options;
+    const view = compose(rotate([1, 0, 0], pitch * radians), rotate([0, 1, 0], yaw * radians * (lastSide === 'left' ? 1 : -1)));
+    const project = (sample, reference) => {
+      const frames = framesAt(session, sample, reference);
       for (const key of Object.keys(frames)) frames[key] = compose(view, frames[key]);
       return frames;
     };
-    const active = projectArm(poseAngle(session));
-    const reference = compare ? projectArm(lift.clip.angle[frame]) : null;
-    const opposite = includeBody ? projectArm(0, false) : null;
-    const focus = arm.parts.find(part => part.id === selected);
-    const visible = part => !isolate || part === focus;
-    if (includeBody) {
-      const key = `${lift.body.scale}/${lift.body.shoulder[0]}`;
-      if (key !== backdropKey) {
-        scaffold = buildScaffold(lift.body);
-        backdropKey = key;
-      }
-    }
+    const active = project(frame);
+    const reference = compare ? project(frame, true) : null;
+    const region = regionParts(session);
+    const focus = region.find(part => part.bone === selected && (!part.side || part.side === side));
+    drawn = isolate ? [focus] : region;
     if (!bounds) {
       bounds = { left: Infinity, bottom: Infinity, right: -Infinity, top: -Infinity };
-      const poses = animate ? [0, 45, 90, 110].map(degrees => projectArm(degrees * radians)) : [active];
-      if (includeBody) {
-        extent(scaffold, view, bounds);
-        poses.push(opposite);
+      const poses = [active];
+      if (animate) {
+        const samples = take === 'stride' ? [0, 9, 18, 27, 36, 45, 54, 63] : [0, 65, 85, 100, 120, 236, 265];
+        for (const sample of samples) poses.push(project(sample));
       }
       if (reference) poses.push(reference);
-      for (const part of arm.parts) {
-        if (visible(part)) for (const pose of poses) extent(part, pose[part.frame], bounds);
+      for (const part of drawn) {
+        for (const pose of poses) extent(part, pose[part.frame], bounds);
       }
     }
     const scale = zoom * Math.min(width * 0.83 / (bounds.right - bounds.left), height * 0.87 / (bounds.top - bounds.bottom));
@@ -141,21 +131,19 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
       matrix[3] -= centerX;
       matrix[7] -= centerY;
     }
-    for (const pose of [active, reference, opposite]) if (pose) Object.values(pose).forEach(center);
+    for (const pose of [active, reference]) if (pose) Object.values(pose).forEach(center);
     center(view);
     raster.begin(Math.round(width * density), Math.round(height * density));
-    if (reference && Math.abs(lift.clip.angle[frame] - poseAngle(session)) > 0.005) {
-      for (const part of arm.parts) {
-        if (visible(part) && part.id !== 'humerus') raster.draw(part, reference[part.frame], scale * density, colors.ghost, 0, 100);
+    if (reference && (take === 'stride' || Math.abs(lift.clip.angle[frame] - poseAngle(session)) > 0.005)) {
+      for (const part of drawn) {
+        if (take === 'stride' || (part.side === side && ['arm', 'hand'].includes(part.area) && part.bone !== 'humerus')) {
+          raster.draw(part, reference[part.frame], scale * density, colors.ghost, 0, 100);
+        }
       }
       raster.clearDepth();
     }
-    if (includeBody) {
-      raster.draw(scaffold, view, scale * density, colors.context, 0);
-      for (const part of arm.parts) raster.draw(part, opposite[part.frame], scale * density, colors.context, 0);
-    }
-    for (const [index, part] of arm.parts.entries()) {
-      if (visible(part)) raster.draw(part, active[part.frame], scale * density, part === focus ? colors.copper : colors.ivory, index + 1);
+    for (const [index, part] of drawn.entries()) {
+      raster.draw(part, active[part.frame], scale * density, part === focus ? colors.copper : colors.ivory, index + 1);
     }
     raster.finish();
     if (overlay.width !== canvas.width || overlay.height !== canvas.height) {
@@ -170,8 +158,25 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
     }
     if (axes) {
       context.setLineDash([6, 4]);
-      line(context, screen(active.hinge, [-0.095, 0, 0]), screen(active.hinge, [0.095, 0, 0]), '#91e6cc');
-      line(context, screen(active.ulna, arm.rotation.pivot), screen(active.ulna, arm.rotation.end), '#8acfff');
+      const { scale, hip, knee, ankle } = lift.body;
+      function axis(matrix, [across, height, depth], length = 0.066) {
+        const tip = sign => screen(matrix, [across + sign * length * scale, height, depth]);
+        line(context, tip(-1), tip(1), '#91e6cc');
+      }
+      const areas = new Set(drawn.map(part => part.area));
+      if (areas.has('arm')) {
+        axis(active[`${side}:hinge`], [0, 0, 0], 0.095);
+        const ulna = active[`${side}:ulna`];
+        line(context, screen(ulna, arm.rotation.pivot), screen(ulna, arm.rotation.end), '#8acfff');
+      }
+      if (areas.has('hand')) axis(active[`${side}:hand`], [0, -lift.body.forearmM, 0], 0.04);
+      if (areas.has('leg')) {
+        axis(active[`${side}:thigh`], hip);
+        axis(active[`${side}:shin`], knee);
+      }
+      if (areas.has('foot')) axis(active[`${side}:foot`], ankle);
+      if (areas.has('head')) axis(active.head, [0, 1.611 * scale, 0.005 * scale]);
+      if (areas.has('trunk')) axis(active.L5, [0, 1.031 * scale, -0.03 * scale]);
       context.setLineDash([]);
     }
     if (marks) {
@@ -222,7 +227,8 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
     if (drag?.id !== event.pointerId) return;
     if (!drag.moved) {
       const index = raster.pick(event.offsetX, event.offsetY) - 1;
-      if (index >= 0) onPick(session.arm.parts[index].id);
+      const part = drawn?.[index];
+      if (part) onPick(part.bone, part.side);
     }
     drag = null;
   };
@@ -243,13 +249,18 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
   new ResizeObserver(() => invalidate(true)).observe(canvas);
   return {
     fit, magnify,
-    orient(preset) { [yaw, pitch] = views[preset]; fit(); },
+    orient(preset, scope = lastScope) {
+      [yaw, pitch] = preset === 'orbit' && scope === 'body' ? [21, 4] : views[preset];
+      fit();
+    },
     update(next, settings, refit = false) {
-      const side = next.recipe.workbench.side;
-      const reset = settings.body !== options?.body || settings.isolate !== options?.isolate || side !== lastSide;
+      const { scope } = next.recipe.workbench;
+      const side = ['body', 'head', 'trunk'].includes(scope) && !settings.isolate ? 'left' : next.recipe.workbench.side;
+      const reset = scope !== lastScope || settings.isolate !== options?.isolate || side !== lastSide;
       const motionChange = options?.animate !== settings.animate || options?.compare !== settings.compare;
       session = next;
       lastSide = side;
+      lastScope = scope;
       options = settings;
       if (reset) fit();
       else invalidate(refit || motionChange);

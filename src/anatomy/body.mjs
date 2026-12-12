@@ -1,12 +1,16 @@
-export function buildBody({ heightM, shoulderWidthM, forearmM, upperArmM, handM }) {
+export function buildBody({ heightM, shoulderWidthM, forearmM, upperArmM, handM, kneeHeightM, footM }) {
   const scale = heightM / 1.76;
   if (upperArmM === undefined) upperArmM = Math.hypot(0.074, 0.312) * scale;
   if (handM === undefined) handM = 0.176 * scale;
-  const dimensions = [heightM, shoulderWidthM, forearmM, upperArmM, handM];
+  if (kneeHeightM === undefined) kneeHeightM = 0.477 * scale;
+  if (footM === undefined) footM = 0.25 * scale;
+  const dimensions = [heightM, shoulderWidthM, forearmM, upperArmM, handM, kneeHeightM, footM];
   if (!dimensions.every(Number.isFinite) || heightM < 1.4 || heightM > 2.2 ||
       shoulderWidthM < 0.32 * scale || shoulderWidthM > 0.5 * scale ||
       upperArmM < 0.26 * scale || upperArmM > 0.39 * scale ||
       handM < 0.14 * scale || handM > 0.22 * scale ||
+      kneeHeightM < 0.42 * scale || kneeHeightM > 0.53 * scale ||
+      footM < 0.21 * scale || footM > 0.3 * scale ||
       forearmM < 0.21 * scale || forearmM > 0.33 * scale) {
     throw new RangeError('Body dimensions outside the supported proxy range');
   }
@@ -19,7 +23,8 @@ export function buildBody({ heightM, shoulderWidthM, forearmM, upperArmM, handM 
   const handKg = 0.43 * handScale ** 3;
   const forearmKg = 1.15 * scale ** 2 * forearmM / 0.265;
   return {
-    scale, shoulder, elbow, upperArmM, forearmM, handM, palmM,
+    scale, shoulder, elbow, upperArmM, forearmM, handM, palmM, kneeHeightM, footM,
+    hip: [0.105 * scale, 0.905 * scale, 0], knee: [0.094 * scale, kneeHeightM, 0], ankle: [0.098 * scale, 0.076 * scale, 0],
     hinge: {
       inertiaKgM2: forearmKg * forearmM ** 2 / 3 + handKg * palmM ** 2,
       massMomentKgM: forearmKg * forearmM / 2 + handKg * palmM,

@@ -22,9 +22,9 @@
   </header>
   <aside class="library">
     <section>
-      <h2>Skeleton</h2>
+      <h2>Skeleton <small id="count"></small></h2>
       <div class="switch" id="sides" role="group" aria-label="Active side">
-        <button data-side="left" aria-pressed="true">Left arm</button><button data-side="right" aria-pressed="false">Right arm</button>
+        <button data-side="left" aria-pressed="true">Left</button><button data-side="right" aria-pressed="false">Right</button>
       </div>
     </section>
     <nav id="bones" aria-label="Bone selection"></nav>
@@ -37,12 +37,15 @@
   </aside>
   <main>
     <div class="viewbar">
-      <select aria-label="View framing" id="scope"><option value="arm">Arm only</option><option value="body">Full skeleton</option></select>
+      <select aria-label="View framing" id="scope">
+        <option value="body">Full skeleton</option><option value="head">Head</option><option value="trunk">Trunk</option>
+        <option value="arm">Arm only</option><option value="hand">Hand</option><option value="leg">Leg</option><option value="foot">Foot</option>
+      </select>
       <button id="isolate" data-icon="isolate" aria-pressed="false">Isolate</button>
       <select aria-label="Camera angle" id="angle"><option value="orbit">Oblique</option><option value="front">Front</option><option value="side">Side</option><option value="top">Top</option><option value="free" hidden>Free orbit</option></select>
     </div>
     <div id="viewport">
-      <canvas id="scene" tabindex="0" aria-label="Arm model. Drag or use arrow keys to orbit, scroll or use plus and minus to zoom. Click a bone to select. F fits the view."></canvas>
+      <canvas id="scene" tabindex="0" aria-label="Skeleton. Drag or use arrow keys to orbit, scroll or use plus and minus to zoom. Click a bone to select. F fits the view."></canvas>
       <canvas id="guides" aria-hidden="true"></canvas>
     </div>
     <div class="viewtools">
@@ -60,7 +63,7 @@
       </div>
     </section>
     <section id="dimensions">
-      <h3>Paired dimensions</h3>
+      <h3>Dimensions</h3>
       <div id="measurements"></div>
     </section>
     <section id="attachments" hidden>
@@ -71,11 +74,15 @@
       <button id="clear" data-icon="reset">Clear offset</button>
     </section>
     <section>
-      <h3>Joint pose</h3><div id="pose"></div>
-      <button id="check" title="Pause and test all bones of the active arm">Check for crossings</button>
+      <h3>Joint pose</h3>
+      <select id="joints" aria-label="Joint region"><option value="head">Head &amp; neck</option><option value="trunk">Spine</option><option value="arm">Arm &amp; wrist</option><option value="leg">Leg &amp; ankle</option></select>
+      <div id="pose"><div id="elbow"></div></div>
+      <p class="hint" id="stride-note" hidden>Stride is a kinematic preview. Switch to Forearm lift to edit the joints.</p>
+      <button id="rest" data-icon="reset">Rest pose</button>
+      <button id="check" title="Pause and test the selected region, including hidden bones">Check for crossings</button>
       <p class="hint" id="crossings" role="status"></p>
     </section>
-    <section><h3>Interaction</h3><div id="force"></div><p id="window" class="hint"></p></section>
+    <section id="interaction"><h3>Forearm load</h3><div id="force"></div><p id="window" class="hint"></p></section>
   </aside>
   <footer>
     <div class="transport">
@@ -85,10 +92,10 @@
     </div>
     <div id="timeline">
       <div id="track"><div id="active"></div><div id="elapsed"></div></div>
-      <input type="range" id="scrub" min="0" max="360" aria-label="Lift time">
+      <input type="range" id="scrub" min="0" max="360" aria-label="Take time">
       <div class="ticks"><span>0s</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6s</span></div>
     </div>
-    <div class="take"><strong>Forearm lift</strong><span id="phase"></span></div>
+    <div class="take"><select id="take" aria-label="Motion take"><option value="lift">Forearm lift</option><option value="stride">Stride</option></select><span id="phase"></span></div>
   </footer>
   <dialog id="confirm"><form method="dialog"><h2>Reset this recipe?</h2><p>Unsaved edits will be lost.</p><div class="actions"><button value="cancel" autofocus>Cancel</button><button value="reset" class="primary">Reset recipe</button></div></form></dialog>
 </body>

@@ -31,3 +31,7 @@
 ## L008
 
 **Owner direction · 2026-12-12 · project.** Preserve development progress in short annotated videos for later social editing. Before changing an observable behavior, keep its reproducible input or local snapshot. At a visible milestone, render one clear comparison or demonstration using the actual project. Guard: verify any claims, inspect the [vertical cut](../docs/shorts.md) at phone size without sound, then decode the final video and audio. Keep generated footage outside Git. Preparing a clip is not permission to post it. Revisit the format when editorial feedback changes it.
+
+## L009
+
+**Experiment · 2026-12-12 · skeletal rig.** A passing arm sweep did not prevent 47 crossing pairs in the first whole-body rest pose. Reworking the joint ends and rib roots cleared the default rest and 72 stride samples, not all manual poses. Keep canonical dimensions and attachments on 120 templates, independent transforms and picking IDs on 206 instances. Guard: check all instances together with `node tools/body.mjs --sweep`, then edit one tibia, mirror the selection and reopen the saved pose. The width and attachment must match while a one-sided knee bend stays one-sided. Revisit shared shapes when intentional asymmetry is required.

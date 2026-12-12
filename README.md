@@ -12,7 +12,9 @@ Run with Node.js 22 or later. No package install, build system, server or networ
 node tools/workbench.mjs
 ```
 
-Open `out/workbench.html` in a recent browser. Select any of 30 bones on either side, adjust paired dimensions, inspect landmarks, or pose the elbow and forearm independently. Turn on **Reference pose** to see how a load changes the lift. **Save recipe** downloads a JSON file that **Open** can restore. See [controls, coordinate frames and known limitations](docs/workbench.md).
+Open `out/workbench.html` in a recent browser. Pick any of 206 procedural bones, change proportions and landmarks, or pose the spine, head, arms and legs. Select **Stride** in the timeline for a full-body motion preview. **Forearm lift** compares a simulated elbow with unloaded playback. **Save recipe** downloads JSON that **Open** can restore. See [controls, coordinate frames and known limitations](docs/workbench.md).
+
+Run `node tools/body.mjs` to check the opening pose and write `out/body.glb`, a static full-body scene with 206 named nodes sharing 120 meshes. Pass a saved JSON path to export that pose instead. Add `--sweep` to check rest and a complete stride cycle. This is separate from the animated elbow experiment.
 
 ## Bake the elbow study
 
@@ -34,6 +36,6 @@ To make a variation, copy [the recipe](examples/lift.json) to `out/variant.json`
 - [Working modes](AGENTS.md) — how to request autonomous, interactive, or steering work.
 - [Project memory](learning/README.md) — the current principles, why they exist, and what would change them.
 
-**Current scope:** gate 1 in progress. Use **Check for crossings** in the workbench, or `node tools/clearance.mjs --sweep` to sample both elbows. The default meshes pass the sampled poses, including deep flexion. This is not a contact solver. Ligament mechanics, muscle actuation, fascia, skin and automatic fidelity selection are planned, not simulated yet.
+**Current scope:** gate 1 in progress. Use **Check for crossings** in the workbench, or `node tools/clearance.mjs --sweep` to sample both elbows. The default stride and elbow samples pass, but other poses can intersect. Stride is authored motion, not walking under gravity. Ligament mechanics, muscle actuation, fascia, skin and automatic fidelity selection are planned, not simulated yet.
 
 This is a game-development project, not a medical model. Body proportions and mechanical properties start as explicit, editable approximations. The plan distinguishes those approximations from anatomy still to be researched and validated.

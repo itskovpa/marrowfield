@@ -38,7 +38,7 @@ Keep the dependencies one-way. The body describes structure, not the playback po
 
 These are gates, not calendar estimates. Do not call proxy geometry anatomically accurate. Before detailed anatomy, record the source, units, coordinate transforms, population assumptions, uncertainty and redistribution terms of every external measurement. Prefer derived parameters or original assets; do not put unlicensed scans or identifiable data in this repository.
 
-**Gate 1 now:** the [workbench](workbench.md) checks both arms and the default elbow passes a 5° bend/turn sweep. The [atlas comparison](references.md) checks coarse spans, not registration. Next, measure separation and joint alignment against held-out landmarks before using these surfaces for contact or ligament attachment.
+**Gate 1 now:** the [workbench](workbench.md) has a 206-bone proxy rig. Default rest and 72 stride samples pass the mesh crossing check, as do the separate bilateral 5° elbow sweeps. This is skeletal coverage, not a gait solver or completion of gate 5. High shoulder elevation and deep knee flexion can still cause crossings. Next, measure separation and joint alignment against held-out landmarks before using these surfaces for contact or ligament attachment. The [atlas comparison](references.md) checks coarse arm spans, not registration.
 
 ## Runtime fidelity is a budget, not a camera-distance switch
 

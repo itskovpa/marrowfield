@@ -1,3 +1,5 @@
+import { identity } from '../geometry/frame.mjs';
+
 const components = { SCALAR: 1, VEC3: 3, VEC4: 4 };
 const formats = new Map([[Float32Array, 5126], [Uint16Array, 5123], [Uint32Array, 5125]]);
 
@@ -35,7 +37,7 @@ function rotations(track, axis) {
   return data;
 }
 
-export function encodeGlb(parts, times, takes) {
+export function encodeGlb(parts, times, takes = [], instances) {
   const chunks = [];
   const accessors = [];
   const bufferViews = [];
@@ -53,7 +55,7 @@ export function encodeGlb(parts, times, takes) {
     }) - 1;
   }
 
-  const nodes = parts.map(({ name, translation }, mesh) => ({ name, translation, mesh }));
+  const nodes = instances ?? parts.map(({ name, translation }, mesh) => ({ name, translation, mesh }));
   const meshes = parts.map(({ name, positions, normals, indices }) => ({
     name,
     primitives: [{
@@ -61,7 +63,7 @@ export function encodeGlb(parts, times, takes) {
       indices: store(indices, 'SCALAR', 34963), material: 0,
     }],
   }));
-  const input = store(times, 'SCALAR', undefined, true);
+  const input = takes.length ? store(times, 'SCALAR', undefined, true) : null;
   const animations = takes.map(({ name, part, track, axis }) => {
     const node = nodes.findIndex(candidate => candidate.name === part);
     if (node < 0 || track.angle.length !== times.length || track.speed.length !== times.length ||
@@ -77,7 +79,7 @@ export function encodeGlb(parts, times, takes) {
   const document = {
     asset: { version: '2.0', generator: 'Marrowfield' },
     scene: 0, scenes: [{ nodes: nodes.map((_, index) => index) }],
-    nodes, meshes, animations, buffers: [{ byteLength }], bufferViews, accessors,
+    nodes, meshes, animations: animations.length ? animations : undefined, buffers: [{ byteLength }], bufferViews, accessors,
     materials: [{ name: 'Bone', pbrMetallicRoughness: {
       baseColorFactor: [0.86, 0.79, 0.65, 1], metallicFactor: 0, roughnessFactor: 0.68,
     } }],
@@ -93,4 +95,15 @@ export function encodeGlb(parts, times, takes) {
   binary.writeUInt32LE(byteLength);
   binary.write('BIN', 4);
   return Buffer.concat([header, json, binary, ...chunks]);
+}
+
+export function encodePose({ templates, parts }, frames) {
+  const meshes = new Map(templates.map((part, index) => [part.id, index]));
+  const nodes = parts.map(({ id, bone, frame }) => {
+    const pose = frames[frame];
+    const matrix = [pose[0], pose[4], pose[8], 0, pose[1], pose[5], pose[9], 0,
+      pose[2], pose[6], pose[10], 0, pose[3], pose[7], pose[11], 1];
+    return { name: id, mesh: meshes.get(bone), matrix: pose.every((value, index) => value === identity[index]) ? undefined : matrix };
+  });
+  return encodeGlb(templates, undefined, [], nodes);
 }

@@ -28,37 +28,40 @@ export function icon(name) {
 export function makeTree(nav, parts, select) {
   const buttons = new Map();
   const groups = new Map();
-  for (const { id, name, group } of parts) {
-    const heading = { humerus: 'Upper arm', radius: 'Forearm', scaphoid: 'Hand' }[id];
-    if (heading) {
-      const title = document.createElement('h3');
-      title.className = 'group';
-      title.textContent = heading;
-      nav.append(title);
+  const areas = { head: 'Head & neck', trunk: 'Trunk', arm: 'Arm', hand: 'Hand', leg: 'Leg', foot: 'Foot' };
+  for (const [area, title] of Object.entries(areas)) {
+    const items = parts.filter(part => part.area === area);
+    const details = document.createElement('details');
+    const label = document.createElement('summary');
+    const count = document.createElement('small');
+    count.textContent = items.length;
+    label.append(icon(area === 'hand' ? 'wrist' : area === 'foot' ? 'finger' : 'bone'), title, count);
+    details.append(label);
+    nav.append(details);
+    groups.set(area, details);
+    let previous;
+    for (const { id, name, group } of items) {
+      if (group !== previous && group !== title) {
+        const heading = document.createElement('h3');
+        heading.className = 'group';
+        heading.textContent = group;
+        details.append(heading);
+      }
+      previous = group;
+      const button = document.createElement('button');
+      button.textContent = name;
+      button.onclick = () => select(id);
+      details.append(button);
+      buttons.set(id, button);
     }
-    if (group && !groups.has(group)) {
-      const details = document.createElement('details');
-      const label = document.createElement('summary');
-      const count = document.createElement('small');
-      count.textContent = parts.filter(part => part.group === group).length;
-      label.append(icon(group === 'Wrist' ? 'wrist' : 'finger'), group, count);
-      details.append(label);
-      nav.append(details);
-      groups.set(group, details);
-    }
-    const button = document.createElement('button');
-    if (!group) button.append(icon('bone'));
-    button.append(name);
-    button.onclick = () => select(id);
-    (groups.get(group) ?? nav).append(button);
-    buttons.set(id, button);
   }
   return part => {
     for (const [id, button] of buttons) button.setAttribute('aria-current', id === part.id);
-    if (part.group) groups.get(part.group).open = true;
+    groups.get(part.area).open = true;
     const button = buttons.get(part.id);
-    const panel = nav.parentElement;
-    if (panel.scrollHeight > panel.clientHeight) button.scrollIntoView({ block: 'nearest' });
+    const box = button.getBoundingClientRect(), panel = nav.getBoundingClientRect();
+    if (box.top < panel.top) nav.scrollTop += box.top - panel.top;
+    else if (box.bottom > panel.bottom) nav.scrollTop += box.bottom - panel.bottom;
   };
 }
 

@@ -1,18 +1,34 @@
-# Anatomy workbench · arm study
+# Anatomy workbench · skeletal rig
 
 Run `node tools/workbench.mjs` and open `out/workbench.html`. The generated file embeds its modules, styles and default recipe. It works offline and never uploads an opened file. Rebuild it after source changes.
 
-## A first experiment
+## Explore the body
 
-1. Select **Radius**. Turn on **Joint axes** and **Reference pose**. Mint shows the elbow hinge, blue shows the forearm rotation axis. The translucent arm shows the unloaded clip at the same time and forearm turn. It disappears when the poses coincide.
+The opening view shows the whole body at three seconds into the lift. Pick a bone directly or expand a region in the tree. The tree lists one template per bone type, including midline bones and one side of each pair. The side switch chooses the paired instance and which arm performs the lift. Widths and landmark edits mirror; hip, knee, ankle, shoulder and wrist angles are side-specific. **Isolate** fits a single bone, including small or occluded ones. The framing menu also fits the head, trunk, arm, hand, leg or foot. Choosing a bone outside the current view changes region.
+
+Select **Stride** in the timeline and press Play. The six seconds cover five 1.2 s cycles of in-place, authored joint rotations. Reference pose shows rest. No balance, propulsion, ground contact or foot locking is solved. Switch back to **Forearm lift** to edit joints. **Rest pose** clears joint angles, including both sides, without resetting proportions, widths or attachments. Play or scrub resumes the lift.
+
+Height scales all lengths. The trunk controls shoulder span. Selecting a leg or foot exposes knee height (changes the thigh/shin split at fixed hip and ankle) and foot length. The corresponding arm controls are upper arm, forearm and hand length. The editor uses mm; the recipe uses metres. At 1.76 m the supported knee height is 420–530 mm and foot length is 210–300 mm. Both ranges scale with height. These are authoring limits, not anatomical measurements.
+
+## The elbow experiment
+
+1. Choose **Arm only** and **Radius**. Turn on **Joint axes** and **Reference pose**. Mint shows hinge axes, blue shows the forearm rotation axis. The translucent arm shows the unloaded clip at the same time and forearm turn. It disappears when the poses coincide.
 2. Scrub to 3 s. Change **Downward load** from 32 N to zero. At the default proportions the bend should change from about 68.85° to 102°. Change hand length, restore the load and compare the response. Playback samples an already computed take; changing load or proportions recomputes it, not every displayed frame.
 3. Use **Forearm turn** to move the radius and hand around the ulna. **Elbow flexion** pauses in a manual pose. Play, scrub or change load to resume the take. The first play from the initial preview starts at zero. Space toggles playback outside controls.
-4. Click a bone in the canvas or tree. **Isolate** frames it. Drag to orbit, Shift-drag to pan and scroll to zoom. With the canvas focused, use arrows, `+`, `-` and `F` to rotate, zoom and fit. **Full skeleton** adds a static scale reference with a mirrored resting arm.
+4. Drag to orbit, Shift-drag to pan and scroll to zoom. With the canvas focused, use arrows, `+`, `-` and `F` to rotate, zoom and fit.
 5. In **Attachments**, choose a landmark and offset it. Switch arms; the edit mirrors. Save a JSON recipe, reset, reopen and inspect that point and pose again. The camera, tabs and overlays are temporary. Keep the saved JSON, not the HTML, as the editable asset.
+
+## Reuse and export
+
+`buildRig(buildBody(recipe.body), widths)` compiles [templates and instances](../src/anatomy/rig.mjs) once. The inventory is 29 head/neck bones (including six ossicles and the hyoid), 57 trunk bones (including the spine, ribs and girdles), 60 arm/hand bones and 60 leg/foot bones. The sacrum, coccyx, sternum and each hip bone are counted as fused units. Dental shapes are part of the jaw surfaces, not counted as bones. The [skull](../src/anatomy/skull.mjs), [trunk](../src/anatomy/trunk.mjs) and [legs](../src/anatomy/leg.mjs) use original, approximate profiles. No scan or motion dataset is embedded.
+
+Pass the rig and angles in **radians** to [poseRig](../src/anatomy/pose.mjs), then use `frames[part.frame]` to transform each instance. For example, `poseRig(rig, { lean: 0.1, left: { hip: 0.4, knee: 0.7 } })`. Frames are row-major 3×4 transforms to world metres. Paired instances share mesh buffers; their IDs are `left:femur` and `right:femur` while `part.bone` is `femur`. The right instance includes a reflection. Use a renderer that respects winding. Treat returned frames as read-only; some rigid groups share a transform.
+
+`node tools/body.mjs [recipe.json]` replaces `out/body.glb` with the full selected pose, even for an isolated or regional view. The GLB is a static scene, not a skin, joint hierarchy or motion clip. Keep the JSON for editable landmarks and animation. The [session loader](../examples/arm.mjs) accepts earlier arm recipes. Optional `workbench.scope`, `take` and `pose` preserve framing, take and joint settings. Pose angles are stored in degrees; see the [controls and limits](../examples/pose.mjs). `body.kneeHeightM` and `body.footM` default to scaled 0.477 and 0.25 m.
 
 ## Model boundaries
 
-- [Arm](../src/anatomy/arm.mjs) generates humerus, radius and ulna. [Hand](../src/anatomy/hand.mjs) generates eight carpals, five metacarpals and fourteen phalanges. Hand bones are individually editable but move rigidly with the radius; wrist and finger joints are not solved. Width scales the main profile, fading toward the fixed elbow surfaces. It does not scale every bony feature or mass.
+- [Arm](../src/anatomy/arm.mjs) generates humerus, radius and ulna. [Hand](../src/anatomy/hand.mjs) generates eight carpals, five metacarpals and fourteen phalanges. The hand pivots as one piece at the wrist. The foot also moves as a unit. Individual digits, shoulder girdle motion and rib movement are not solved. The patella follows half the knee bend. Lean and twist are distributed across the lumbar spine, nod and head turn across the cervical spine. Width edits change profiles, not mass or joint centers.
 - The rest frame is elbow-local, right-handed, +Y up, +Z anterior, +X toward the character's left. Dimensions use metres internally and millimetres in the editor. Positive bend turns a hanging arm toward +Z about −X. Yaw rotates the bend axis around +Y without rotating the rest pose. Forearm rotation runs from the radial head toward the ulnar head. The right side reflects X **after** local posing. The camera compass shows world axes.
 - [Lift](study.md) still solves a single planar hinge. The turn and yaw controls change kinematics, not the planar inertia or torque law. The axis and landmark positions are authored approximations, not measured anatomy. An attachment offset is an editable local point, not a ligament, a change to the mesh or a new mechanical pivot.
 - [Session](../examples/arm.mjs) accepts a [v1 lift recipe](../examples/lift.json) plus optional `workbench`: `side`, `selected` bone ID, `frame` (0–360 at 60 Hz), `manualDeg` (null for playback or 0–145), `turnDeg` (0–125), `yawDeg` (−8 to 8), `widths` (bone ID → factor 0.85–1.15), `offsets` (`boneID:landmarkIndex` → three mm offsets, each −8 to 8). Lengths, widths and offsets are bilateral. Only the active side performs the lift. The editor accepts files up to 256 KiB. Invalid imports leave the current recipe in place.
@@ -20,9 +36,11 @@ Run `node tools/workbench.mjs` and open `out/workbench.html`. The generated file
 
 ## Checking for intersections
 
-Choose **Joint pose → Check for crossings** to pause and test all 30 bones on the active side, even in isolation view. The result lists intersecting bone IDs, not overlapping silhouettes. Recheck after edits. [Crossings](../src/geometry/crossings.mjs) compares distinct bones using bounding boxes followed by segment/triangle intersections in both directions. The check never runs in the playback loop.
+Choose **Joint pose → Check for crossings** to pause and test all bones in the framing menu's region, even in isolation view. Select **Full skeleton** to include all 206. The result lists intersecting bone IDs, not overlapping silhouettes. Recheck after edits. [Crossings](../src/geometry/crossings.mjs) compares distinct bones using bounding boxes followed by segment/triangle intersections in both directions. The check never runs in the playback loop.
 
-Run `node tools/clearance.mjs` or pass a saved recipe path. The first row is the saved pose. The rest check rest, 102° flexion without turn, 125° turn without flexion and 145°/125° with the same proportions, yaw and side. Add `--sweep` to also test the **three long bones** of each arm at every 5° combination of 0–145° bend and 0–125° turn. A detected crossing sets exit code 1. The default recipe should report zero pairs for all five poses and zero failures in 780 samples per side.
+`node tools/body.mjs --sweep [recipe.json]` checks inventory, finite geometry, the saved pose, neutral rest and 72 frames of the stride at 60 Hz. A crossing sets exit code 1 but the selected pose is still exported for inspection. Edited proportions or extreme rotations can cross even when the default samples pass. Try 120° knee bend or 60° arm abduction as stress cases.
+
+Run `node tools/clearance.mjs` or pass a saved recipe path for the original elbow-only probes (neutral wrist, independent of stride and body posing). The first row uses the lift's elbow settings. The rest check rest, 102° flexion without turn, 125° turn without flexion and 145°/125° with the same proportions, yaw and side. Add `--sweep` to also test the **three long bones** of each arm at every 5° combination of 0–145° bend and 0–125° turn. A detected crossing sets exit code 1. The default recipe should report zero pairs for all five poses and zero failures in 780 samples per side.
 
 At the 145°/125° stress pose, the earlier surfaces crossed at humerus/radius and humerus/ulna. The distal humeral shaft now sits behind its hinge, the radial head has a rounded rim and the proximal ulna curves around the hinge. The radius bows away from the ulna through forearm rotation. The hinge, turn axis and pose limits are unchanged. Landmark IDs and offset keys are stable, but offsets on the epicondyles, olecranon and coronoid now start at the revised landmarks. Recheck older attachment edits.
 
