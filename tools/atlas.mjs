@@ -4,10 +4,13 @@ import { join } from 'node:path';
 import { buildArm, shaftIds } from '../src/anatomy/arm.mjs';
 import { buildBody } from '../src/anatomy/body.mjs';
 import { diameters } from './sections.mjs';
+import { fitArm, pointsMm } from './registration.mjs';
 
 const directory = process.argv[2];
-if (!directory) throw new Error('Usage: node tools/atlas.mjs <BodyParts3D IS-A directory> [--profiles]');
-const profiles = process.argv.includes('--profiles');
+if (!directory) throw new Error('Usage: node tools/atlas.mjs <BodyParts3D IS-A directory> [--profiles|--fit]');
+const fit = process.argv.includes('--fit');
+const profiles = fit || process.argv.includes('--profiles');
+const referenceArms = { left: {}, right: {} };
 const hashes = {
   'isa_parts_list_e.txt': 'ab7796deedd49205e77f3609a1cb8c53e2bbee14ecb5c9a6ca05227469780513',
   'isa_element_parts.txt': 'a3de74423f943b0d724ae8f59b3a817f87c423a544f8db98113b1980817cbeaf',
@@ -53,15 +56,16 @@ async function compareProfile(bone, part) {
     if ((bone.side === 'left' ? across : -across) <= 0) throw new Error(`Unexpected side in ${file}`);
     return [across, up, -posterior];
   });
-  const proxy = [];
-  for (let offset = 0; offset < part.positions.length; offset += 3) {
-    proxy.push(Array.from(part.positions.subarray(offset, offset + 3), value => value * 1000));
-  }
+  const proxy = pointsMm(part);
   const indices = lines.filter(line => line.startsWith('f ')).flatMap(line => {
     const face = line.trim().split(/\s+/).slice(1).map(token => Number(token.split('/')[0]) - 1);
     if (face.length !== 3 || !face.every(index => atlas[index])) throw new Error(`Unexpected face in ${file}`);
     return face;
   });
+  if (fit) {
+    const points = bone.side === 'left' ? atlas : atlas.map(([across, up, forward]) => [-across, up, forward]);
+    referenceArms[bone.side][bone.id] = { points, indices };
+  }
   const fractions = Array.from({ length: 13 }, (_, index) => (4 + index) / 20);
   const reference = diameters(atlas, indices, fractions), model = diameters(proxy, part.indices, fractions);
   const errors = model.map((value, index) => Math.abs(value - reference[index]));
@@ -115,7 +119,9 @@ console.log(JSON.stringify({
   attribution: 'BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International',
   license: 'https://creativecommons.org/licenses/by/4.0/',
   changes: 'Selected and joined upper-limb identifiers from the IS-A tables with Marrowfield bone IDs and sides.' +
-    (profiles ? ' Mapped OBJ vertices to (X,Z,-Y) mm; measured vertical and elbow-end bounds and aligned shaft diameters.' : ''),
+    (profiles ? ' Mapped OBJ vertices to (X,Z,-Y) mm; measured vertical and elbow-end bounds and aligned shaft diameters.' : '') +
+    (fit ? ' Mirrored right arm, registered each arm as a unit, fit two procedural lengths and a pose to left shaft centers, and compared end features and sampled bone spacing.' : ''),
+  registration: fit ? fitArm(recipe.body, referenceArms) : undefined,
   sha256: hashes,
   bones: [...requested.values()],
 }, null, 2));

@@ -18,17 +18,22 @@ function station(points) {
   return fraction => low + fraction * extent;
 }
 
-export function diameters(points, indices, fractions) {
+export function centers(points, indices, fractions) {
   const height = station(points);
-  function center(fraction) {
-    const section = slice(points, indices, height(fraction));
-    return [0, 1].map(axis => {
+  return fractions.map(fraction => {
+    const level = height(fraction);
+    const section = slice(points, indices, level);
+    const [across, forward] = [0, 1].map(axis => {
       const values = section.map(point => point[axis]);
       return (Math.max(...values) + Math.min(...values)) / 2;
     });
-  }
-  const lower = center(0.2), upper = center(0.8);
-  const across = upper[0] - lower[0], up = height(0.8) - height(0.2), forward = upper[1] - lower[1];
+    return [across, level, forward];
+  });
+}
+
+export function diameters(points, indices, fractions) {
+  const [lower, upper] = centers(points, indices, [0.2, 0.8]);
+  const across = upper[0] - lower[0], up = upper[1] - lower[1], forward = upper[2] - lower[2];
   const plane = Math.hypot(across, up), length = Math.hypot(plane, forward);
   const aligned = points.map(([lateral, vertical, depth]) => {
     const axial = (across * lateral + up * vertical) / plane;

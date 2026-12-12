@@ -26,7 +26,30 @@ Changes to the BodyParts3D comparison: the six verified meshes supply the offlin
 | Radius | 0.832 → 0.277 | 0.885 → 0.285 |
 | Ulna | 2.258 → 0.428 | 2.194 → 0.410 |
 
-These are interpolation checks in **one** reduced atlas. Right and left are not independent subjects. For the next calibration, register the arm as a unit and compare held-out epicondyles and styloids in mm, axis errors in degrees and the [crossing report](workbench.md#checking-for-intersections). A static atlas cannot determine a moving joint path.
+These are interpolation checks in **one** reduced atlas. Right and left are not independent subjects. A static atlas cannot determine a moving joint path.
+
+### Whole-arm registration
+
+Run `node tools/registration-check.mjs` without assets for a rigid-frame test, degenerate-axis rejection, known surface gaps and crossings, and recovery of a synthetic 285 mm upper arm and 240 mm forearm. With the verified files listed above, `node tools/atlas.mjs out/atlas --fit` adds `registration` to the JSON. `node tools/registration-check.mjs out/atlas` also tests the candidate pose and both 5° elbow grids. These offline checks do not change the default body.
+
+**Method and changes to BodyParts3D data.** Mirror the right atlas arm to positive X. From each of the three bones, take the bounding-box centers of five horizontal sections spaced evenly between 25% and 75% of its vertical extent. Construct one [rigid frame](../tools/registration.mjs) per arm: up from the paired forearm mean to the humeral mean, lateral from ulna to radius perpendicular to up, forward by their cross product. Center halfway between the upper and lower means. Do not separately rotate, translate or rescale the bones. The frame is rigid once the centers are chosen, but the section selection depends on the source pose.
+
+Use only the left atlas shaft centers for the search. Minimize 3D RMS over 15 correspondences, first varying the two procedural lengths in successively halved steps from 32 to 1 mm. Then fix lengths and vary flexion (0–30°) and forearm turn (0–125°) on a 5° grid with a local 1° refinement. This sequential search is not a global optimum. Compare against mirrored right geometry without refitting dimensions or angles. Rebuild the coordinate frame using 30–70% sections for a sensitivity check.
+
+For **evaluation only**, take vertices in the distal 15% of each registered bone. Average those within 1 mm of the humeral medial or lateral extreme, or within 1 mm of each forearm bone's lowest point. Compare corresponding positions and the direction between the two humeral features. These are geometric candidates for epicondyles and styloids, **not labeled landmarks or a measured hinge axis**. They do not enter the objective directly, but bone extents still determine the section levels.
+
+| Geometry / side | Shaft RMS, mm | Medial / lateral, mm | Radius / ulna tips, mm | Humeral line error |
+| --- | ---: | ---: | ---: | ---: |
+| Original, left | 22.48 | 23.01 / 24.54 | 41.09 / 43.45 | 5.62° |
+| Lengths only, left | 11.26 | 23.82 / 25.23 | 28.09 / 33.47 | 5.38° |
+| Lengths and pose, left | 6.90 | 21.30 / 27.77 | 20.41 / 11.63 | 32.80° |
+| Original, right | 22.46 | 23.13 / 24.48 | 41.26 / 43.73 | 5.08° |
+| Lengths only, right | 11.25 | 23.95 / 25.20 | 28.34 / 33.77 | 4.82° |
+| Lengths and pose, right | 6.92 | 21.43 / 27.31 | 20.04 / 11.89 | 32.21° |
+
+**Decision: reject the fitted pose as a default.** The 278 / 235 mm candidate at 3° flexion and 88° turn cleared all 780 sampled poses per side but worsened the humeral line discrepancy. The alternate frame still gave 33.35° left and 31.92° right. Turning the forearm can move the transverse reference and improve the shaft score while misaligning the elbow. The length-only result also worsened both medial errors. Use independently identified joint landmarks and an upper-arm orientation reference before changing the rest frame.
+
+At that fitted pose, the closest sampled humerus–radius / humerus–ulna separations were 2.664 / 5.333 mm for the generated arm versus 4.362 / 0.213 mm left and 4.378 / 0.262 mm right in the atlas. First reject triangle crossings. Otherwise project vertices from the elbow-side 20% of each bone onto the opposite mesh in both directions. The minimum sampled distance is an upper bound on the actual minimum; edge–edge minima can be missed. Do not turn these numbers into cartilage thickness or force parameters.
 
 ### Elbow leverage
 
