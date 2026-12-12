@@ -72,21 +72,24 @@ function trunk(mesh) {
   }
 }
 
-function upperArm(mesh, sign, shoulder, elbow) {
+function girdle(mesh, sign, shoulder) {
   const outer = shoulder[0];
-  const joint = [sign * outer, shoulder[1], shoulder[2]];
   mesh.sweep([[0, 1.407, 0.074], [sign * 0.061, 1.418, 0.082],
     [sign * outer * 0.73, 1.446, 0.026], [sign * outer, 1.461, 0]], [0.01, 0.007, 0.008, 0.011]);
   mesh.sweep([[sign * 0.082, 1.293, -0.063], [sign * 0.099, 1.385, -0.065],
     [sign * outer, 1.449, -0.019]], [0.005, 0.024, 0.012]);
+}
+
+function upperArm(mesh, sign, shoulder, elbow) {
+  const joint = [sign * shoulder[0], shoulder[1], shoulder[2]];
   mesh.oval(joint, 0.026, 0.026, 0.026, 16);
   mesh.shaft(joint, [sign * elbow[0], elbow[1], elbow[2]], 0.0125, 12);
   mesh.oval([sign * elbow[0], elbow[1], 0], 0.031, 0.018, 0.017);
 }
 
-function lowerArm(mesh, sign, origin, length) {
+function lowerArm(mesh, sign, origin, length, handScale) {
   const local = (width, down, depth) => [origin[0] + sign * width, origin[1] - down, origin[2] + depth];
-  const wrist = (width, down, depth) => local(width, length + down, depth);
+  const wrist = (width, down, depth) => local(width, length + down * handScale, depth);
   mesh.sweep([local(-0.013, -0.009, -0.008), local(-0.014, 0.02, -0.006),
     local(-0.017, length * 0.46, 0), wrist(-0.016, -0.02, 0.004), wrist(-0.016, 0, 0.004)],
     [0.012, 0.013, 0.0068, 0.006, 0.009], 12);
@@ -137,20 +140,31 @@ function leg(mesh, sign) {
   }
 }
 
+function scaffold(shoulder) {
+  const fixed = new Surface();
+  skull(fixed);
+  trunk(fixed);
+  for (const sign of sides) {
+    girdle(fixed, sign, shoulder);
+    leg(fixed, sign);
+  }
+  return fixed;
+}
+
+export function buildScaffold(body) {
+  return scaffold(body.shoulder.map(value => value / body.scale)).compile(body.scale);
+}
+
 export function buildSkeleton(body) {
   const { scale } = body;
   const shoulder = body.shoulder.map(value => value / scale);
   const elbow = body.elbow.map(value => value / scale);
-  const fixed = new Surface();
+  const fixed = scaffold(shoulder);
   const moving = new Surface();
-  skull(fixed);
-  trunk(fixed);
-  for (const sign of sides) {
-    upperArm(fixed, sign, shoulder, elbow);
-    leg(fixed, sign);
-  }
-  lowerArm(fixed, -1, [-elbow[0], elbow[1], elbow[2]], body.forearmM / scale);
-  lowerArm(moving, 1, [0, 0, 0], body.forearmM / scale);
+  for (const sign of sides) upperArm(fixed, sign, shoulder, elbow);
+  const handScale = body.handM / (0.176 * scale);
+  lowerArm(fixed, -1, [-elbow[0], elbow[1], elbow[2]], body.forearmM / scale, handScale);
+  lowerArm(moving, 1, [0, 0, 0], body.forearmM / scale, handScale);
   return [
     { name: 'Skeleton', translation: [0, 0, 0], ...fixed.compile(scale) },
     { name: 'Elbow.L', translation: body.elbow, ...moving.compile(scale) },
