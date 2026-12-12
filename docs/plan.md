@@ -76,6 +76,6 @@ For generation, separate seed streams by subsystem and chunk so changing a tree 
 ## Technical references
 
 - [Seth et al., OpenSim (2018)](https://doi.org/10.1371/journal.pcbi.1006223) — reference for separating musculoskeletal models, controls and analysis; no engine dependency.
-- [Holzbaur et al., upper extremity model (2005)](https://doi.org/10.1007/s10439-005-3320-7) — reference for future joint axes, muscle paths and validation, not a source of the proxy's numbers.
+- [Holzbaur et al., upper extremity model (2005)](https://doi.org/10.1007/s10439-005-3320-7) — model lineage for [Arm26 elbow force and response parameters](references.md#opensim-muscle-parameters). Our paths and solver remain distinct.
 - [Macklin, Müller and Chentanez, XPBD (2016)](https://doi.org/10.1145/2994258.2994272) — candidate for later compliant tissue constraints, to compare against simpler local models.
 - [Khronos glTF 2.0](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html) — interchange for geometry and baked animation, not a substitute for the simulation recipe.

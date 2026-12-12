@@ -10,7 +10,8 @@ const cross = (first, second) => [
 
 function pierces(points, [origin, second, third], witness) {
   const edge = delta(second, origin), side = delta(third, origin);
-  for (let index = 0; index < 3; index++) {
+  const edges = points.length === 2 ? 1 : 3;
+  for (let index = 0; index < edges; index++) {
     const start = points[index];
     const direction = delta(points[(index + 1) % 3], start);
     const normal = cross(direction, side);
@@ -59,6 +60,13 @@ export function inspectSurface({ positions, indices }, matrix) {
     faces.push({ ...bounds(points), points });
   }
   return { ...bounds(vertices), faces };
+}
+
+export function segmentCrosses(start, end, surface) {
+  const points = [start, end];
+  const box = bounds(points);
+  if (!overlaps(box, surface)) return false;
+  return surface.faces.some(face => overlaps(box, face) && pierces(points, face.points));
 }
 
 export function surfacesCross(first, second, witness) {

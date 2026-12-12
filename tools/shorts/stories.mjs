@@ -9,7 +9,7 @@ import { compose, rotate, transform } from '../../src/geometry/frame.mjs';
 import { crossingPairs, inspectSurface, surfacesCross } from '../../src/geometry/crossings.mjs';
 import { createStudio, ease, amber, mint, coral, paper, bone, orange, green } from './studio.mjs';
 import { skinStory } from './skin.mjs';
-import { tissueStory } from './tissue.mjs';
+import { calibrationStory, tissueStory } from './tissue.mjs';
 import { anchorStory } from './anchors.mjs';
 
 const colors = { radius: orange, ulna: green, humerus: bone };
@@ -19,6 +19,7 @@ export function createStory({ recipe, before, story, still }) {
   const session = readSession(recipe);
   const { arm, rig } = session;
   if (story === 'anchors') return anchorStory(session);
+  if (story === 'calibration') return calibrationStory(session);
   if (story === 'tissue') return tissueStory(session, still);
   if (story === 'skin') return skinStory(rig, still);
   if (story === 'body') return bodyStory(rig);

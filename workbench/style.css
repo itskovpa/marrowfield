@@ -86,6 +86,7 @@ input[type=checkbox]:checked::before { transform: translateX(12px); background: 
 #name { font-size: 24px; font-weight: 560; line-height: 1.25; }
 #path { margin-top: 4px; font-size: 13px; }
 .hint { margin-top: 8px; font-size: 12px; line-height: 1.6; }
+.hint a { color: var(--mint); }
 #anchor, #joints { max-width: 100%; width: 100%; margin-top: 12px; }
 #clear, #check, #rest { margin-top: 12px; }
 #check, #rest { display: inline-flex; padding-inline: 8px; font-size: 12px; }

@@ -1,6 +1,6 @@
 # External reference decisions · arm and motion
 
-Reviewed 2026-12-12. **Use measurements to challenge our model, not to replace it.** The renderer, procedural geometry, animation and solver still run with no third-party packages, network or external data files. Two identifier tables and six atlas meshes were inspected offline. No external meshes, measurement files, recorded performances or third-party source code ship with the game.
+Reviewed 2026-12-12. **Use measurements to challenge our model, not to replace it.** The renderer, procedural geometry, animation and solver still run with no third-party packages, network or external data files. The elbow uses five numeric parameters adapted from Arm26. The original OpenSim files, identifier tables and six atlas meshes stay offline.
 
 ## Use now
 
@@ -35,10 +35,28 @@ These are interpolation checks in **one** reduced atlas. Right and left are not 
 | Proxy / study comparator | Elbow interval | Model mean / peak | Study mean / peak |
 | --- | --- | ---: | ---: |
 | Biceps | 20–120° | 38.93 / 44.66 | 37 / 47 |
-| Brachialis | 20–120° | 24.45 / 27.92 | 21 / 26 |
+| Brachialis | 20–120° | 22.20 / 25.37 | 21 / 26 |
 | Triceps | 30–120° | 19.87 / 23.59 | 20 / 23 |
 
-The comparison informed guide and insertion choices. It is not independent validation. Brachialis mean leverage is still high by 3.45 mm. Matching a mean and peak would not establish the curve, attachment sites, participant variation, tension, joint reactions or shoulder coupling. Compare a separate measured curve before claiming predictive motion.
+The comparison informed guide and insertion choices. It is not independent validation. Moving the brachialis seed from 28 to 24 mm below the joint, with a short ulnar lead to the surface, changed mean / peak leverage from 24.45 / 27.92 mm at `1470c26` to 22.20 / 25.37 mm. A closer fit to the mean alone pierced the ulna. `node tools/tissue.mjs --sweep` checks both flexor centerlines, including leads, against the three long bones at 0–145° in 1° steps. It does not check tendon thickness. Compare a separate measured curve before claiming predictive motion.
+
+### OpenSim muscle parameters
+
+**Model data, not participant measurements.** Both pinned OpenSim 4 XML files explicitly grant [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) in their credits. Preserve the relevant author, title, source, license and description of changes with adaptations. This review does not cover referenced meshes or software. Download only the two linked files as original bytes into `out/qa/opensim/`:
+
+- [Arm26 · arm26.osim](https://raw.githubusercontent.com/opensim-org/opensim-models/d9b05d470b1a481c222372c85b75772faf8f7792/Models/Arm26/arm26.osim) — OpenSim Development Team (J. Reinbolt, A. Seth, A. Habib, S. Hamner), adapted from Kate Holzbaur's [upper extremity model](https://doi.org/10.1007/s10439-005-3320-7). Six right-arm muscle entries, 32 fixed path points and four wrap surfaces. The forearm and hand are one rigid body; this cannot establish forearm twist.
+- [Gait2392 · gait2392_thelen2003muscle.osim](https://raw.githubusercontent.com/opensim-org/opensim-models/d9b05d470b1a481c222372c85b75772faf8f7792/Models/Gait2392_Simbody/gait2392_thelen2003muscle.osim) — D.G. Thelen, A. Seth, F.C. Anderson, S.L. Delp, J.P. Loan, M.G. Hoy, F.E. Zajac, E.L. Topp and J.M. Rosen. The 92 bilateral leg and trunk entries include 288 fixed, 26 conditional and eight moving points. The source replaces explicit patella motion with moving quadriceps points in the tibial frame. Do not copy those positions onto our patella or sum multi-joint muscles into independent hinges.
+
+```sh
+python tools/opensim.py out/qa/opensim
+node tools/calibration.mjs out/qa/opensim/anatomy.json
+```
+
+The optional [Python 3 extractor](../tools/opensim.py) uses only the standard library. It checks SHA-256 before parsing and writes a numeric selection to `anatomy.json` beside the inputs with credits and revision. It retains joint offsets, axes, function types and knots, point order and conditions, wrap routing, masses, centers, inertias, fiber and tendon lengths, pennation, force and response times. It does not evaluate OpenSim's splines or wrapping solver. Do not add segment masses across models or count the entries as distinct muscles in one person.
+
+Values remain in the named **source-local** frames (m, kg, s, N, rad; pelvis translations in m). For direction comparisons OpenSim forward/up/right maps to Marrowfield left/up/anterior as `(−Z,Y,X)` before any optional side reflection. Do not treat this basis change as anatomical registration. With shoulder fixed, only the last segment of the unwrapped Arm26 `BICshort` path changes length across the elbow. [The check](../tools/calibration.mjs) subtracts each joint-frame offset and rotates the distal endpoint about the source's oblique axis. Positive flexion starts at the model zero in both rigs. Compare scalar `−dL/dq` at 10–120° every degree using centered differences at 0.0001 and 0.00001 rad. The default game biceps differs by 4.47 mm mean absolute and 12.60 mm maximum. This is a model comparison, not observed human error.
+
+**Adaptation shipped in [elbow.mjs](../src/anatomy/elbow.mjs).** For each group, sum `max_isometric_force × cos(pennation_angle_at_optimal)` across its heads, round to 0.01 N and scale by squared character height relative to 1.76 m. This assumes simultaneous optimal activation, not a measured strength limit. Biceps (`BIClong`, `BICshort`): 1059.86 N; brachialis (`BRA`): 987.26 N; triceps (`TRIlong`, `TRIlat`, `TRImed`): 2014.30 N. Each elbow uses the source's common 10/40 ms time constants in our own first-order filter. The other regions retain their previous defaults. The calibration check verifies forces on both sides, step response, and retention of moving and conditional knee points. Fiber lengths and tendon slack stay procedural: our free spans start at guides, not the source origins. No Gait2392 values drive the character yet.
 
 ### Solver and interchange: borrow questions, not implementations
 
@@ -85,8 +103,7 @@ Error roughly halves with each halving of the step. The [lift's 0.5° refinement
 | --- | --- | --- |
 | 1 · Humerus variability — [Henninger v1.11](https://zenodo.org/records/19077748), CC BY 4.0 | Start with the CSV landmarks and radii for the 125 complete humeri, not manual segmentation. | Mixed healthy/pathological convenience sample. Confirm units against the README; keep paired specimens together when splitting fit and evaluation. Compare held-out width and landmark error against uniform scaling. No demographic rows in the game. |
 | 2 · Playback — [HLM-MOCAP v1](https://doi.org/10.17632/6nwppg5syn.1), CC BY 4.0, [methods](https://doi.org/10.1016/j.dib.2026.112849) | Start with one near-planar reach from the trial CSVs, not time-normalized group averages. The release covers 40 participants sampled at 200 Hz. | Check file terms and marker units, convert mm to m and frames to seconds. Compute bend from shoulder→elbow and elbow→wrist directions. Compare peak-speed timing, wrist-path error and out-of-plane residual to a duration-matched clip. Measure position and velocity at both handoffs. Markers do not establish force or full forearm twist. |
-| 3 · Active tissue — [OpenSim Arm26, pinned XML](https://github.com/opensim-org/opensim-models/blob/d9b05d470b1a481c222372c85b75772faf8f7792/Models/Arm26/arm26.osim), CC BY 3.0 in model credits | Six muscle paths and force/length parameters give an independent reference for flexors and extensors. | Credit the OpenSim Development Team and Holzbaur source if adapting. Exclude referenced meshes. Hold shoulder fixed, sweep 10–120° flexion; check signed moment arm `−dL/dθ` in m/rad against geometric moment arm at two step sizes. Compare torque signs under positive tension. This model fixes forearm rotation; it cannot validate twist. |
-| 4 · Carpal motion — [Mayo wrist Data v2](https://doi.org/10.5281/zenodo.18353473), CC BY 4.0 | Once the wrist articulates, compare native carpal motion with bone-to-radius transforms, not a new scan pipeline. | Small, task-specific right-hand sample. Verify axis order, translation units, STL scale and time base. Do not use the [separate Models release](https://doi.org/10.5281/zenodo.18354296), CC BY-NC 4.0. |
+| 3 · Carpal motion — [Mayo wrist Data v2](https://doi.org/10.5281/zenodo.18353473), CC BY 4.0 | Once the wrist articulates, compare native carpal motion with bone-to-radius transforms, not a new scan pipeline. | Small, task-specific right-hand sample. Verify axis order, translation units, STL scale and time base. Do not use the [separate Models release](https://doi.org/10.5281/zenodo.18354296), CC BY-NC 4.0. |
 
 ## Keep as engineering references
 

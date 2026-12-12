@@ -1,5 +1,6 @@
 import { framesAt, radians } from '../../examples/pose.mjs';
 import { compose, rotate, transform } from '../../src/geometry/frame.mjs';
+import { downwardForce, inScope } from '../../src/physics/field.mjs';
 import { anatomyLayers } from '../../src/render/layers.mjs';
 import { createRaster } from '../../src/render/raster.mjs';
 import { createStudio, ease, amber, mint, coral, paper } from './studio.mjs';
@@ -76,5 +77,49 @@ export function tissueStory(session, still) {
       `${focus.muscles[0].force[frame].toFixed(0)} N in the biceps.`], coral);
     if (time < 9) return studio.finish(time, '06', 'Fascia shifts', ['Muscle volume stays fixed.', 'Gold shows tissue motion.'], mint);
     return studio.finish(time, '06', 'Skin follows', ['14 simplified joints.', 'No motor on the elbow.'], mint);
+  };
+}
+
+export function calibrationStory(session) {
+  const { rig, contraction, recipe, lift } = session;
+  const { focus } = contraction;
+  const biceps = focus.muscles.find(unit => unit.name === 'Biceps');
+  const { field } = recipe;
+  if (!inScope(recipe.actor, field) || field.startS !== 1.5 || field.endS !== 3.25 || !field.downN ||
+      !biceps || Math.max(...biceps.force) > biceps.maxN) throw new Error('Review calibration captions');
+  const render = anatomyLayers(rig, contraction);
+  const arm = rig.parts.filter(part => part.side === focus.side && ['arm', 'hand'].includes(part.area));
+  const studio = createStudio();
+  return time => {
+    studio.begin();
+    const frame = Math.round(time * 30);
+    const frames = framesAt(session, frame);
+    const load = downwardForce(field, lift.times[frame]);
+    const closing = time >= 9;
+    const view = time < 3 ? studio.view([0.228, 1.29, 0.06], 2700, 15 + 60 * ease(time, 0, 3)) :
+      closing ? studio.view([0, 0.884, 0], 455, -42 + 62 * ease(time, 9, 12)) :
+        studio.view([0.245, 1.23, 0.185], 1460, 87 - 34 * ease(time, 3, 9));
+    render((mesh, matrix, color) => view.draw(mesh, matrix, color), frames, frame, closing ? 'skin' : 'muscles', closing ? rig.parts : arm);
+    view.paint(!closing);
+    if (closing) {
+      studio.text('Arm26  /  OpenSim Development Team  /  CC BY 3.0', 86, 1622, 31, mint);
+      return studio.finish(time, '08', 'The same lift', ['Muscle forces move the rig.', 'The skin follows.'], mint);
+    }
+    const tension = biceps.force[frame];
+    studio.text(`Biceps tension   ${tension.toFixed(0)} N`, 86, 433, 46, amber);
+    studio.text(`${biceps.maxN.toFixed(0)} N reference`, 904, 433, 36, mint, 500, 'right');
+    studio.context.fillStyle = '#465957';
+    studio.context.fillRect(86, 456, 818, 12);
+    studio.context.fillStyle = amber;
+    studio.context.fillRect(86, 456, 818 * tension / biceps.maxN, 12);
+    if (time < 3) {
+      const start = transform(frames[focus.parent], biceps.path.fixed);
+      const end = transform(frames[`${focus.side}:radius`], biceps.path.moving);
+      const middle = start.map((value, index) => value + 0.4 * (end[index] - value));
+      studio.label('Biceps', view.point(middle), 890, 785, amber);
+      return studio.finish(time, '08', 'How hard to pull?', ['Two biceps heads in Arm26.', 'One actuator in our rig.']);
+    }
+    return studio.finish(time, '08', load ? 'Under load' : 'Load released', [load ? `${load} N pushing on the palm.` : 'The palm is free again.',
+      `Elbow bend: ${(focus.angle[frame] / radians).toFixed(1)}°`], load ? amber : mint);
   };
 }

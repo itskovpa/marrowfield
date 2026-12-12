@@ -6,7 +6,7 @@ import { framesAt, radians } from '../examples/pose.mjs';
 import { buildChains } from '../src/anatomy/chains.mjs';
 import { buildSkin } from '../src/anatomy/skin.mjs';
 import { buildTissue } from '../src/anatomy/tissue.mjs';
-import { crossingPairs, inspectSurface, surfacesCross } from '../src/geometry/crossings.mjs';
+import { crossingPairs, inspectSurface, segmentCrosses, surfacesCross } from '../src/geometry/crossings.mjs';
 import { identity, rotate, transform } from '../src/geometry/frame.mjs';
 import { bellyRadius, measureMuscle, stepMuscle } from '../src/physics/muscle.mjs';
 import { anatomyLayers } from '../src/render/layers.mjs';
@@ -82,6 +82,31 @@ function checkRate(scene) {
   return Math.max(...scene.contraction.chains.map((chain, index) => difference(chain.angle, refined.chains[index].angle) / radians));
 }
 
+function checkFlexorClearance() {
+  const triangle = inspectSurface({ positions: new Float64Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), indices: [0, 1, 2] }, identity);
+  assert(segmentCrosses([0.25, 0.25, -1], [0.25, 0.25, 1], triangle));
+  assert(!segmentCrosses([0.25, 0.25, -1], [0.25, 0.25, 0], triangle));
+  assert(!segmentCrosses([0.75, 0.75, -1], [0.75, 0.75, 1], triangle));
+  const surfaces = ['humerus', 'radius', 'ulna'].map(id => [id, inspectSurface(rig.arm.parts.find(part => part.id === id), identity)]);
+  const { hinge, muscles } = focus;
+  const flexors = muscles.filter(unit => !unit.path.wrap);
+  assert.deepEqual(flexors.map(unit => unit.name), ['Biceps', 'Brachialis']);
+  for (let degree = 0; degree <= 145; degree++) {
+    const bend = rotate(hinge.axis, degree * radians, hinge.pivot);
+    const inverse = rotate(hinge.axis, -degree * radians, hinge.pivot);
+    for (const { name, path, origin, insertion } of flexors) {
+      for (const [bone, surface] of surfaces) {
+        const points = bone === 'humerus' ? [origin.point, path.fixed, transform(bend, path.moving), transform(bend, insertion.point)] :
+          [transform(inverse, origin.point), transform(inverse, path.fixed), path.moving, insertion.point];
+        for (let index = 1; index < points.length; index++) {
+          assert(!segmentCrosses(points[index - 1], points[index], surface), `${name} segment ${index} pierces ${bone} at ${degree}°`);
+        }
+      }
+    }
+  }
+  console.log('Both flexor centerlines clear the three long bone surfaces at 146 sampled angles');
+}
+
 assert.equal(session.lift.steps, 0);
 assert.equal(chains.length, 14);
 assert.equal(chains.reduce((count, item) => count + item.fibers.length, 0), 52);
@@ -153,6 +178,7 @@ assert.deepEqual(tissue.deform(pose, frame).positions, coupled);
 console.log(`${tissue.sites.length} tissue sites. Fixed-pose flexor excitation 0 → 90%: ${(effect * 1000).toFixed(3)} mm max coordinate shift. Each cut: 0 mm`);
 
 if (process.argv.includes('--sweep')) {
+  checkFlexorClearance();
   for (const [heightM, forearm, hand, upper, slackMm] of [[1.4, 0.21, 0.14, 0.26, 0], [2.2, 0.33, 0.22, 0.39, 6]]) {
     const scale = heightM / 1.76;
     const body = { heightM, forearmM: forearm * scale, handM: hand * scale, upperArmM: upper * scale, shoulderWidthM: 0.38 * scale };
