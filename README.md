@@ -8,6 +8,8 @@ A physics-first toolkit for procedural characters and interactive 3D worlds. The
 
 Run `node tools/mocap.mjs --download walk run cartwheel` for three animated GLBs in `out/mocap/`. Omit the names for all 19 takes. [Search the CMU catalog, rebuild offline and compare the character with the recordings](docs/mocap.md).
 
+With `walk` and `run` cached, run `node tools/transition.mjs` to compare [a continuous walk-to-run transition with and without a physical elbow response](docs/mocap.md#walk-to-run-with-local-physics).
+
 ## Open the anatomy workbench
 
 Run with Node.js 22 or later. No package install, build system, server or network connection is required.

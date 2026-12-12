@@ -4,6 +4,36 @@ import { retargetCmu } from '../../src/motion/retarget.mjs';
 import { createStudio, mint, amber } from './studio.mjs';
 import { readPerformance } from '../performance-reader.mjs';
 
+export function transitionStory(clips) {
+  const studio = createStudio();
+  const players = clips.map(bytes => readPerformance(Uint8Array.from(atob(bytes), char => char.charCodeAt(0))));
+  return time => {
+    const compare = time >= 3 && time < 9;
+    const seconds = compare ? 1.15 + (time - 3) / 4 : time % 3;
+    const frame = Math.min(174, Math.round(seconds * 60));
+    const base = players[0].pose(frame).character;
+    const live = players[1].pose(frame).character;
+    studio.begin();
+    const view = studio.view([base.positions[0], compare ? 1.14 : 0.9, base.positions[2]], compare ? 490 : 412, -72);
+    for (const sign of compare ? [-1, 1] : [0]) {
+      studio.context.save();
+      studio.context.translate(sign * 254 + (compare ? 24 : 0), 0);
+      view.draw(sign < 0 || time < 3 ? base : live, identity);
+      view.paint();
+      studio.context.restore();
+    }
+    if (compare) {
+      studio.text('Playback', 286, 450, 39, mint, 600, 'center');
+      studio.text('With torque', 794, 450, 39, amber, 600, 'center');
+    }
+    studio.text('Motion: CMU 02_01 + 02_03   /   NSF EIA-0196217', 86, 1610, 29, mint);
+    return studio.finish(time, '17', compare ? 'Elbow response' : time < 3 ? 'Walk to run' : 'Full speed',
+      compare ? ['Quarter speed replay', seconds < 1.45 ? 'Watch the near arm.' : seconds < 1.6 ? '16 N·m at the elbow.' :
+        seconds < 2.5 ? 'The arm springs back.' : 'Back on the recording.'] :
+        time < 3 ? ['Two recorded strides.', 'One continuous motion.'] : ['Only one elbow reacts.', 'The legs stay on track.']);
+  };
+}
+
 export function collectionStory(clips) {
   const studio = createStudio();
   const players = clips.map(({ bytes }) => readPerformance(Uint8Array.from(atob(bytes), char => char.charCodeAt(0))));

@@ -28,6 +28,16 @@ Run `node tools/acclaim-check.mjs` offline for an analytic two-link test. The ex
 
 Across the 19 takes, hip-relative wrist RMS differences range from 36.5 to 93.5 mm and ankle RMS differences from 8.7 to 83.0 mm, without normalizing body size. Different proportions, fixed shoulder anchors and simplified spine motion affect endpoint paths. Feet and hands are not locked to surfaces. Props, stairs, individual finger articulation, self-collision and tissue forces are not reconstructed. Use [the comparison shorts](shorts.md#motion-capture) to inspect motion, not to infer contact.
 
+## Walk to run with local physics
+
+After fetching `walk` and `run`, run `node tools/transition.mjs`. Compare `out/mocap/transition.glb` (playback) and `out/mocap/reaction.glb` (same playback with a local elbow torque). Both last 2.9 seconds. Run `node tools/shorts.mjs transition --preview` or omit `--preview` for the local `17-transition.mp4` comparison.
+
+`strideTransition` expects two captures on the same ASF skeleton, sample rate and travel heading. The demo manually pairs right support to right support: zero-based walk frames 174–304 with run frames 20–106. The 108-tick overlap starts at 1.45 s. Invert the integral of a smoothstep blend of stride periods for phase. Blend world rotations along the short quaternion arc, rebuild endpoints from rest offsets and accumulate horizontal travel increments instead of mixing unrelated starting positions. This is a chosen transition, not automatic phase detection or foot locking.
+
+`elbowResponse` advances a flexion offset using the existing hinge inertia, relative angular stops, a 32 N·m/rad spring and 3.2 N·m·s/rad damping. Apply a scripted +16 N·m pulse for 150 ms at the blend start. No collision detection or upstream momentum transfer is implied. With no torque, release the offset once below 0.00001 rad and 0.0001 rad/s. Skip integration at rest. The elbow, forearm and hand response is a playback approximation, not reconstructed muscle activity.
+
+The demo advances 4.72 m. Across the two boundaries the largest adjacent change in forward hip speed is 0.113 m/s. Wrist deviation peaks at 106 mm; doubling the solver rate from 240 to 480 Hz changes wrist position by at most 1.89 mm. The check requires exact baseline frames by 2.5 s, unchanged unrelated transforms throughout, and less than 1 mm skin error after decoding each export. `node tools/acclaim-check.mjs` also checks an artificial origin jump, opposite sides of the angle wrap, segment length and bilateral release without downloads.
+
 ## Source
 
 [CMU Graphics Lab](https://mocap.cs.cmu.edu/) permits inclusion in commercial products but prohibits direct resale of motion data, including converted data. Do not commit raw recordings or generated exports. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.

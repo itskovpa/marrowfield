@@ -34,7 +34,7 @@ export function dualQuaternion(matrix, output) {
   output[7] = -tx * qx - ty * qy - tz * qz;
 }
 
-function blend(first, second, weight, buffer, frame) {
+export function blend(first, second, weight, buffer, frame) {
   const dot = first[0] * second[0] + first[1] * second[1] + first[2] * second[2] + first[3] * second[3];
   const signed = dot < 0 ? -weight : weight;
   for (let index = 0; index < 8; index++) buffer[index] = (1 - weight) * first[index] + signed * second[index];

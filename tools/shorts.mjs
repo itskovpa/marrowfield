@@ -19,7 +19,7 @@ const example = story === 'landmarks' ? 'landmarks' : active ? 'muscle' : 'lift'
 const recipe = JSON.parse(await readFile(new URL(`examples/${example}.json`, source), 'utf8'));
 const names = { arm: '01-arm', elbow: '02-elbow', body: '03-body', passive: '04-passive', skin: '05-skin', tissue: '06-tissue',
   anchors: '07-anchors', calibration: '08-calibration', kick: '09-kick', target: '10-target', handoff: '11-handoff', export: '12-export',
-  gap: '13-gap', landmarks: '14-landmarks', mocap: '15-mocap', collection: '16-collection' };
+  gap: '13-gap', landmarks: '14-landmarks', mocap: '15-mocap', collection: '16-collection', transition: '17-transition' };
 if (story === 'kick' || story === 'target') recipe.workbench.take = story;
 if (story === 'handoff' || story === 'export') recipe.workbench.take = 'target';
 const fps = 30, seconds = 12;
@@ -36,6 +36,10 @@ if (story === 'snapshot' && path) {
   const output = `out/clips/${names[story]}`;
   if (!preview && !still && existsSync(`${output}.mp4`)) throw new Error(`Archive ${output}.mp4 before rendering again`);
   let before = story === 'elbow' ? JSON.parse(await readFile(path, 'utf8')) : null;
+  if (story === 'transition') {
+    execFileSync(process.execPath, ['tools/transition.mjs'], { stdio: 'inherit' });
+    before = await Promise.all(['transition', 'reaction'].map(name => readFile(`out/mocap/${name}.glb`, 'base64')));
+  }
   if (story === 'collection') {
     const { collection } = await import('./captures.mjs');
     before = [];

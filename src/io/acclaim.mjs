@@ -38,7 +38,8 @@ export function readCmu(asf, amc) {
     const [parent, ...children] = line.trim().split(/\s+/);
     for (const name of children) {
       if (!seen.has(parent) || seen.has(name) || !bones.has(name)) throw new Error('Invalid or unordered hierarchy');
-      ordered.push({ ...bones.get(name), parent });
+      bones.get(name).parent = parent;
+      ordered.push(bones.get(name));
       seen.add(name);
     }
   }
@@ -58,10 +59,13 @@ export function readCmu(asf, amc) {
     }
   }
   if (!samples.length || samples.some(sample => sample.size !== required)) throw new Error('Incomplete AMC');
+  function rootAt(index) {
+    return samples[index].get('root').slice(0, 3).map(value => value * metres);
+  }
   function pose(index) {
     const sample = samples[index], root = sample.get('root');
     const world = Object.create(null);
-    world.root = { frame: rotation(xyz, root.slice(3)), end: root.slice(0, 3).map(value => value * metres) };
+    world.root = { frame: rotation(xyz, root.slice(3)), end: rootAt(index) };
     for (const { name, parent, dof, basis, inverse, offset } of ordered) {
       const { frame: prior, end: start } = world[parent];
       const frame = dof.length ? compose(prior, compose(basis, compose(rotation(dof, sample.get(name)), inverse))) : prior;
@@ -70,5 +74,5 @@ export function readCmu(asf, amc) {
     }
     return world;
   }
-  return { bones, count: samples.length, pose };
+  return { bones, count: samples.length, rootAt, pose };
 }
