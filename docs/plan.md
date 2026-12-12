@@ -42,6 +42,8 @@ These are gates, not calendar estimates. Do not call proxy geometry anatomically
 
 **Parallel gate 2 experiment:** the optional [passive elbow](workbench.md#passive-elbow) exercises tension, slack, damping and energy checks with two authored virtual paths. It does not derive forces from uncalibrated mesh contact. Measured origins and insertions, capsule behavior, articular contact and independent validation remain prerequisites for a physical joint.
 
+**Visual preview:** [Skin](workbench.md#skin-preview) consumes the existing pose without feeding forces back into the rig. Keep this low-cost path as a comparison for later tissue work. It does not satisfy gate 4: sliding, contact, tissue volume and error against a detailed solve remain untested.
+
 ## Runtime fidelity is a budget, not a camera-distance switch
 
 Choose simulation authority **per connected region**; choose mesh and shading detail independently. A distant hand holding a gameplay object may need a physics solve. A close-up idle face may only need a detailed visual surface.

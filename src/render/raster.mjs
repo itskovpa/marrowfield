@@ -18,7 +18,7 @@ export function createRaster(canvas) {
   }
 
   function draw(mesh, frame, scale, color, id, opacity = 255) {
-    const { positions, normals, indices } = mesh;
+    const { positions, normals, indices, colors, owners } = mesh;
     const pixels = image.data;
     if (screen.length < positions.length * 4 / 3) screen = new Float32Array(positions.length * 4 / 3);
     for (let offset = 0, dest = 0; offset < positions.length; offset += 3, dest += 4) {
@@ -32,7 +32,8 @@ export function createRaster(canvas) {
       const up = frame[4] * normX + frame[5] * normY + frame[6] * normZ;
       const key = Math.max(0, -0.5 * right + 0.67 * up + 0.55 * facing);
       const rim = Math.max(0, 0.9 * right + 0.27 * up - 0.35 * facing);
-      screen[dest + 3] = 0.29 + 0.69 * key + 0.38 * rim ** 2 + 0.13 * key ** 10;
+      screen[dest + 3] = colors ? 0.5 + 0.55 * key + 0.36 * rim ** 2 + 0.06 * key ** 10 :
+        0.29 + 0.69 * key + 0.38 * rim ** 2 + 0.13 * key ** 10;
     }
     const mirrored = frame[0] * (frame[5] * frame[10] - frame[6] * frame[9]) +
       frame[1] * (frame[6] * frame[8] - frame[4] * frame[10]) + frame[2] * (frame[4] * frame[9] - frame[5] * frame[8]) < 0;
@@ -57,12 +58,19 @@ export function createRaster(canvas) {
           const distance = rest * screen[first + 2] + along * screen[second + 2] + across * screen[third + 2];
           if (distance <= depth[location]) continue;
           depth[location] = distance;
-          ids[location] = id;
+          ids[location] = owners ? owners[first / 4] : id;
           const intensity = rest * screen[first + 3] + along * screen[second + 3] + across * screen[third + 3];
           const address = location * 4;
-          pixels[address] = intensity * color[0];
-          pixels[address + 1] = intensity * color[1];
-          pixels[address + 2] = intensity * color[2];
+          if (colors) {
+            for (let channel = 0; channel < 3; channel++) {
+              pixels[address + channel] = intensity * (rest * colors[first * 0.75 + channel] +
+                along * colors[second * 0.75 + channel] + across * colors[third * 0.75 + channel]);
+            }
+          } else {
+            pixels[address] = intensity * color[0];
+            pixels[address + 1] = intensity * color[1];
+            pixels[address + 2] = intensity * color[2];
+          }
           pixels[address + 3] = opacity;
         }
       }

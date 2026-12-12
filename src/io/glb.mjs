@@ -19,6 +19,11 @@ function bounds(values, stride) {
   return { min, max };
 }
 
+function linear(byte) {
+  const channel = byte / 255;
+  return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+}
+
 function rotations(track, axis) {
   const data = new Float32Array(track.angle.length * 12);
   for (let frame = 0; frame < track.angle.length; frame++) {
@@ -56,13 +61,20 @@ export function encodeGlb(parts, times, takes = [], instances) {
   }
 
   const nodes = instances ?? parts.map(({ name, translation }, mesh) => ({ name, translation, mesh }));
-  const meshes = parts.map(({ name, positions, normals, indices }) => ({
-    name,
-    primitives: [{
-      attributes: { POSITION: store(positions, 'VEC3', 34962, true), NORMAL: store(normals, 'VEC3', 34962) },
-      indices: store(indices, 'SCALAR', 34963), material: 0,
-    }],
-  }));
+  const materials = [];
+  const meshes = parts.map(({ name, positions, normals, indices, colors }) => {
+    const attributes = { POSITION: store(positions, 'VEC3', 34962, true), NORMAL: store(normals, 'VEC3', 34962) };
+    if (colors) {
+      if (colors.length !== positions.length) throw new RangeError('Expected RGB per vertex');
+      attributes.COLOR_0 = store(Float32Array.from(colors, linear), 'VEC3', 34962);
+    }
+    const label = colors ? 'Vertex colors' : 'Bone';
+    let material = materials.findIndex(item => item.name === label);
+    if (material < 0) material = materials.push({ name: label, pbrMetallicRoughness: {
+      baseColorFactor: colors ? [1, 1, 1, 1] : [0.86, 0.79, 0.65, 1], metallicFactor: 0, roughnessFactor: colors ? 0.78 : 0.68,
+    } }) - 1;
+    return { name, primitives: [{ attributes, indices: store(indices, 'SCALAR', 34963), material }] };
+  });
   const input = takes.length ? store(times, 'SCALAR', undefined, true) : null;
   const animations = takes.map(({ name, part, track, axis }) => {
     const node = nodes.findIndex(candidate => candidate.name === part);
@@ -80,9 +92,7 @@ export function encodeGlb(parts, times, takes = [], instances) {
     asset: { version: '2.0', generator: 'Marrowfield' },
     scene: 0, scenes: [{ nodes: nodes.map((_, index) => index) }],
     nodes, meshes, animations: animations.length ? animations : undefined, buffers: [{ byteLength }], bufferViews, accessors,
-    materials: [{ name: 'Bone', pbrMetallicRoughness: {
-      baseColorFactor: [0.86, 0.79, 0.65, 1], metallicFactor: 0, roughnessFactor: 0.68,
-    } }],
+    materials,
   };
   const json = pad(Buffer.from(JSON.stringify(document)), 32);
   const header = Buffer.alloc(20);

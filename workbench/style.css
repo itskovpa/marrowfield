@@ -115,6 +115,7 @@ main { grid-area: view; min-height: 0; position: relative; overflow: hidden; bac
 .viewbar, .viewtools { position: absolute; inset-inline: 17px; gap: 8px; z-index: 1; }
 .viewbar { top: 16px; }
 .viewtools { bottom: 15px; }
+#surface { margin: 0 0 0 auto; }
 .viewbar select, .viewbar button, .viewtools button { font-size: 12px; padding: 5px 9px; min-height: 32px; }
 #angle { margin-left: auto; }
 .zoom button { border-color: transparent; background: transparent; padding-inline: 7px; min-height: 30px; }
@@ -140,7 +141,7 @@ footer { grid-area: foot; gap: 26px; padding: 0 var(--gap); border-top: 1px soli
 dialog, #message { color: var(--text); border: 1px solid var(--rim); border-radius: 10px; padding: 20px; }
 dialog p { padding: 10px 0 20px; }
 dialog::backdrop { background: #050909aa; }
-#message { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); background: var(--well); padding: 10px 14px; max-width: 90%; width: max-content; font-size: 13px; }
+#message { position: absolute; top: 56px; left: 10px; background: var(--well); padding: 8px 10px; max-width: 90%; width: max-content; font-size: 13px; }
 @media (max-height: 970px) and (min-width: 901px) {
   .inspector section { padding-block: 15px; }
   .control { margin-top: 9px; gap: 1px; }
@@ -165,7 +166,7 @@ dialog::backdrop { background: #050909aa; }
   .layers label { min-height: 31px; }
   .layers h3, .hint { margin-block: 4px; }
 }
-@media (max-width: 1050px) { .viewtools small { display: none; } }
+@media (max-width: 1140px) { .viewtools small { display: none; } }
 @media (max-width: 900px) {
   nav { max-height: 420px; }
   body { height: auto; grid-template: 'head head' 56px 'view view' min(56dvh, 550px) 'foot foot' 70px 'tree info' auto / 40% 60%; }

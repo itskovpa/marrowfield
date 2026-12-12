@@ -1,6 +1,6 @@
 # Elbow study · version 1
 
-The recipe produces a geometric proxy, not a clinical reconstruction. The skull, vertebrae, rib pairs, pelvis, long bones and digits are procedural sweeps and ellipsoids. They are batched into two rigid meshes: a fixed scaffold and a forearm/hand in elbow-local coordinates. There is no full skeletal rig or skin binding yet. The forearm rotates around local −X, from vertical downward toward +Z. Positive angles mean flexion.
+The recipe produces a geometric proxy, not a clinical reconstruction. The skull, vertebrae, rib pairs, pelvis, long bones and digits are procedural sweeps and ellipsoids. They are batched into two rigid meshes: a fixed scaffold and a forearm/hand in elbow-local coordinates. This lift study does not use the [workbench's full rig and skin](workbench.md#skin-preview). The forearm rotates around local −X, from vertical downward toward +Z. Positive angles mean flexion.
 
 ## Inputs
 

@@ -1,4 +1,4 @@
-# Anatomy workbench · skeletal rig
+# Anatomy workbench · character and skeletal rig
 
 Run `node tools/workbench.mjs` and open `out/workbench.html`. The generated file embeds its modules, styles and default recipe. It works offline and never uploads an opened file. Rebuild it after source changes.
 
@@ -9,6 +9,16 @@ The opening view shows the whole body at three seconds into the lift. Pick a bon
 Select **Stride** in the timeline and press Play. The six seconds cover five 1.2 s cycles of in-place, authored joint rotations. Reference pose shows rest. No balance, propulsion, ground contact or foot locking is solved. Switch back to **Forearm lift** to edit joints. **Rest pose** clears joint angles, including both sides, without resetting proportions, widths or attachments. Play or scrub resumes the lift.
 
 Height scales all lengths. The trunk controls shoulder span. Selecting a leg or foot exposes knee height (changes the thigh/shin split at fixed hip and ankle) and foot length. The corresponding arm controls are upper arm, forearm and hand length. The editor uses mm; the recipe uses metres. At 1.76 m the supported knee height is 420–530 mm and foot length is 210–300 mm. Both ranges scale with height. These are authoring limits, not anatomical measurements.
+
+## Skin preview
+
+In **Full body**, switch between **Skin** and **Skeleton** without changing the camera or pose. Clicking skin selects a representative nearby bone, not an exact anatomical insertion. Use Skeleton or the tree for precise selection and width edits. Regional framing and **Isolate** always show bones. Returning to the full body restores the preferred layer. Saved recipes remember `workbench.skin`; older saved workbenches without this flag reopen as bones. New sessions start with skin and no landmark labels.
+
+The [surface generator](../src/anatomy/skin.mjs) uses the body proportions and hand landmarks. The shoulder and hip loops connect directly to the torso. The [face](../src/anatomy/portrait.mjs), hair, eyes and digits use additional overlapping shells. Shorts are colored into the surface, not simulated cloth. Fingers follow the hand and toes follow the foot. The jaw moves a shaded mouth region rather than a modeled oral cavity. Bone widths and landmark offsets do not drive a soft tissue solve. At extreme poses, folds, stretching and intersections are possible. **Check for crossings** tests bones only.
+
+For headless use, call `const skin = buildSkin(rig)` once per body build, then `skin.deform(poseRig(rig, pose))`. Positions are in world metres. The [binding](../src/geometry/binding.mjs) cancels each rest frame (including right-side reflection), blends up to two relative rigid transforms per band with dual quaternions, and rotates rest normals. Positions and normals are overwritten on the next call; copy them if retaining a frame. Indices, sRGB color bytes and one-based selection IDs into `rig.parts` stay fixed.
+
+`node tools/character.mjs [recipe.json] --sweep` checks paired oriented edges, rest recovery, finite positions and unit normals through 72 stride samples, mirrored region centers, whole-pose half-turns and two sizing limits. It writes the selected pose as a **static** `out/character.glb` with linear vertex colors, without skeleton nodes or animation tracks. Closed edges do not establish a single watertight volume, bone containment or clearance. For a visual check, reopen a saved stride, compare the two layers, then try head turn, jaw opening and high arm raises in the lift editor.
 
 ## The elbow experiment
 
@@ -28,7 +38,7 @@ Pass the rig and angles in **radians** to [poseRig](../src/anatomy/pose.mjs), th
 
 ## Passive elbow
 
-Select **Passive elbow** in the timeline and press Play. It opens **Elbow detail** on the active side. Drag to orbit, scrub slowly through the first second, or switch to **Arm only** to see how far the hand swings. **Reference pose** shows the release angle. Use **Full skeleton** for the rest of the body. The detail view checks only humerus, radius and ulna; **Isolate** hides the fiber overlay.
+Select **Passive elbow** in the timeline and press Play. It opens **Elbow detail** on the active side. Drag to orbit, scrub slowly through the first second, or switch to **Arm only** to see how far the hand swings. **Reference pose** shows the release angle. Use **Full body** for the rest of the body. The detail view checks only humerus, radius and ulna; **Isolate** hides the fiber overlay.
 
 Mint and violet mark the front and back virtual fibers. A dashed line indicates zero tension. The two force readouts include damping; the graph shows **static** fiber torque at zero speed, with a dot at the current angle. Positive torque increases flexion. An arm already moving can coast through the flat region. These are schematic straight lines, not routed tissue or measured attachment locations. Moving a bone landmark does not move these anchors.
 
@@ -54,7 +64,7 @@ Add `--sweep` for 810 releases: three heights, short and long forearm/hand pairs
 
 ## Checking for intersections
 
-Choose **Joint pose → Check for crossings** to pause and test all bones in the framing menu's region, even in isolation view. Select **Full skeleton** to include all 206. The result lists intersecting bone IDs, not overlapping silhouettes. Recheck after edits. [Crossings](../src/geometry/crossings.mjs) compares distinct bones using bounding boxes followed by segment/triangle intersections in both directions. The check never runs in the playback loop.
+Choose **Joint pose → Check for crossings** to pause and test all bones in the framing menu's region, even in isolation view. Select **Full body** to include all 206. The result lists intersecting bone IDs, not overlapping silhouettes. Recheck after edits. [Crossings](../src/geometry/crossings.mjs) compares distinct bones using bounding boxes followed by segment/triangle intersections in both directions. The check never runs in the playback loop.
 
 `node tools/body.mjs --sweep [recipe.json]` checks inventory, finite geometry, the saved pose, neutral rest, 72 frames of the stride at 60 Hz and 82 bilateral poses. The latter sweep shoulder flexion (−40° to 120°), arm abduction (0° to 100°) and knee flexion (0° to 135°) independently in 5° steps. A crossing sets exit code 1 but the selected pose is still exported for inspection. Edited proportions or combined rotations can cross even when the default samples pass.
 

@@ -29,6 +29,8 @@ export function readSession(input) {
   const { side = 'left', scope = input.workbench ? 'arm' : 'body', selected = scopes[scope], frame = 180,
     manualDeg = null, turnDeg = 18, yawDeg = 0, offsets = {}, widths = {}, take = 'lift' } = workbench;
   if (typeof scope !== 'string' || !Object.hasOwn(scopes, scope) || !['lift', 'stride', 'passive'].includes(take)) throw new Error('Invalid view');
+  const { skin = !input.workbench } = workbench;
+  if (typeof skin !== 'boolean') throw new Error('Invalid skin setting');
   const pose = readPose(workbench.pose);
   if (!['left', 'right'].includes(side) || !Number.isInteger(frame)) throw new Error('Invalid editor settings');
   for (const map of [widths, offsets]) {
@@ -50,7 +52,7 @@ export function readSession(input) {
         !Array.isArray(values) || values.length !== 3) throw new Error('Invalid attachment');
     for (const value of values) bounded(value, -8, 8);
   }
-  recipe.workbench = { side, selected, frame, manualDeg, turnDeg, yawDeg, offsets, widths, scope, pose, take,
+  recipe.workbench = { side, selected, frame, manualDeg, turnDeg, yawDeg, offsets, widths, scope, pose, take, skin,
     release: readRelease(workbench.release) };
   const session = { recipe, arm: rig.arm, rig, lift };
   refreshRelease(session);

@@ -18,6 +18,7 @@ const key = () => `${editor().selected}:${anchor.selectedIndex}`;
 const sides = document.querySelectorAll('[data-side]');
 const marks = element('marks'), axes = element('axes'), compare = element('compare');
 const scope = element('scope'), angle = element('angle');
+const surface = element('surface');
 const joints = element('joints'), take = element('take');
 const scrub = element('scrub'), play = element('play');
 const report = element('crossings');
@@ -31,6 +32,7 @@ const viewport = createViewport(element('scene'), element('guides'), selectBone,
 
 function render(refit = false) {
   if (report.textContent) report.textContent = '';
+  surface.hidden = isolated || editor().scope !== 'body';
   viewport.update(session, {
     isolate: isolated, marks: marks.checked, axes: axes.checked,
     compare: compare.checked, marker: element('attachments').hidden ? -1 : anchor.selectedIndex,
@@ -147,6 +149,15 @@ element('clear').onclick = () => { delete editor().offsets[key()]; updateOffset(
 element('minus').onclick = () => viewport.magnify(0.8);
 element('plus').onclick = () => viewport.magnify(1.25);
 element('fit').onclick = viewport.fit;
+function showSkin(enabled) {
+  editor().skin = enabled;
+  element('skin').setAttribute('aria-pressed', enabled);
+  element('skeleton').setAttribute('aria-pressed', !enabled);
+}
+for (const button of surface.children) button.onclick = () => {
+  showSkin(button.id === 'skin');
+  render();
+};
 angle.onchange = () => viewport.orient(angle.value);
 for (const toggle of [marks, axes, compare]) toggle.onchange = () => render();
 function isolate(value) {
@@ -355,7 +366,8 @@ function openSession(next, initial = false) {
   stop();
   preview = initial;
   session = next;
-  marks.checked = !session.release;
+  showSkin(editor().skin);
+  marks.checked = !session.release && !(editor().skin && editor().scope === 'body');
   compare.checked = axes.checked = false;
   scope.value = editor().scope;
   angle.value = scope.value === 'foot' ? 'top' : 'orbit';

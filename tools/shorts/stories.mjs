@@ -8,12 +8,14 @@ import { poseArm, shaftIds } from '../../src/anatomy/arm.mjs';
 import { compose, rotate, transform } from '../../src/geometry/frame.mjs';
 import { crossingPairs, inspectSurface, surfacesCross } from '../../src/geometry/crossings.mjs';
 import { createStudio, ease, amber, mint, coral, paper, bone, orange, green } from './studio.mjs';
+import { skinStory } from './skin.mjs';
 
 const colors = { radius: orange, ulna: green, humerus: bone };
 const pose = (arm, bend, turn) => poseArm(arm, 'left', bend * radians, turn * radians);
 
-export function createStory({ recipe, before, story }) {
+export function createStory({ recipe, before, story, still }) {
   const { arm, rig } = readSession(recipe);
+  if (story === 'skin') return skinStory(rig, still);
   if (story === 'body') return bodyStory(rig);
   arm.origin = [0, 0, 0];
   const studio = createStudio();

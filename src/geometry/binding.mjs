@@ -1,0 +1,138 @@
+import { Surface } from './surface.mjs';
+import { compose, transform } from './frame.mjs';
+
+function inverse(frame) {
+  const result = [frame[0], frame[4], frame[8], 0, frame[1], frame[5], frame[9], 0, frame[2], frame[6], frame[10], 0];
+  const translation = transform(result, [-frame[3], -frame[7], -frame[11]]);
+  for (let axis = 0; axis < 3; axis++) result[axis * 4 + 3] = translation[axis];
+  return result;
+}
+
+function dualQuaternion(matrix, output) {
+  const trace = matrix[0] + matrix[5] + matrix[10];
+  if (trace > 0) {
+    const scale = 2 * Math.sqrt(1 + trace);
+    output[0] = (matrix[9] - matrix[6]) / scale;
+    output[1] = (matrix[2] - matrix[8]) / scale;
+    output[2] = (matrix[4] - matrix[1]) / scale;
+    output[3] = scale / 4;
+  } else {
+    let axis = matrix[0] > matrix[5] ? 0 : 1;
+    if (matrix[10] > matrix[axis * 5]) axis = 2;
+    const next = (axis + 1) % 3, last = (axis + 2) % 3;
+    const scale = 2 * Math.sqrt(1 + matrix[axis * 5] - matrix[next * 5] - matrix[last * 5]);
+    output[axis] = scale / 4;
+    output[next] = (matrix[next * 4 + axis] + matrix[axis * 4 + next]) / scale;
+    output[last] = (matrix[last * 4 + axis] + matrix[axis * 4 + last]) / scale;
+    output[3] = (matrix[last * 4 + next] - matrix[next * 4 + last]) / scale;
+  }
+  const [qx, qy, qz, qw] = output;
+  const tx = matrix[3] / 2, ty = matrix[7] / 2, tz = matrix[11] / 2;
+  output[4] = tx * qw + ty * qz - tz * qy;
+  output[5] = ty * qw + tz * qx - tx * qz;
+  output[6] = tz * qw + tx * qy - ty * qx;
+  output[7] = -tx * qx - ty * qy - tz * qz;
+}
+
+function blend(first, second, weight, buffer, frame) {
+  const dot = first[0] * second[0] + first[1] * second[1] + first[2] * second[2] + first[3] * second[3];
+  const signed = dot < 0 ? -weight : weight;
+  for (let index = 0; index < 8; index++) buffer[index] = (1 - weight) * first[index] + signed * second[index];
+  const [qx, qy, qz, qw, dx, dy, dz, dw] = buffer;
+  const scale = 2 / (qx * qx + qy * qy + qz * qz + qw * qw);
+  frame[0] = 1 - scale * (qy * qy + qz * qz);
+  frame[1] = scale * (qx * qy - qw * qz);
+  frame[2] = scale * (qx * qz + qw * qy);
+  frame[3] = scale * (dx * qw - dw * qx - dy * qz + dz * qy);
+  frame[4] = scale * (qx * qy + qw * qz);
+  frame[5] = 1 - scale * (qx * qx + qz * qz);
+  frame[6] = scale * (qy * qz - qw * qx);
+  frame[7] = scale * (dy * qw - dw * qy - dz * qx + dx * qz);
+  frame[8] = scale * (qx * qz - qw * qy);
+  frame[9] = scale * (qy * qz + qw * qx);
+  frame[10] = 1 - scale * (qx * qx + qy * qy);
+  frame[11] = scale * (dz * qw - dw * qz - dx * qy + dy * qx);
+}
+
+export class Envelope extends Surface {
+  colors = [];
+  owners = [];
+  weights = [];
+  bindings = new Map();
+
+  constructor(parts) {
+    super();
+    this.ids = new Map(parts.map((part, index) => [part.id, index + 1]));
+  }
+
+  bind(owner, first, second = first, weight = 0) {
+    this.owner = this.ids.get(owner);
+    if (!this.owner) throw new RangeError(`Unknown surface owner ${owner}`);
+    const key = `${first}/${second}/${weight}`;
+    if (!this.bindings.has(key)) this.bindings.set(key, { first, second, weight, index: this.bindings.size });
+    this.binding = this.bindings.get(key).index;
+  }
+
+  vertex(point, color = this.color) {
+    this.colors.push(...color);
+    this.owners.push(this.owner);
+    this.weights.push(this.binding);
+    return super.vertex(point);
+  }
+
+  loop(count, sample) {
+    return Array.from({ length: count }, (_, index) => {
+      const angle = 2 * Math.PI * index / count;
+      return sample(Math.cos(angle), Math.sin(angle), angle);
+    });
+  }
+
+  stitch(top, bottom, mirrored = false, skip) {
+    if (top.length !== bottom.length) throw new Error('Unmatched skin loops');
+    for (let index = 0; index < top.length; index++) {
+      if (skip?.(index)) continue;
+      const next = (index + 1) % top.length;
+      if (mirrored) this.indices.push(top[index], bottom[index], top[next], bottom[index], bottom[next], top[next]);
+      else this.indices.push(top[index], top[next], bottom[index], bottom[index], top[next], bottom[next]);
+    }
+  }
+
+  cap(loop, point, reverse = false) {
+    const center = this.vertex(point);
+    for (let index = 0; index < loop.length; index++) {
+      const next = (index + 1) % loop.length;
+      this.indices.push(loop[reverse ? next : index], loop[reverse ? index : next], center);
+    }
+  }
+
+  compileSkin(rest, unit) {
+    const source = this.compile(unit);
+    const posed = { name: 'Character', indices: source.indices, colors: Uint8ClampedArray.from(this.colors),
+      owners: Uint16Array.from(this.owners), positions: new Float32Array(source.positions.length), normals: new Float32Array(source.normals.length) };
+    const joints = new Map();
+    const joint = name => {
+      if (!joints.has(name)) joints.set(name, { name, inverse: inverse(rest[name]), dual: new Float64Array(8) });
+      return joints.get(name).dual;
+    };
+    const bands = Array.from(this.bindings.values(), ({ first, second, weight }) => ({
+      first: joint(first), second: joint(second), weight, frame: new Float64Array(12),
+    }));
+    const weights = Uint16Array.from(this.weights);
+    const scratch = new Float64Array(8);
+    function deform(frames) {
+      for (const entry of joints.values()) dualQuaternion(compose(frames[entry.name], entry.inverse), entry.dual);
+      for (const band of bands) blend(band.first, band.second, band.weight, scratch, band.frame);
+      for (let index = 0, offset = 0; index < weights.length; index++, offset += 3) {
+        const frame = bands[weights[index]].frame;
+        for (let axis = 0, row = 0; axis < 3; axis++, row += 4) {
+          posed.positions[offset + axis] = frame[row] * source.positions[offset] + frame[row + 1] * source.positions[offset + 1] +
+            frame[row + 2] * source.positions[offset + 2] + frame[row + 3];
+          posed.normals[offset + axis] = frame[row] * source.normals[offset] + frame[row + 1] * source.normals[offset + 1] +
+            frame[row + 2] * source.normals[offset + 2];
+        }
+      }
+      return posed;
+    }
+    return { deform, source, bands: bands.length };
+  }
+}

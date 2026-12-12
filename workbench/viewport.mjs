@@ -1,4 +1,5 @@
-import { compose, rotate, transform } from '../src/geometry/frame.mjs';
+import { compose, identity, rotate, transform } from '../src/geometry/frame.mjs';
+import { buildSkin } from '../src/anatomy/skin.mjs';
 import { createRaster } from '../src/render/raster.mjs';
 import { drawFiber, fiberColors } from '../src/render/fibers.mjs';
 import { fiberTorque } from '../src/physics/fiber.mjs';
@@ -85,6 +86,7 @@ function compass(context, matrix, width, height) {
 
 export function createViewport(canvas, overlay, onPick, onOrbit) {
   const raster = createRaster(canvas);
+  const skins = new WeakMap();
   const context = overlay.getContext('2d');
   let yaw = 48, pitch = 9, zoom = 1, panX = 0, panY = 0;
   let session, options, drag, pending, bounds, lastSide, lastScope, drawn;
@@ -149,8 +151,13 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
       }
       raster.clearDepth();
     }
-    for (const [index, part] of drawn.entries()) {
-      raster.draw(part, active[part.frame], scale * density, part === focus ? colors.copper : colors.ivory, index + 1);
+    if (recipe.workbench.skin && scope === 'body' && !isolate) {
+      if (!skins.has(session.rig)) skins.set(session.rig, buildSkin(session.rig));
+      raster.draw(skins.get(session.rig).deform(active), identity, scale * density);
+    } else {
+      for (const [index, part] of drawn.entries()) {
+        raster.draw(part, active[part.frame], scale * density, part === focus ? colors.copper : colors.ivory, index + 1);
+      }
     }
     raster.finish();
     if (overlay.width !== canvas.width || overlay.height !== canvas.height) {

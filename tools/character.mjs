@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { readSession } from '../examples/arm.mjs';
+import { framesAt, stride } from '../examples/pose.mjs';
+import { buildBody } from '../src/anatomy/body.mjs';
+import { buildRig } from '../src/anatomy/rig.mjs';
+import { poseRig } from '../src/anatomy/pose.mjs';
+import { buildSkin } from '../src/anatomy/skin.mjs';
+import { rotate, transform } from '../src/geometry/frame.mjs';
+import { encodeGlb } from '../src/io/glb.mjs';
+
+const args = process.argv.slice(2);
+const path = args.find(arg => arg !== '--sweep') ?? new URL('../examples/lift.json', import.meta.url);
+const session = readSession(JSON.parse((await readFile(path, 'utf8')).replace(/^\uFEFF/, '')));
+const { rig } = session;
+const skin = buildSkin(rig);
+
+function inspect({ positions, normals, owners, colors }, count) {
+  assert.equal(positions.length, normals.length);
+  assert.equal(positions.length, colors.length);
+  assert.equal(positions.length, owners.length * 3);
+  for (let index = 0; index < positions.length; index += 3) {
+    assert(Number.isFinite(positions[index] + positions[index + 1] + positions[index + 2]), 'Nonfinite position');
+    const squared = normals[index] ** 2 + normals[index + 1] ** 2 + normals[index + 2] ** 2;
+    assert(Math.abs(squared - 1) < 1e-5, 'Invalid normal');
+    const owner = owners[index / 3];
+    assert(owner >= 1 && owner <= count, 'Invalid selection');
+  }
+}
+
+function closedEdges({ indices, positions }) {
+  const edges = new Set();
+  const size = positions.length / 3;
+  for (let index = 0; index < indices.length; index += 3) {
+    for (let corner = 0; corner < 3; corner++) {
+      const start = indices[index + corner], end = indices[index + (corner + 1) % 3];
+      assert(start < size && end < size && start !== end, 'Invalid edge');
+      const key = start * size + end;
+      assert(!edges.has(key), 'Repeated directed edge');
+      edges.add(key);
+    }
+  }
+  for (const key of edges) assert(edges.has((key % size) * size + Math.floor(key / size)), 'Open seam');
+}
+
+function checkRest(rig, skin) {
+  const rest = skin.deform(poseRig(rig));
+  inspect(rest, rig.parts.length);
+  assert.deepEqual(rest.positions, skin.source.positions);
+  assert.deepEqual(rest.normals, skin.source.normals);
+  closedEdges(rest);
+}
+
+function mirroredCenters(rig, skin, limb) {
+  const { positions, owners } = skin.deform(poseRig(rig, { left: limb, right: limb }));
+  const totals = new Map();
+  for (const [index, owner] of owners.entries()) {
+    const { side, bone } = rig.parts[owner - 1];
+    if (!side) continue;
+    if (!totals.has(bone)) totals.set(bone, [0, 0, 0, 0]);
+    const sum = totals.get(bone), sign = side === 'left' ? 1 : -1;
+    sum[0] += positions[3 * index];
+    sum[1] += positions[3 * index + 1] * sign;
+    sum[2] += positions[3 * index + 2] * sign;
+    sum[3]++;
+  }
+  for (const [bone, [across, height, depth, count]] of totals) {
+    assert(2 * Math.hypot(across, height, depth) / count < 1e-6, `Asymmetric ${bone} center`);
+  }
+}
+
+if (args.includes('--sweep')) {
+  checkRest(rig, skin);
+  for (let index = 0; index < 72; index++) {
+    inspect(skin.deform(poseRig(rig, stride(index / 60))), rig.parts.length);
+  }
+  const pose = { left: { bend: 2.4, turn: 1.9, raise: 1.5 }, right: { knee: 1.8, hip: 1.1 }, look: 0.8, twist: -0.5 };
+  mirroredCenters(rig, skin, { ...pose.left, ...pose.right });
+  const posed = skin.deform(poseRig(rig, pose));
+  const original = posed.positions.slice();
+  for (const axis of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) {
+    const root = rotate(axis, Math.PI, [0.14, 0.91, -0.08]);
+    const rotated = skin.deform(poseRig(rig, { ...pose, root }));
+    assert.equal(rotated.positions, posed.positions);
+    for (let index = 0; index < original.length; index += 3) {
+      const expected = transform(root, original.subarray(index, index + 3));
+      for (let component = 0; component < 3; component++) {
+        assert(Math.abs(rotated.positions[index + component] - expected[component]) < 1e-6, 'Inconsistent root rotation');
+      }
+    }
+  }
+  checkRest(rig, skin);
+  for (const [heightM, span, upper, forearm, hand, knee, foot] of [
+    [1.4, 0.32, 0.26, 0.21, 0.14, 0.42, 0.21], [2.2, 0.5, 0.39, 0.33, 0.22, 0.53, 0.3],
+  ]) {
+    const scale = heightM / 1.76;
+    const body = buildBody({ heightM, shoulderWidthM: span * scale, upperArmM: upper * scale, forearmM: forearm * scale,
+      handM: hand * scale, kneeHeightM: knee * scale, footM: foot * scale });
+    const variant = buildRig(body);
+    const surface = buildSkin(variant);
+    checkRest(variant, surface);
+    inspect(surface.deform(poseRig(variant, pose)), variant.parts.length);
+  }
+  console.log('Closed edges, rest recovery, 72 stride frames, mirrored centers, three half-turns and two sizing limits passed');
+}
+
+const mesh = skin.deform(framesAt(session));
+inspect(mesh, rig.parts.length);
+const bytes = encodeGlb([mesh]);
+const output = new URL('../out/', import.meta.url);
+await mkdir(output, { recursive: true });
+await writeFile(new URL('character.glb', output), bytes);
+console.log(`out/character.glb: ${bytes.length} bytes, static pose, ${mesh.positions.length / 3} vertices, ${mesh.indices.length / 3} triangles, ${skin.bands} blend bands`);
