@@ -64,16 +64,16 @@ export function trunkBones(region, halfSpan) {
 
   const shoulder = region('Shoulder girdle', 'chest', true);
   const collar = [[24, 1444, 77], [halfSpan * 0.36, 1448, 82], [halfSpan * 0.6, 1459, 62],
-    [halfSpan * 0.81, 1470, 28], [halfSpan - 7, 1470, 14]];
+    [halfSpan * 0.81, 1474, 28], [halfSpan - 7, 1479, 14]];
   shoulder('clavicle', 'Clavicle', [['Sternal end', collar[0]], ['Acromial end', collar.at(-1)]])
     .sweep(collar, [10, 7, 6, 8, 9], 12);
-  const blade = shoulder('scapula', 'Scapula', [['Acromion', [halfSpan, 1470, -3]],
+  const blade = shoulder('scapula', 'Scapula', [['Acromion', [halfSpan, 1479, -3]],
     ['Glenoid', [halfSpan - 29, 1435, -8]], ['Inferior angle', [86, 1286, -99]]]);
   const span = (halfSpan - 68) / 2;
   blade.profile([[74, 1464, -82, 6, 4], [62 + span * 0.77, 1441, -74, span * 0.77, 7, 0.42],
     [59 + span * 0.8, 1414, -73, span * 0.8, 7, 0.55], [88, 1356, -92, 24, 5, 0.52], [86, 1286, -99, 5, 4]]);
-  blade.sweep([[65, 1419, -94], [halfSpan - 61, 1439, -73], [halfSpan - 23, 1460, -42],
-    [halfSpan, 1470, -18], [halfSpan, 1470, 0]], [4, 9, 7, 11, 9], 12);
+  blade.sweep([[65, 1419, -94], [halfSpan - 61, 1439, -73], [halfSpan - 23, 1465, -42],
+    [halfSpan, 1479, -18], [halfSpan, 1479, 0]], [4, 9, 7, 9, 8], 12);
   blade.sweep([[halfSpan - 59, 1416, -51], [halfSpan - 41, 1433, -23], [halfSpan - 36, 1436, -5],
     [halfSpan - 46, 1452, 14], [halfSpan - 42, 1447, 29]], [10, 12, 8, 7, 6], 12);
 }

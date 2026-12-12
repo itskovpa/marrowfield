@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { readSession } from '../examples/arm.mjs';
-import { framesAt, stride } from '../examples/pose.mjs';
+import { controls, framesAt, radians, stride } from '../examples/pose.mjs';
 import { poseRig } from '../src/anatomy/pose.mjs';
 import { crossingPairs } from '../src/geometry/crossings.mjs';
 import { encodePose } from '../src/io/glb.mjs';
@@ -45,6 +45,16 @@ if (args.includes('--sweep')) {
     if (inspect(`Stride ${frame}`, poseRig(rig, stride(session.lift.times[frame])))) failures++;
   }
   console.log(`Stride: ${failures}/72 frames with crossings`);
+  for (const [id, label, min, max] of [...controls.arm, ...controls.leg]) {
+    if (!['raise', 'reach', 'knee'].includes(id)) continue;
+    let crossings = 0, samples = 0;
+    for (let degrees = min; degrees <= max; degrees += 5) {
+      const limb = { [id]: degrees * radians };
+      if (inspect(`${label} ${degrees}°`, poseRig(rig, { left: limb, right: limb }))) crossings++;
+      samples++;
+    }
+    console.log(`${label}: ${crossings}/${samples} bilateral poses with crossings`);
+  }
 }
 const output = new URL('../out/', import.meta.url);
 const bytes = encodePose(rig, frames);

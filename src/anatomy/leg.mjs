@@ -49,14 +49,14 @@ export function legBones(region, body) {
   femur.profile([[145, 887, -3, 11, 11], [142, 864, -2, 20, 17], [136, 831, 2, 15, 14],
     [125, height + length * 0.66, 8, 14, 14], [114, height + length * 0.45, 11, 13, 14],
     [102, height + length * 0.24, 9, 15, 15], [97, height + 65, 8, 18, 19],
-    [94, height + 34, 5, 28, 24], [94, height + 16, 3, 37, 25], [94, height + 2, 12, 30, 17]], 20);
+    [94, height + 34, 9, 28, 21], [94, height + 16, 8, 37, 21], [94, height + 2, 12, 30, 17]], 20);
   for (const across of [75, 113]) femur.oval([across, height, 0], 19, 23, 23, 20);
   leg('patella', 'Patella', [['Base', [94, height + 27, 42]], ['Apex', [94, height - 14, 41]]], 'patella')
     .profile([[94, height + 27, 40, 12, 5], [94, height + 17, 41, 20, 10],
       [94, height + 4, 41, 18, 9], [94, height - 14, 41, 4, 3]]);
   const tibia = leg('tibia', 'Tibia', [['Plateau', [94, height - 25, 0]], ['Tibial tuberosity', [93, height - 62, 24]],
     ['Medial malleolus', [78, 65, 0]]], 'shin');
-  tibia.profile([[94, height - 25, 0, 34, 24], [94, height - 34, 0, 35, 25], [91, height - 50, 2, 28, 21],
+  tibia.profile([[94, height - 25, 4, 34, 20], [94, height - 34, 3, 35, 22], [91, height - 50, 2, 28, 21],
     [88, height - 78, 3, 16, 17], [89, height * 0.69, 3, 12, 15], [90, height * 0.48, 2, 10, 12],
     [94, 135, 0, 12, 12], [95, 98, 0, 18, 17], [95, 82, 0, 19, 16]], 18);
   tibia.oval([93, height - 62, 19], 9, 17, 7);
