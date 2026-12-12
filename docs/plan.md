@@ -44,6 +44,8 @@ These are gates, not calendar estimates. Do not call proxy geometry anatomically
 
 **Linked experiment through gate 4:** [Muscle lift](tissue.md) connects 52 ligament fibers and 48 muscle–tendon units to 14 reduced coordinates. Two spring sheets transfer volume-driven displacements to the surface. Keep [pose-only skin](workbench.md#skin-preview) as the cheap control. The [enclosure check](tissue.md#enclosure) covers each default lift and supported kick frame, not arbitrary motions. Prioritize measured arm attachments, wrapping against anatomical surfaces and articular contact, then compare the reduced motion and deformation against independent data before using this for automatic fidelity transitions. The requested endpoint includes its prerequisites; keep the [causal guard](../learning/decisions.md#l011) when expanding coverage.
 
+**Experiments toward gates 5–7:** [Target kick](target.md) connects a supported leg to a ball with reaction impulses. A seeded lane shares height samples between terrain contact and drawing. The timed gust affects only the ball in the marked region. Replay with a sparse skin cache and a separate three-body export exercise the package boundary. These tests do not establish free balance, grasp, carry, automatic simulation authority or real-time crowd throughput. Keep the earlier anatomical gates open.
+
 ## Runtime fidelity is a budget, not a camera-distance switch
 
 Choose simulation authority **per connected region**; choose mesh and shading detail independently. A distant hand holding a gameplay object may need a physics solve. A close-up idle face may only need a detailed visual surface.

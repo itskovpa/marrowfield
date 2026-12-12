@@ -4,6 +4,8 @@ Run `node tools/workbench.mjs` and open `out/workbench.html`. The generated file
 
 ## Explore the body
 
+The build also creates `out/target.html`, which opens directly on the [target kick](target.md) just after contact. Choose **Full body** to see the lane. The **Load at** side chooses the kicking leg in both kick takes. The palm load remains a separate experiment. Switch between **Coupled skin**, **Cached skin** (bakes on first use) and **Pose only** to compare surfaces at identical joint angles.
+
 The opening view shows the whole body at three seconds into [Muscle lift](tissue.md). The layer menu compares the solved layers and the same pose with no tissue offsets. Drag to orbit or choose **Arm only** and **Side** to see the elbow. The inspector reports the elbow on the **Load at** side, independent of bone selection. Muscle drive and extra ligament slack affect all modeled joints. Slack and stiffness are shared with **Passive elbow**. The muscle take uses its own pitch coordinates, not the manual pose, forearm turn or yaw controls.
 
 Pick a bone directly or expand a region in the tree. The tree lists one template per bone type, including midline bones and one side of each pair. The side switch chooses the paired instance and, for **Forearm lift**, which arm performs the lift. Widths and landmark edits mirror; hip, knee, ankle, shoulder and wrist angles are side-specific. **Isolate** fits a single bone, including small or occluded ones. The framing menu also fits the head, trunk, arm, hand, leg or foot. Choosing a bone outside the current view changes region.

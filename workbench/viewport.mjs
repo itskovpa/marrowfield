@@ -2,6 +2,7 @@ import { compose, identity, rotate, transform } from '../src/geometry/frame.mjs'
 import { buildSkin } from '../src/anatomy/skin.mjs';
 import { createRaster } from '../src/render/raster.mjs';
 import { anatomyLayers } from '../src/render/layers.mjs';
+import { laneRenderer } from '../src/render/lane.mjs';
 import { drawFiber, fiberColors } from '../src/render/fibers.mjs';
 import { fiberTorque } from '../src/physics/fiber.mjs';
 import { attachment } from '../examples/arm.mjs';
@@ -89,6 +90,7 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
   const raster = createRaster(canvas);
   const skins = new WeakMap();
   const layers = new WeakMap();
+  const lanes = new WeakMap();
   let pickParts;
   const context = overlay.getContext('2d');
   let yaw = 48, pitch = 9, zoom = 1, panX = 0, panY = 0;
@@ -108,6 +110,7 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
     const { arm, recipe, lift } = session;
     const { side, selected, offsets, frame, take, scope } = recipe.workbench;
     const { isolate, marks, axes, compare, marker, animate } = options;
+    const shot = scope === 'body' && !isolate && session.contraction?.shot;
     const view = compose(rotate([1, 0, 0], pitch * radians), rotate([0, 1, 0], yaw * radians * (lastSide === 'left' ? 1 : -1)));
     const project = (sample, reference) => {
       const frames = framesAt(session, sample, reference);
@@ -135,6 +138,10 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
       for (const part of drawn) {
         for (const pose of poses) extent(part, pose[part.frame], bounds);
       }
+      if (shot) {
+        const end = Math.max(shot.goal + shot.tolerance + 0.25, Math.max(...shot.forward) + shot.radius);
+        extent({ positions: [-0.53, 0, -0.5, 0.53, 0, -0.5, -0.53, 0, end, 0.53, 0, end] }, view, bounds);
+      }
     }
     const scale = zoom * Math.min(width * 0.83 / (bounds.right - bounds.left), height * 0.87 / (bounds.top - bounds.bottom));
     const centerX = (bounds.right + bounds.left) / 2 - panX / scale;
@@ -156,6 +163,10 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
       raster.clearDepth();
     }
     pickParts = drawn;
+    if (shot) {
+      if (!lanes.has(shot)) lanes.set(shot, laneRenderer(shot));
+      lanes.get(shot)((mesh, matrix, color) => raster.draw(mesh, compose(view, matrix), scale * density, color, 0), frame);
+    }
     if (session.contraction && !isolate) {
       const { contraction, rig } = session;
       if (!layers.has(contraction)) layers.set(contraction, anatomyLayers(rig, contraction));
@@ -283,7 +294,7 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
   return {
     fit, magnify,
     orient(preset, scope = lastScope) {
-      [yaw, pitch] = preset === 'orbit' && scope === 'body' ? [21, 4] : views[preset];
+      [yaw, pitch] = preset === 'target' ? [-61, 16] : preset === 'orbit' && scope === 'body' ? [21, 4] : views[preset];
       fit();
     },
     update(next, settings, refit = false) {

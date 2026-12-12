@@ -3,6 +3,9 @@ import { inView, readPose, scopes } from './pose.mjs';
 import { recordLift } from './lift.mjs';
 import { readRelease, recordRelease } from './passive.mjs';
 import { recordContraction } from './contraction.mjs';
+import { readTarget } from './target.mjs';
+
+const usesMuscles = take => ['muscle', 'kick', 'target'].includes(take);
 
 export { poseAngle, radians } from './pose.mjs';
 
@@ -24,15 +27,15 @@ export function readSession(input) {
     field: { actorId: field.actorId, centerM: field.centerM, radiusM: field.radiusM,
       startS: field.startS, endS: field.endS, downN: field.downN },
   };
-  const lift = recordLift(recipe, 240, workbench.take === 'muscle' || workbench.take === 'kick');
+  const lift = recordLift(recipe, 240, usesMuscles(workbench.take));
   const { upperArmM, handM, kneeHeightM, footM } = lift.body;
   Object.assign(recipe.body, { upperArmM, handM, kneeHeightM, footM });
   const { side = 'left', scope = input.workbench ? 'arm' : 'body', selected = scopes[scope], frame = 180,
     manualDeg = null, turnDeg = 18, yawDeg = 0, offsets = {}, widths = {}, take = 'lift' } = workbench;
-  if (typeof scope !== 'string' || !Object.hasOwn(scopes, scope) || !['lift', 'stride', 'passive', 'muscle', 'kick'].includes(take)) throw new Error('Invalid view');
+  if (typeof scope !== 'string' || !Object.hasOwn(scopes, scope) || !(usesMuscles(take) || ['lift', 'stride', 'passive'].includes(take))) throw new Error('Invalid view');
   const { drive = 1, layer = 'skin', loadSide = side } = workbench;
   bounded(drive, 0, 1);
-  if (!['left', 'right'].includes(loadSide) || !['bones', 'ligaments', 'muscles', 'fascia', 'skin', 'base'].includes(layer)) {
+  if (!['left', 'right'].includes(loadSide) || !['bones', 'ligaments', 'muscles', 'fascia', 'skin', 'cached', 'base'].includes(layer)) {
     throw new Error('Invalid muscle settings');
   }
   const { skin = !input.workbench } = workbench;
@@ -59,7 +62,7 @@ export function readSession(input) {
     for (const value of values) bounded(value, -8, 8);
   }
   recipe.workbench = { side, selected, frame, manualDeg, turnDeg, yawDeg, offsets, widths, scope, pose, take, skin,
-    release: readRelease(workbench.release), drive, layer, loadSide };
+    release: readRelease(workbench.release), drive, layer, loadSide, target: readTarget(workbench.target) };
   const session = { recipe, arm: rig.arm, rig, lift };
   refreshMotion(session);
   return session;
@@ -67,7 +70,7 @@ export function readSession(input) {
 
 export function refreshMotion(session) {
   const { take, release, yawDeg } = session.recipe.workbench;
-  const active = take === 'muscle' || take === 'kick';
+  const active = usesMuscles(take);
   if (session.lift.referenceOnly !== active) session.lift = recordLift(session.recipe, 240, active);
   session.release = take === 'passive' ? recordRelease(session.rig, release, yawDeg, session.lift.times.length) : null;
   session.contraction = active ? recordContraction(session) : null;

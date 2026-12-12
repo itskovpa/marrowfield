@@ -1,6 +1,7 @@
-import { stepHinge } from '../src/physics/hinge.mjs';
+import { advanceHinge } from '../src/physics/hinge.mjs';
 import { fiberTorque } from '../src/physics/fiber.mjs';
 import { recruit } from '../src/physics/recruit.mjs';
+import { ease, easeRate } from '../src/motion/clip.mjs';
 
 const keys = [[0, 0, 0, 0], [0.55, 0, 0, 0], [1.65, 12, 39, 6], [2, 12, 39, 6],
   [2.55, 30, 7, 4], [3, 30, 7, 4], [4.1, 16, 29, 3], [5.4, 0, 0, 0]];
@@ -10,8 +11,7 @@ function command(time, target, velocity) {
   while (index < keys.length - 1 && time > keys[index][0]) index++;
   const start = keys[index - 1], end = keys[index];
   const duration = end[0] - start[0], phase = Math.min(1, (time - start[0]) / duration);
-  const blend = phase ** 3 * (10 + phase * (6 * phase - 15));
-  const slope = 30 * phase ** 2 * (1 - phase) ** 2 / duration;
+  const blend = ease(phase), slope = easeRate(phase) / duration;
   for (let axis = 0; axis < 3; axis++) {
     const change = end[axis + 1] - start[axis + 1];
     target[axis] = (start[axis + 1] + blend * change) * Math.PI / 180;
@@ -59,11 +59,12 @@ export function recordLeg(chains, frames, rate, drive, active, interact) {
         unit.activity[frame] = unit.activation;
       }
     }
-    if (interact) interact(states, tick, dt);
     for (let axis = 0; axis < 3; axis++) {
       const { hinge } = chains[axis];
       const drag = 6 * hinge.inertiaKgM2 * states[axis].speed;
-      stepHinge(states[axis], hinge, torque[axis] + passive[axis] - drag, dt);
+      states[axis].speed += dt * (torque[axis] + passive[axis] - drag) / hinge.inertiaKgM2;
     }
+    if (interact) interact(states, tick, dt);
+    for (let axis = 0; axis < 3; axis++) advanceHinge(states[axis], chains[axis].hinge, dt);
   }
 }

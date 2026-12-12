@@ -6,6 +6,8 @@ import { controls, framesAt, inView, readPose, regionParts, scopes } from '../ex
 import { createViewport } from './viewport.mjs';
 import { icon, makeTree, slider } from './controls.mjs';
 import { releasePanel } from './release.mjs';
+import { scoreShot } from '../examples/target.mjs';
+import { refreshShot } from '../examples/contraction.mjs';
 
 const element = id => document.getElementById(id);
 const defaults = () => readSession(JSON.parse(element('defaults').textContent));
@@ -160,7 +162,11 @@ for (const button of surface.children) button.onclick = () => {
   showSkin(button.id === 'skin');
   render();
 };
-angle.onchange = () => viewport.orient(angle.value);
+function orientCamera() {
+  const laneView = angle.value === 'orbit' && scope.value === 'body' && session.contraction?.shot;
+  viewport.orient(laneView ? 'target' : angle.value, scope.value);
+}
+angle.onchange = orientCamera;
 for (const toggle of [marks, axes, compare]) toggle.onchange = () => render();
 function isolate(value) {
   isolated = value;
@@ -174,7 +180,7 @@ scope.onchange = () => {
   if (!inView(selected().area, scope.value)) selectBone(scopes[scope.value]);
   if (scope.value === 'foot') angle.value = 'top';
   else if (angle.value === 'top') angle.value = 'orbit';
-  if (angle.value === 'orbit' || angle.value === 'top') viewport.orient(angle.value, scope.value);
+  if (angle.value === 'orbit' || angle.value === 'top') orientCamera();
   updateJoints();
 };
 
@@ -211,10 +217,15 @@ const layerNotes = {
   muscles: 'Red shows muscles, ivory shows tendons. Flexors combine biceps and brachialis on the load side.',
   fascia: 'Teal to gold shows fascia movement from 0 to 5 mm. Only modeled regions are covered.',
   skin: '14 simplified joints drive the pose. Fascia transfers muscle bulge to skin. Values show the load-side elbow.',
+  cached: 'Skin replays a 30 Hz deformation cache. Changing the motion rebuilds it.',
   base: 'Same joint angles, without tissue displacement. Compare with Coupled skin.',
 };
 function describeLayer() {
-  element('layer-note').textContent = editor().take === 'kick' ?
+  if (layer.value === 'cached') {
+    element('layer-note').textContent = layerNotes.cached;
+    return;
+  }
+  element('layer-note').textContent = editor().take === 'kick' || session.contraction?.shot ?
     'The leg on the loaded side kicks with the pelvis supported. Values show knee flexion, hamstring and quadriceps tension, and passive torque. The load stays at the palm.' : layerNotes[layer.value];
 }
 function resample() {
@@ -222,6 +233,22 @@ function resample() {
   refreshMotion(session);
   updateMotion(true);
 }
+const targetSettings = [
+  ['massKg', 'Ball mass', 'kg', 0.01, 0.2, 2], ['gustN', 'Gust force', 'N', 0.05, -0.6, 0.6], ['seed', 'Terrain seed', '', 1, 0, 65535],
+].map(([key, label, unit, step, low, high]) => {
+  const set = slider(element('lane-settings'), key, label, unit, step, value => {
+    editor().target[key] = key === 'seed' ? Math.round(value) : value;
+    set(editor().target[key]);
+    stop();
+    refreshShot(session);
+    updateMotion(true);
+  });
+  return () => set(editor().target[key], low, high);
+});
+element('shoot').onclick = () => {
+  seek(0);
+  togglePlay();
+};
 const drive = slider(element('stimulus'), 'drive', 'Muscle drive', '%', 1, value => {
   editor().drive = value / 100;
   drive(value);
@@ -264,10 +291,12 @@ function updateJoints() {
   const stride = editor().take === 'stride';
   const active = !!session.contraction;
   element('contraction').hidden = !active;
+  element('target').hidden = !session.contraction?.shot;
+  if (session.contraction?.shot) for (const update of targetSettings) update();
   if (active) {
     loadSide.value = editor().loadSide;
     layer.value = editor().layer;
-    const kick = editor().take === 'kick';
+    const kick = editor().take === 'kick' || !!session.contraction.shot;
     element('active-title').textContent = kick ? 'Knee flexion' : 'Muscle lift';
     element('flexor-label').textContent = kick ? 'Hamstrings' : 'Flexors';
     element('extensor-label').textContent = kick ? 'Quads' : 'Triceps';
@@ -293,7 +322,9 @@ take.onchange = () => {
   if (session.contraction) {
     editor().scope = scope.value = 'body';
     angle.value = 'orbit';
-    viewport.orient(angle.value, scope.value);
+    orientCamera();
+    preview = true;
+    if (session.contraction.shot) editor().frame = 145;
     marks.checked = false;
     isolate(false);
     element('contraction').parentElement.scrollTop = 0;
@@ -365,7 +396,14 @@ function updateMotion(refit) {
   scrub.setAttribute('aria-valuetext', `${time.toFixed(2)} seconds`);
   const degrees = poseAngle(session) / radians;
   if (session.contraction) {
-    const kick = editor().take === 'kick';
+    const { shot } = session.contraction;
+    const kick = editor().take === 'kick' || !!shot;
+    if (shot) {
+      element('outcome').textContent = scoreShot(shot, frame);
+      element('ball-z').textContent = `${shot.forward[frame].toFixed(2)} m`;
+      element('ball-speed').textContent = `${shot.speed[frame].toFixed(2)} m/s`;
+      element('phase').textContent = shot.impulse[frame] ? 'After contact' : 'Supported';
+    }
     const { angle, muscles, passive } = kick ? session.contraction.chains.find(chain =>
       chain.key === 'knee' && chain.side === editor().loadSide) : session.contraction.focus;
     const force = units => units.reduce((sum, unit) => sum + unit.force[frame], 0);
@@ -442,7 +480,7 @@ function openSession(next, initial = false) {
   compare.checked = axes.checked = false;
   scope.value = editor().scope;
   angle.value = scope.value === 'foot' ? 'top' : 'orbit';
-  viewport.orient(angle.value, scope.value);
+  orientCamera();
   isolate(false);
   showAttachments(false);
   selectBone(editor().selected);

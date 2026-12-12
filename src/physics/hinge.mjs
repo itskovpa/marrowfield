@@ -1,5 +1,9 @@
 export function stepHinge(state, hinge, torqueNm, dt) {
   state.speed += dt * torqueNm / hinge.inertiaKgM2;
+  advanceHinge(state, hinge, dt);
+}
+
+export function advanceHinge(state, hinge, dt) {
   state.angle += dt * state.speed;
   if (state.angle <= hinge.minRad) {
     state.angle = hinge.minRad;

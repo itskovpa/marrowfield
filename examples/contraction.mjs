@@ -4,6 +4,7 @@ import { fiberTorque } from '../src/physics/fiber.mjs';
 import { measureMuscle, stepMuscle } from '../src/physics/muscle.mjs';
 import { downwardForce, inScope } from '../src/physics/field.mjs';
 import { recordLeg } from './kick.mjs';
+import { createTarget } from './target.mjs';
 
 const gestures = { bend: 1, reach: 0.075, wrist: 0.08, nod: 0.06, lean: -0.035 };
 
@@ -18,9 +19,11 @@ export function recordContraction({ rig, lift, recipe }, rate = 960, chains = bu
   const { clip, times, body } = lift;
   const track = () => new Float64Array(times.length);
   const dt = 1 / rate;
+  let shot;
   for (const side of ['left', 'right']) {
     const leg = legChains(chains, side);
-    recordLeg(leg, times.length, rate, drive, workbench.take === 'kick' && side === loadSide);
+    if (side === loadSide && workbench.take === 'target') shot = recordShot(leg, workbench, lift, rate);
+    else recordLeg(leg, times.length, rate, drive, workbench.take === 'kick' && side === loadSide);
   }
   const order = chains.filter(chain => Object.hasOwn(gestures, chain.key))
     .sort((first, second) => Number(first.key === 'bend') - Number(second.key === 'bend'));
@@ -87,7 +90,21 @@ export function recordContraction({ rig, lift, recipe }, rate = 960, chains = bu
     }
   }
   const focus = chains.find(chain => chain.side === loadSide && chain.key === 'bend');
-  return { chains, focus };
+  return { chains, focus, shot };
+}
+
+function recordShot(leg, workbench, lift, rate) {
+  const { shot, interact } = createTarget(lift.body, leg, workbench.target, lift.times.length, rate);
+  recordLeg(leg, lift.times.length, rate, workbench.drive, true, interact);
+  return shot;
+}
+
+export function refreshShot(session) {
+  const { workbench } = session.recipe;
+  if (!session.contraction?.shot || workbench.take !== 'target') throw new RangeError('Expected a target take');
+  const leg = legChains(session.contraction.chains, workbench.loadSide);
+  const shot = recordShot(leg, workbench, session.lift, 960);
+  session.contraction = { ...session.contraction, shot };
 }
 
 export function legChains(chains, side) {

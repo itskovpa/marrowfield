@@ -14,7 +14,8 @@ Capture a visible change while the earlier state is still reproducible. Make the
 | `06-tissue.mp4` | [Muscle lift](tissue.md) at half speed: elbow ligaments, tendon force under a 32 N palm load, fascia displacement, then the coupled character lowering both arms. | Reduced muscle groups and authored paths, not measured anatomy or balance. The readout is simulated tension, not a motion-capture measurement. |
 | `07-anchors.mp4` | The two modeled flexor insertions, a replay of the bend showing triceps leverage before and after wrapping, then fascia and coupled skin. | The triceps follows a geometric guide, not measured cartilage. Labels mark the procedural insertions. The angles and leverage come from this take. |
 | `08-calibration.mp4` | The biceps' simulated tension against its projected isometric reference as a 32 N palm load comes on and off, then the coupled character. | The two Arm26 biceps heads drive one reduced unit. The reference is not a measured force ceiling. Include the [Arm26 attribution and changes](references.md#opensim-muscle-parameters) with any public cut. |
-| `09-kick.mp4` | One supported kick, from ligament tension to the rectus femoris acting on hip and knee, fascia, then a replay with skin. | Simulated tension, not measured human strength or free balance. Include both [model credits and adaptations](references.md#opensim-muscle-parameters) when posting. |
+| `09-kick.mp4` | Supported kick at `7f8a12e`, from ligament tension to the rectus femoris acting on hip and knee, fascia, then a replay with skin. Later hamstring guide changes affect readouts. | Simulated tension, not measured human strength or free balance. Include both [model credits and adaptations](references.md#opensim-muscle-parameters) when posting. |
+| `10-target.mp4` | [Target kick](target.md) at 960 Hz, seed 8, 0.43 kg. Compare the ball's forward coordinate without wind and with a timed 0.20 N gust. | Planar simulated contact. Millimetres describe this run, not predictive accuracy. Include both [model credits and adaptations](references.md#opensim-muscle-parameters) when posting. |
 
 Each cut is 12 seconds, portrait 1080 × 1920, 30 fps. The MP4s use H.264 with 4:2:0 color and AAC audio. Captions are part of the picture. The quiet tone cues are synthesized locally without music or recorded samples.
 
@@ -48,6 +49,11 @@ node tools/legs.mjs --full
 node tools/enclosure.mjs --kick --full
 node tools/shorts.mjs kick --preview
 node tools/shorts.mjs kick
+node tools/target.mjs --full
+node tools/legs.mjs --target --full
+node tools/enclosure.mjs --target --full
+node tools/shorts.mjs target --preview
+node tools/shorts.mjs target
 ```
 
 `tissue --still` writes five matched-pose layers to `out/layers.png`. `skin --still` writes the earlier pose-only study to `out/character.png`. `--preview` writes a twelve-frame PNG contact sheet, replacing only the sheet. Review it before encoding. The MP4 command refuses to overwrite a previous cut. Archive that file first. The exact font rendering depends on the local browser and fonts.

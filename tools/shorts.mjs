@@ -14,11 +14,11 @@ const preview = options.includes('--preview');
 const still = ['skin', 'tissue'].includes(story) && options.includes('--still');
 const path = options.find(option => option !== '--preview');
 const source = story === 'snapshot' && options[1] ? pathToFileURL(resolve(options[1]) + '/') : new URL('../', import.meta.url);
-const active = ['tissue', 'anchors', 'calibration', 'kick'].includes(story);
+const active = ['tissue', 'anchors', 'calibration', 'kick', 'target'].includes(story);
 const recipe = JSON.parse(await readFile(new URL(active ? 'examples/muscle.json' : 'examples/lift.json', source), 'utf8'));
 const names = { arm: '01-arm', elbow: '02-elbow', body: '03-body', passive: '04-passive', skin: '05-skin', tissue: '06-tissue',
-  anchors: '07-anchors', calibration: '08-calibration', kick: '09-kick' };
-if (story === 'kick') recipe.workbench.take = 'kick';
+  anchors: '07-anchors', calibration: '08-calibration', kick: '09-kick', target: '10-target' };
+if (story === 'kick' || story === 'target') recipe.workbench.take = story;
 const fps = 30, seconds = 12;
 
 if (story === 'snapshot' && path) {
@@ -37,6 +37,7 @@ if (story === 'snapshot' && path) {
   if (active) execFileSync(process.execPath, story === 'calibration' ? ['tools/tissue.mjs', '--sweep'] : ['tools/tissue.mjs'], { stdio: 'inherit' });
   if (story === 'anchors') execFileSync(process.execPath, ['tools/enclosure.mjs', '--sweep', '--panels'], { stdio: 'inherit' });
   if (story === 'kick') execFileSync(process.execPath, ['tools/legs.mjs'], { stdio: 'inherit' });
+  if (story === 'target') execFileSync(process.execPath, ['tools/target.mjs'], { stdio: 'inherit' });
   if (story === 'elbow') {
     if (!Array.isArray(before?.parts)) throw new Error('Expected an elbow snapshot');
     execFileSync(process.execPath, ['tools/clearance.mjs', '--sweep'], { stdio: 'inherit' });
@@ -77,13 +78,15 @@ if (story === 'snapshot' && path) {
     await browser.close();
   }
 } else {
-  throw new Error('Usage: node tools/shorts.mjs snapshot <new.json> [trusted-checkout] | arm [--preview] | body [--preview] | passive [--preview] | skin [--still|--preview] | tissue [--still|--preview] | anchors [--preview] | calibration [--preview] | elbow <before.json> [--preview]');
+  throw new Error('Usage: node tools/shorts.mjs snapshot <new.json> [trusted-checkout] | arm [--preview] | body [--preview] | passive [--preview] | skin [--still|--preview] | tissue [--still|--preview] | anchors [--preview] | calibration [--preview] | kick [--preview] | target [--preview] | elbow <before.json> [--preview]');
 }
 
 function audio() {
   const rate = 48000;
   const samples = new Float32Array(rate * seconds);
-  const cues = story === 'passive' ? [[0, 440], [0.68, 330], [1.07, 294], [1.91, 370], [3, 440], [4, 370],
+  const cues = story === 'target' ? [[0, 330], [1.5, 147], [1.75, 440], [3.7, 294], [4.1, 220], [6, 330],
+    [7.5, 147], [7.75, 440], [8, 494], [8.22, 554], [9.95, 440], [10.14, 554], [10.32, 660]] :
+    story === 'passive' ? [[0, 440], [0.68, 330], [1.07, 294], [1.91, 370], [3, 440], [4, 370],
     [5, 330], [6.3, 294], [7.3, 370], [8.6, 440], [9, 220], [9.18, 330], [9.36, 440], [10.8, 554]] :
     (active || story === 'body' || story === 'skin') ? [[0, 220], [0.65, 330], [1.25, 440], [1.85, 554], [2.35, 660], [3, 294],
     [3.55, 370], [4.1, 440], [4.65, 554], [6, 247], [7, 370], [8, 494], [9, 330], [9.6, 440], [10.2, 554], [10.8, 660]] :

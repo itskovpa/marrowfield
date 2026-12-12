@@ -10,7 +10,7 @@ import { inspectSurface, segmentCrosses, crossingPairs } from '../src/geometry/c
 import { measureRoute } from '../src/physics/route.mjs';
 
 const input = JSON.parse(await readFile(new URL('../examples/muscle.json', import.meta.url), 'utf8'));
-input.workbench.take = 'kick';
+input.workbench.take = process.argv.includes('--target') ? 'target' : 'kick';
 const session = readSession(input);
 const { rig, contraction } = session;
 const chains = legChains(contraction.chains, 'left');
@@ -52,6 +52,13 @@ function checkLevers(angles) {
   }
 }
 
+for (const [axis, chain] of chains.entries()) {
+  for (let sample = 0; sample <= 50; sample++) {
+    const angles = [0, 0, 0];
+    angles[axis] = chain.hinge.minRad + (chain.hinge.maxRad - chain.hinge.minRad) * sample / 50;
+    checkLevers(angles);
+  }
+}
 const collisions = new Set();
 function checkClearance(frames) {
   const bones = rig.parts.filter(part => part.side !== 'right' && ['leg', 'foot', 'trunk'].includes(part.area))

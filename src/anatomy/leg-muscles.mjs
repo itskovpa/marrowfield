@@ -54,9 +54,9 @@ export function routeLeg(body, bones, chains) {
   add(knee, 'bifemsh', 'Biceps femoris · short', 13, 1, anchor('femur', 134, thigh(0.52), -18),
     guide('thigh', 144, thigh(0.5), -21), lateral, ...fibular);
   add(knee, 'bifemlh', 'Biceps femoris · long', 17, 1, anchor('hip', 69, 846, -52),
-    guide('thigh', 103, thigh(0.78), -57), lateral, ...fibular);
-  add(knee, 'semimem', 'Semimembranosus', 16, 2, anchor('hip', 53, 843, -52), guide('pelvis', 55, 824, -41),
-    guide('thigh', 79, thigh(0.77), -42), guide('thigh', 78, height + 29, -32),
+    guide('thigh', 103, thigh(0.63), -38), lateral, ...fibular);
+  add(knee, 'semimem', 'Semimembranosus', 16, 1, anchor('hip', 53, 843, -52),
+    guide('thigh', 78, thigh(0.63), -33), guide('thigh', 78, height + 29, -32),
     guide('shin', 73, height - 32, -28), anchor('tibia', 71, height - 51, -28));
   for (const [source, name, across, forward, width, start, patellar] of [
     ['rect_fem', 'Rectus femoris', 109, 37, 16, 0.84, 94], ['vas_med', 'Vastus medialis', 74, 34, 17, 0.52, 86],

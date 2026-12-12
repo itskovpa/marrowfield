@@ -95,6 +95,10 @@ input[type=checkbox]:checked::before { transform: translateX(12px); background: 
 #flexion, #torque, #active-angle, #passive-torque { float: right; color: var(--amber); }
 #layer-note { margin-bottom: 12px; }
 #contraction .forces output { color: var(--mint); }
+#outcome { color: var(--amber); float: right; }
+#target .forces { margin-block: 14px; }
+#target output { font-variant-numeric: tabular-nums; color: var(--mint); }
+#shoot { width: 100%; }
 .load-side { display: flex; align-items: center; justify-content: space-between; font-size: 13px; margin-top: 10px; }
 #curve { width: 100%; height: auto; display: block; margin-top: 6px; }
 #curve text { stroke: none; fill: var(--subtle); font-size: 11px; }

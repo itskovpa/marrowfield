@@ -16,6 +16,8 @@ Open `out/workbench.html` in a recent browser. **Muscle lift** opens on the asse
 
 Select **Supported kick** for a muscle-driven leg on the loaded side, **Forearm lift** for the original motor comparison and manual joint controls, or **Stride** for authored playback. **Save recipe** downloads JSON that **Open** can restore. See [controls, coordinate frames and limitations](docs/workbench.md).
 
+Open `out/target.html` for a [target kick](docs/target.md). Try **Kick again**, then set **Gust force** to **0.2 N** and repeat. The same muscle commands now land the ball inside the green strip. Compare **Coupled skin**, **Cached skin** and **Pose only** on the same timeline. Run `node tools/target.mjs --full --profile` and then `node examples/replay.mjs` to reuse the recorded kick on three body sizes without the editor.
+
 Run `node tools/tissue.mjs --sweep` to check the active chain, including disconnection tests. Run `node tools/enclosure.mjs --full` to check surface attachments and containment throughout the default lift. Run `node tools/character.mjs --sweep` to check the [procedural skin](docs/workbench.md#skin-preview) and write a static colored model to `out/character.glb`. Pass a saved JSON path to export another pose. No external models or runtime libraries are required.
 
 Choose **Passive elbow** and press Play to release the joint without a motor or gravity. Change the release angle, stiffness and slack, then watch the two virtual fibers take turns pulling. See the [experiment and controls](docs/workbench.md#passive-elbow) or run `node tools/passive.mjs --sweep` without the viewer.

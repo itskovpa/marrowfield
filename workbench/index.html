@@ -55,7 +55,7 @@
       <select id="layer" aria-label="Anatomy layer" hidden>
         <option value="bones">Skeleton</option><option value="ligaments">Ligaments</option>
         <option value="muscles">Muscles &amp; tendons</option><option value="fascia">Fascia</option>
-        <option value="skin">Coupled skin</option><option value="base">Pose only</option>
+        <option value="skin">Coupled skin</option><option value="cached">Cached skin</option><option value="base">Pose only</option>
       </select>
       <div id="surface" class="switch" role="group" aria-label="Full body layer">
         <button id="skin" aria-pressed="true">Skin</button>
@@ -65,6 +65,13 @@
     <div id="message" role="status" hidden></div>
   </main>
   <aside class="inspector">
+    <section id="target" hidden>
+      <h2>Target kick <output id="outcome"></output></h2>
+      <p class="hint">Stop the ball inside the green zone, 1.50–2.00 m. The orange lines mark the gust zone.</p>
+      <div id="lane-settings"></div>
+      <div class="forces"><span>Position <output id="ball-z"></output></span><span>Speed <output id="ball-speed"></output></span></div>
+      <button id="shoot" class="primary">Kick again</button>
+    </section>
     <section id="contraction" hidden>
       <h2><span id="active-title">Muscle lift</span> <output id="active-angle"></output></h2>
       <p class="hint" id="layer-note"></p>
@@ -134,7 +141,7 @@
       <input type="range" id="scrub" min="0" max="360" aria-label="Take time">
       <div class="ticks"><span>0s</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6s</span></div>
     </div>
-    <div class="take"><select id="take" aria-label="Motion take"><option value="muscle">Muscle lift</option><option value="kick">Supported kick</option><option value="lift">Forearm lift</option><option value="passive">Passive elbow</option><option value="stride">Stride</option></select><span id="phase"></span></div>
+    <div class="take"><select id="take" aria-label="Motion take"><option value="muscle">Muscle lift</option><option value="kick">Supported kick</option><option value="target">Target kick</option><option value="lift">Forearm lift</option><option value="passive">Passive elbow</option><option value="stride">Stride</option></select><span id="phase"></span></div>
   </footer>
   <dialog id="confirm"><form method="dialog"><h2>Reset this recipe?</h2><p>Unsaved edits will be lost.</p><div class="actions"><button value="cancel" autofocus>Cancel</button><button value="reset" class="primary">Reset recipe</button></div></form></dialog>
 </body>

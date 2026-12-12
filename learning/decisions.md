@@ -8,6 +8,8 @@
 
 **Owner direction · 2026-12-12 · animation.** Most frames need convincing playback, not a full solve. Share a pose representation and initialize the active joint from clip position and velocity. Guard: compare the entry and exit seams; the untouched skeleton must not move because a forearm became dynamic. Revisit the simulated region when a contact transfers momentum beyond it.
 
+**Experiment · 2026-12-12 · replay quality.** A 0.33 mm RMS pose-only result hid a 21.30 mm local error on the target kick. A sparse displacement cache brought the worst sampled error below 0.4 mm for the matching rest mesh. Check maxima as well as mean errors across all frames with `node tools/target.mjs --full --profile`. Reject shape mismatches; retargeting a joint track does not transfer tissue offsets or guarantee contact.
+
 ## L003
 
 **Owner direction · 2026-12-12 · gameplay.** Abilities should have mechanical consequences. A change to gravity, traction or muscle capacity must specify the affected actor, place and time, and stop applying outside them. Guard: check all three boundaries and verify the original parameters survive. Revisit composition rules when overlapping effects become necessary.
@@ -55,3 +57,5 @@
 **Experiment · 2026-12-12 · causal guard.** The [fixed-pose test](../docs/tissue.md#check-the-links) separates contraction from changes in joint angles. A visually convincing lift also hid a wrist path that reversed its moment arm and muscle bellies crossing fascia between key poses. Keep the signed derivative sweep and intermediate triangle probes in `node tools/tissue.mjs --sweep`. Neither passing those checks nor showing all layers proves containment of every bone.
 
 **Experiment · 2026-12-12 · multi-joint paths.** A muscle crossing several joints has one tension, not a fresh force budget at each joint. On the supported kick, verify every axis against the derivative of the independently posed span sum. The patella turns at half knee speed: both tendon spans need that chain-rule factor. The first routing passed neutral leverage but crossed the thigh panels in flexion. Run `node tools/legs.mjs --full` and `node tools/enclosure.mjs --kick --full` together. Recheck if the knee slide enters the solved range.
+
+**Experiment · 2026-12-12 · motion coverage.** The kick alone never reached the extension angles at which two hamstring guides reversed leverage. Test each modeled axis through its declared range independently of the visible takes. Keep both that sweep and the combined moving poses in `tools/legs.mjs`.
