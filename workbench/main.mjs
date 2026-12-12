@@ -1,10 +1,11 @@
 import { buildRig } from '../src/anatomy/rig.mjs';
 import { crossingPairs } from '../src/geometry/crossings.mjs';
 import { recordLift, recovery } from '../examples/lift.mjs';
-import { poseAngle, radians, readSession } from '../examples/arm.mjs';
+import { poseAngle, radians, readSession, refreshRelease } from '../examples/arm.mjs';
 import { controls, framesAt, inView, readPose, regionParts, scopes } from '../examples/pose.mjs';
 import { createViewport } from './viewport.mjs';
 import { icon, makeTree, slider } from './controls.mjs';
+import { releasePanel } from './release.mjs';
 
 const element = id => document.getElementById(id);
 const defaults = () => readSession(JSON.parse(element('defaults').textContent));
@@ -48,6 +49,7 @@ function showMessage(text) {
 function rebuild() {
   session.rig = buildRig(session.lift.body, editor().widths);
   session.arm = session.rig.arm;
+  refreshRelease(session);
   updateShape();
   updateMotion(true);
 }
@@ -177,8 +179,18 @@ const yaw = slider(element('elbow'), 'yaw', 'Axis yaw', '°', 0.1, value => {
   editor().yawDeg = value;
   axes.checked = true;
   yaw(value);
-  render(true);
+  if (session.release) restartRelease();
+  else render(true);
 });
+const updateRelease = releasePanel(element, (id, value) => {
+  editor().release[id] = value;
+  restartRelease();
+});
+
+function restartRelease() {
+  refreshRelease(session);
+  seek(0);
+}
 const jointPanels = Object.entries(controls).map(([group, entries]) => {
   const panel = document.createElement('div');
   element('pose').append(panel);
@@ -203,8 +215,9 @@ function updateJoints() {
   take.value = editor().take;
   element('stride-note').hidden = !stride;
   element('pose').hidden = joints.hidden = stride;
-  element('interaction').hidden = stride || !['body', 'arm', 'hand'].includes(scope.value);
+  element('interaction').hidden = editor().take !== 'lift' || !['body', 'arm', 'elbow', 'hand'].includes(scope.value);
   element('elbow').hidden = joints.value !== 'arm';
+  element('bend').parentElement.hidden = editor().take === 'passive';
   for (const update of jointPanels) update();
   turn(editor().turnDeg, 0, 125);
   yaw(editor().yawDeg, -8, 8);
@@ -213,6 +226,20 @@ joints.onchange = updateJoints;
 take.onchange = () => {
   stop();
   editor().take = take.value;
+  refreshRelease(session);
+  if (session.release) {
+    editor().frame = 0;
+    editor().scope = scope.value = 'elbow';
+    angle.value = 'orbit';
+    viewport.orient(angle.value, scope.value);
+    marks.checked = false;
+    isolate(false);
+    selectBone('ulna');
+    element('release').parentElement.scrollTop = 0;
+  } else if (scope.value === 'elbow' && take.value === 'stride') {
+    scope.value = 'body';
+    scope.onchange();
+  }
   updateJoints();
   updateField();
   updateMotion(true);
@@ -220,6 +247,7 @@ take.onchange = () => {
 element('rest').onclick = () => {
   stop();
   Object.assign(editor(), { pose: readPose(), take: 'lift', turnDeg: 0, yawDeg: 0, manualDeg: 0 });
+  refreshRelease(session);
   updateJoints();
   updateField();
   updateMotion(true);
@@ -243,7 +271,7 @@ function updateField() {
   const { startS, endS, downN } = session.recipe.field;
   const duration = session.lift.times.at(-1);
   const active = element('active');
-  active.hidden = !session.lift.steps || editor().take === 'stride';
+  active.hidden = !session.lift.steps || editor().take !== 'lift';
   active.style.left = `${100 * startS / duration}%`;
   active.style.width = `${100 * (endS - startS) / duration}%`;
   load(downN, 0, 100);
@@ -257,7 +285,7 @@ function updateMotion(refit) {
   const time = lift.times[frame];
   const { startS, endS } = recipe.field;
   const dynamic = lift.steps > 0 && time >= startS && time < endS + recovery;
-  element('phase').textContent = editor().take === 'stride' ? 'Kinematic preview' : manualDeg !== null ? 'Manual pose' :
+  element('phase').textContent = session.release ? 'Passive release' : editor().take === 'stride' ? 'Kinematic preview' : manualDeg !== null ? 'Manual pose' :
     !dynamic ? 'Playback' : time < endS ? 'Under load' : 'Recovery';
   element('time').textContent = `${time.toFixed(2)} s`;
   element('elapsed').style.width = `${100 * frame / (lift.times.length - 1)}%`;
@@ -265,6 +293,7 @@ function updateMotion(refit) {
   scrub.setAttribute('aria-valuetext', `${time.toFixed(2)} seconds`);
   const degrees = poseAngle(session) / radians;
   bend(degrees, 0, 145);
+  updateRelease(session);
   render(refit);
 }
 
@@ -326,7 +355,7 @@ function openSession(next, initial = false) {
   stop();
   preview = initial;
   session = next;
-  marks.checked = true;
+  marks.checked = !session.release;
   compare.checked = axes.checked = false;
   scope.value = editor().scope;
   angle.value = scope.value === 'foot' ? 'top' : 'orbit';
@@ -337,6 +366,7 @@ function openSession(next, initial = false) {
   scrub.max = session.lift.times.length - 1;
   updateField();
   updateMotion(true);
+  element('release').parentElement.scrollTop = 0;
 }
 
 const file = element('file');

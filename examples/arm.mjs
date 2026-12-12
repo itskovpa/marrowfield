@@ -1,6 +1,7 @@
 import { buildRig } from '../src/anatomy/rig.mjs';
 import { inView, readPose, scopes } from './pose.mjs';
 import { recordLift } from './lift.mjs';
+import { readRelease, recordRelease } from './passive.mjs';
 
 export { poseAngle, radians } from './pose.mjs';
 
@@ -27,7 +28,7 @@ export function readSession(input) {
   Object.assign(recipe.body, { upperArmM, handM, kneeHeightM, footM });
   const { side = 'left', scope = input.workbench ? 'arm' : 'body', selected = scopes[scope], frame = 180,
     manualDeg = null, turnDeg = 18, yawDeg = 0, offsets = {}, widths = {}, take = 'lift' } = workbench;
-  if (typeof scope !== 'string' || !Object.hasOwn(scopes, scope) || !['lift', 'stride'].includes(take)) throw new Error('Invalid view');
+  if (typeof scope !== 'string' || !Object.hasOwn(scopes, scope) || !['lift', 'stride', 'passive'].includes(take)) throw new Error('Invalid view');
   const pose = readPose(workbench.pose);
   if (!['left', 'right'].includes(side) || !Number.isInteger(frame)) throw new Error('Invalid editor settings');
   for (const map of [widths, offsets]) {
@@ -49,8 +50,16 @@ export function readSession(input) {
         !Array.isArray(values) || values.length !== 3) throw new Error('Invalid attachment');
     for (const value of values) bounded(value, -8, 8);
   }
-  recipe.workbench = { side, selected, frame, manualDeg, turnDeg, yawDeg, offsets, widths, scope, pose, take };
-  return { recipe, arm: rig.arm, rig, lift };
+  recipe.workbench = { side, selected, frame, manualDeg, turnDeg, yawDeg, offsets, widths, scope, pose, take,
+    release: readRelease(workbench.release) };
+  const session = { recipe, arm: rig.arm, rig, lift };
+  refreshRelease(session);
+  return session;
+}
+
+export function refreshRelease(session) {
+  const { take, release, yawDeg } = session.recipe.workbench;
+  session.release = take === 'passive' ? recordRelease(session.rig, release, yawDeg, session.lift.times.length) : null;
 }
 
 export function attachment(part, index, offsets) {

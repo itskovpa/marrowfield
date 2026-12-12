@@ -1,7 +1,7 @@
 import { poseRig } from '../src/anatomy/pose.mjs';
 
 export const radians = Math.PI / 180;
-export const scopes = { body: 'femur', head: 'mandible', trunk: 'sternum', arm: 'radius', hand: 'scaphoid', leg: 'femur', foot: 'talus' };
+export const scopes = { body: 'femur', head: 'mandible', trunk: 'sternum', arm: 'radius', elbow: 'ulna', hand: 'scaphoid', leg: 'femur', foot: 'talus' };
 export const controls = {
   trunk: [['lean', 'Forward bend', -20, 40], ['twist', 'Spine twist', -35, 35]],
   head: [['look', 'Head turn', -65, 65], ['nod', 'Head nod', -30, 40], ['jaw', 'Jaw opening', 0, 25]],
@@ -10,7 +10,8 @@ export const controls = {
 };
 
 export function inView(area, scope) {
-  return scope === 'body' || scope === area || (scope === 'arm' && area === 'hand') || (scope === 'leg' && area === 'foot');
+  return scope === 'body' || scope === area || (scope === 'arm' && area === 'hand') ||
+    (scope === 'elbow' && area === 'arm') || (scope === 'leg' && area === 'foot');
 }
 
 export function regionParts({ rig, recipe }) {
@@ -50,9 +51,14 @@ export function stride(time) {
   return { lean: 4 * radians, twist: swing * 6 * radians, look: -swing * 6 * radians, left: limb(1), right: limb(-1) };
 }
 
-export function poseAngle({ recipe, lift }, frame = recipe.workbench.frame) {
-  const { manualDeg } = recipe.workbench;
+export function poseAngle({ recipe, lift, release }, frame = recipe.workbench.frame) {
+  const { manualDeg, take } = recipe.workbench;
+  if (take === 'passive') return release.angle[frame];
   return manualDeg === null ? lift.reaction.angle[frame] : manualDeg * radians;
+}
+
+export function referenceAngle(session, frame) {
+  return session.recipe.workbench.take === 'passive' ? session.release.angle[0] : session.lift.clip.angle[frame];
 }
 
 export function framesAt(session, frame = session.recipe.workbench.frame, reference = false) {
@@ -66,7 +72,7 @@ export function framesAt(session, frame = session.recipe.workbench.frame, refere
       for (const [id] of entries) target[id] = (key ? pose[key] : pose)[id] * radians;
     }
   }
-  const bend = reference ? lift.clip.angle[frame] : poseAngle(session, frame);
+  const bend = reference ? referenceAngle(session, frame) : poseAngle(session, frame);
   Object.assign(angles[side], { bend, turn: turnDeg * radians, yaw: yawDeg * radians });
   return poseRig(rig, angles);
 }

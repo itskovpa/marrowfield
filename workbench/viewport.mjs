@@ -1,7 +1,9 @@
 import { compose, rotate, transform } from '../src/geometry/frame.mjs';
 import { createRaster } from '../src/render/raster.mjs';
+import { drawFiber, fiberColors } from '../src/render/fibers.mjs';
+import { fiberTorque } from '../src/physics/fiber.mjs';
 import { attachment } from '../examples/arm.mjs';
-import { framesAt, poseAngle, radians, regionParts } from '../examples/pose.mjs';
+import { framesAt, poseAngle, radians, referenceAngle, regionParts } from '../examples/pose.mjs';
 
 const colors = {
   ivory: [255, 242, 211], copper: [300, 158, 66], ghost: [136, 219, 211],
@@ -99,7 +101,7 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
     if (!width || !height) return;
     const density = Math.min(2, Math.sqrt(1700000 / (width * height)));
     const { arm, recipe, lift } = session;
-    const { side, selected, offsets, frame, take } = recipe.workbench;
+    const { side, selected, offsets, frame, take, scope } = recipe.workbench;
     const { isolate, marks, axes, compare, marker, animate } = options;
     const view = compose(rotate([1, 0, 0], pitch * radians), rotate([0, 1, 0], yaw * radians * (lastSide === 'left' ? 1 : -1)));
     const project = (sample, reference) => {
@@ -112,11 +114,16 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
     const region = regionParts(session);
     const focus = region.find(part => part.bone === selected && (!part.side || part.side === side));
     drawn = isolate ? [focus] : region;
-    if (!bounds) {
+    if (scope === 'elbow') {
+      const [across, up] = transform(active[`${side}:hinge`], arm.flexion.pivot);
+      const radius = 0.065 * lift.body.scale;
+      bounds = { left: across - radius, right: across + radius, top: up + radius, bottom: up - radius };
+    } else if (!bounds) {
       bounds = { left: Infinity, bottom: Infinity, right: -Infinity, top: -Infinity };
       const poses = [active];
       if (animate) {
-        const samples = take === 'stride' ? [0, 9, 18, 27, 36, 45, 54, 63] : [0, 65, 85, 100, 120, 236, 265];
+        const samples = take === 'stride' ? [0, 9, 18, 27, 36, 45, 54, 63] :
+          take === 'passive' ? [0, 15, 30, 45, 60, 90, 120, 180, 360] : [0, 65, 85, 100, 120, 236, 265];
         for (const sample of samples) poses.push(project(sample));
       }
       if (reference) poses.push(reference);
@@ -134,7 +141,7 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
     for (const pose of [active, reference]) if (pose) Object.values(pose).forEach(center);
     center(view);
     raster.begin(Math.round(width * density), Math.round(height * density));
-    if (reference && (take === 'stride' || Math.abs(lift.clip.angle[frame] - poseAngle(session)) > 0.005)) {
+    if (reference && (take === 'stride' || Math.abs(referenceAngle(session, frame) - poseAngle(session)) > 0.005)) {
       for (const part of drawn) {
         if (take === 'stride' || (part.side === side && ['arm', 'hand'].includes(part.area) && part.bone !== 'humerus')) {
           raster.draw(part, reference[part.frame], scale * density, colors.ghost, 0, 100);
@@ -178,6 +185,14 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
       if (areas.has('head')) axis(active.head, [0, 1.611 * scale, 0.005 * scale]);
       if (areas.has('trunk')) axis(active.L5, [0, 1.031 * scale, -0.03 * scale]);
       context.setLineDash([]);
+    }
+    if (session.release && !isolate && ['body', 'arm', 'elbow'].includes(scope)) {
+      const { fibers, angle, speed } = session.release;
+      fiberTorque(fibers, angle[frame], speed[frame]);
+      for (const [index, fiber] of fibers.entries()) {
+        drawFiber(context, screen(active[`${side}:humerus`], fiber.fixed), screen(active[`${side}:ulna`], fiber.moving),
+          fiberColors[index], fiber.tensionN, clamp(scale / 1800, 0.55, 1.4));
+      }
     }
     if (marks) {
       const labels = focus.landmarks.map(({ name }, index) => ({

@@ -91,6 +91,12 @@ input[type=checkbox]:checked::before { transform: translateX(12px); background: 
 #check, #rest { display: inline-flex; padding-inline: 8px; font-size: 12px; }
 #crossings { overflow-wrap: anywhere; }
 #crossings:empty { margin: 0; }
+#flexion, #torque { float: right; color: var(--amber); }
+#curve { width: 100%; height: auto; display: block; margin-top: 6px; }
+#curve text { stroke: none; fill: var(--subtle); font-size: 11px; }
+.forces { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; }
+.torque { margin-top: 14px; font-size: 13px; }
+#material { margin-top: 12px; border-top: 1px solid var(--line); }
 .control { display: grid; grid-template-columns: 1fr auto; align-items: center; margin-top: 13px; gap: 3px; }
 .control label { font-size: 13px; }
 .number { display: flex; align-items: baseline; gap: 4px; border-radius: 5px; border: 1px solid var(--line); padding: 2px 6px; background: var(--well); color: var(--subtle); font-size: 12px; }
@@ -183,6 +189,7 @@ dialog::backdrop { background: #050909aa; }
   .viewtools { bottom: 9px; }
   .viewbar select, .viewbar button { padding-inline: 5px; }
   #time { width: 48px; margin-left: 0; font-size: 12px; }
+  .ticks span:not(:first-child, :last-child, :nth-child(4)) { display: none; }
   #restart { padding-inline: 3px; }
   #play { width: 35px; height: 35px; }
   .control input[type=range] { height: 26px; }

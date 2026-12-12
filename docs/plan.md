@@ -40,6 +40,8 @@ These are gates, not calendar estimates. Do not call proxy geometry anatomically
 
 **Gate 1 now:** the [workbench](workbench.md) has a 206-bone proxy rig. Default rest, 72 stride samples and 82 bilateral shoulder and knee poses pass the mesh crossing check, as do the separate bilateral 5° elbow sweeps. This is skeletal coverage, not a gait solver or completion of gate 5. Combined poses and edited proportions can still cross. Next, measure separation and joint alignment against held-out landmarks before using these surfaces for contact or ligament attachment. The [atlas comparison](references.md) checks coarse arm spans, not registration.
 
+**Parallel gate 2 experiment:** the optional [passive elbow](workbench.md#passive-elbow) exercises tension, slack, damping and energy checks with two authored virtual paths. It does not derive forces from uncalibrated mesh contact. Measured origins and insertions, capsule behavior, articular contact and independent validation remain prerequisites for a physical joint.
+
 ## Runtime fidelity is a budget, not a camera-distance switch
 
 Choose simulation authority **per connected region**; choose mesh and shading detail independently. A distant hand holding a gameplay object may need a physics solve. A close-up idle face may only need a detailed visual surface.

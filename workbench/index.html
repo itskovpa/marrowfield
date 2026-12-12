@@ -39,7 +39,7 @@
     <div class="viewbar">
       <select aria-label="View framing" id="scope">
         <option value="body">Full skeleton</option><option value="head">Head</option><option value="trunk">Trunk</option>
-        <option value="arm">Arm only</option><option value="hand">Hand</option><option value="leg">Leg</option><option value="foot">Foot</option>
+        <option value="arm">Arm only</option><option value="elbow">Elbow detail</option><option value="hand">Hand</option><option value="leg">Leg</option><option value="foot">Foot</option>
       </select>
       <button id="isolate" data-icon="isolate" aria-pressed="false">Isolate</button>
       <select aria-label="Camera angle" id="angle"><option value="orbit">Oblique</option><option value="front">Front</option><option value="side">Side</option><option value="top">Top</option><option value="free" hidden>Free orbit</option></select>
@@ -56,6 +56,21 @@
     <div id="message" role="status" hidden></div>
   </main>
   <aside class="inspector">
+    <section id="release" hidden>
+      <h2>Passive elbow <output id="flexion" aria-live="off"></output></h2>
+      <p class="hint">Two virtual fibers. No motor or gravity. Dashed lines show zero tension.</p>
+      <div class="forces"><span>Front <output id="front-force" aria-live="off"></output></span><span>Back <output id="back-force" aria-live="off"></output></span></div>
+      <div class="torque">Static torque <output id="torque" aria-live="off"></output></div>
+      <svg id="curve" role="img" aria-label="Static torque versus elbow flexion. Positive torque bends the arm. The dot marks the current angle." viewBox="0 0 240 112">
+        <path d="M36 8V89M36 49H225" stroke="var(--rim)" stroke-width="1"/>
+        <text id="upper" x="29" y="13" text-anchor="end"></text><text x="29" y="53" text-anchor="end">0</text>
+        <text id="lower" x="29" y="90" text-anchor="end"></text>
+        <text x="36" y="108">0°</text><text x="131" y="108" text-anchor="middle">Flexion</text><text x="225" y="108" text-anchor="end">145°</text>
+        <polyline id="profile" stroke="var(--mint)" stroke-width="2"/>
+        <circle id="cursor" r="4" stroke="var(--well)" fill="var(--amber)"/>
+      </svg>
+      <div id="material"></div>
+    </section>
     <section class="part-title">
       <h2 id="name"></h2><p id="path"></p>
       <div class="switch" role="group" aria-label="Inspector panel">
@@ -95,7 +110,7 @@
       <input type="range" id="scrub" min="0" max="360" aria-label="Take time">
       <div class="ticks"><span>0s</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6s</span></div>
     </div>
-    <div class="take"><select id="take" aria-label="Motion take"><option value="lift">Forearm lift</option><option value="stride">Stride</option></select><span id="phase"></span></div>
+    <div class="take"><select id="take" aria-label="Motion take"><option value="lift">Forearm lift</option><option value="passive">Passive elbow</option><option value="stride">Stride</option></select><span id="phase"></span></div>
   </footer>
   <dialog id="confirm"><form method="dialog"><h2>Reset this recipe?</h2><p>Unsaved edits will be lost.</p><div class="actions"><button value="cancel" autofocus>Cancel</button><button value="reset" class="primary">Reset recipe</button></div></form></dialog>
 </body>

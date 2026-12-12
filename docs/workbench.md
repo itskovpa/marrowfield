@@ -26,6 +26,24 @@ Pass the rig and angles in **radians** to [poseRig](../src/anatomy/pose.mjs), th
 
 `node tools/body.mjs [recipe.json]` replaces `out/body.glb` with the full selected pose, even for an isolated or regional view. The GLB is a static scene, not a skin, joint hierarchy or motion clip. Keep the JSON for editable landmarks and animation. The [session loader](../examples/arm.mjs) accepts earlier arm recipes. Optional `workbench.scope`, `take` and `pose` preserve framing, take and joint settings. Pose angles are stored in degrees; see the [controls and limits](../examples/pose.mjs). `body.kneeHeightM` and `body.footM` default to scaled 0.477 and 0.25 m.
 
+## Passive elbow
+
+Select **Passive elbow** in the timeline and press Play. It opens **Elbow detail** on the active side. Drag to orbit, scrub slowly through the first second, or switch to **Arm only** to see how far the hand swings. **Reference pose** shows the release angle. Use **Full skeleton** for the rest of the body. The detail view checks only humerus, radius and ulna; **Isolate** hides the fiber overlay.
+
+Mint and violet mark the front and back virtual fibers. A dashed line indicates zero tension. The two force readouts include damping; the graph shows **static** fiber torque at zero speed, with a dot at the current angle. Positive torque increases flexion. An arm already moving can coast through the flat region. These are schematic straight lines, not routed tissue or measured attachment locations. Moving a bone landmark does not move these anchors.
+
+Start at 140°, then try 5° and 72°. With default settings the first two move in opposite directions and the last stays still. Add slack to widen the free region. Changing a release control or axis yaw returns to frame zero. The v1 recipe stores `workbench.take: "passive"` and `workbench.release` with `startDeg` (0–145), `slackMm` (0–6 extra mm on both fibers) and `stiffnessNPerMm` (2–18). The defaults are 140°, 2 mm and 9 N/mm. The lift field and manual flexion do not drive this take. `body.glb` contains the resulting bone pose, not the overlays or a simulated track.
+
+### Mechanics and checks
+
+[Virtual anchors](../src/anatomy/elbow.mjs) scale with stature in the elbow frame. The humerus holds one endpoint; the ulna rotates the other about the same yawed −X axis as the rig. The [fiber kernel](../src/physics/fiber.mjs) precomputes coefficients of `L² = a + b cos(q) + c sin(q)` from the axial and transverse parts of the two offsets from the pivot. It reuses the fiber records and a single sine/cosine pair for each evaluation. The signed moment arm is `r = −dL/dq = (b sin(q) − c cos(q)) / (2 L)` in metres, zero for coincident anchors.
+
+For `L ≤ L₀` tension is zero. Otherwise `T = max(0, k (L − L₀) − d r ω)` N because length rate is `−r ω`. The [release](../examples/passive.mjs) applies `Σ r T − 0.14 ω` N·m to the existing planar hinge. The extra drag is in N·m·s/rad. Fiber damping is 85 N·s/m. The slack lengths before extra slack are 26 and 29 scaled mm. These constants are illustrative. No target angle, gravity, load field, muscle, collision response or inverse kinematics is active. The 0–145° safety stops remain. Only this take bakes at 960 Hz, sampled at 60 Hz for six seconds.
+
+`node tools/passive.mjs [recipe.json]` compares lengths against transformed 3D anchors on both sides and signed moment arms against centered differences at 1° intervals. It checks damping power, slack, opposing releases, drift at rest, bounds and sampled kinetic plus elastic energy. The default 140° release ends near 76.64°. Peak angle differences at common samples are 0.1006° (480/960 Hz) and 0.0503° (960/1920 Hz).
+
+Add `--sweep` for 810 releases: three heights, short and long forearm/hand pairs, three yaws, five starts, three slack settings and three stiffnesses. Guard each release at 0.3° for 960/1920 Hz and no frame-to-frame energy gain above 10⁻¹⁰ J. The observed peak was 0.2583°. These checks assess numerical behavior, not a population or a continuous-time error bound.
+
 ## Model boundaries
 
 - [Arm](../src/anatomy/arm.mjs) generates humerus, radius and ulna. [Hand](../src/anatomy/hand.mjs) generates eight carpals, five metacarpals and fourteen phalanges. The hand pivots as one piece at the wrist. The foot also moves as a unit. Individual digits, shoulder girdle motion and rib movement are not solved. The patella follows half the knee bend. Lean and twist are distributed across the lumbar spine, nod and head turn across the cervical spine. Width edits change profiles, not mass or joint centers.

@@ -20,6 +20,8 @@
 
 **Experiment · 2026-12-12 · gate 0 only.** Halving the time step changed the default loaded lift by at most 0.409° at the exported sample times. Keep 240 Hz as a provisional rate for this hinge, with a 0.5° refinement guard. In 324 runs (three heights, widths and forearm factors, four forces and three rates), sampled angles remained bounded and playback matched at both seams. This does not validate the anatomy or establish an engine-wide tick rate. Repeat the [study](../docs/study.md#reuse-and-reproduce) when inertia, stiffness, integration or contact changes; set a new tolerance for each new physical model.
 
+**Experiment · 2026-12-12 · passive release.** The default 480/960 Hz difference was 0.1006°, but a short, light arm at 18 N/mm, 8° yaw and zero extra slack reached 0.5169°. At 960/1920 Hz the peak across 810 releases fell to 0.2583°. Use 960 Hz only for this offline bake; leave lift cadence alone. Guard with `node tools/passive.mjs --sweep` and include the stiffness/inertia extremes in future calibration. More slack can legitimately remove all tension at a stop; test restoring signs on known loaded cases and zero drift separately.
+
 ## L006
 
 **Owner direction · 2026-12-12 · toolkit.** Public datasets and repositories should shorten the path to a measurable result without replacing first-principles code. Prefer optional offline measurements and independent benchmarks. A code license is not an asset license. Guard: review the [exact release and intended use](../docs/references.md), reproduce the result with a small check, and regenerate both demos without the external files or a network. Reconsider a dependency only for a demonstrated bottleneck, with costs and provenance accounted for.
