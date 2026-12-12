@@ -24,6 +24,10 @@ Choose **Passive elbow** and press Play to release the joint without a motor or 
 
 Run `node tools/body.mjs examples/muscle.json` to check the opening pose and write `out/body.glb`, a static full-body scene with 206 named nodes sharing 120 meshes. Pass a saved JSON path to export that pose instead. Add `--sweep` to check rest, a complete stride cycle and bilateral shoulder and knee ranges. This is separate from the animated elbow experiment.
 
+## Export the moving character
+
+Run `node tools/animate.mjs --target --check` for `out/animated-target.glb`, a six-second animation with the character, ball and lane in one file. Omit `--target` for the muscle lift or use `--kick`, `--stride` or a saved workbench recipe. See [baking and checking a performance](docs/animation.md) for measured errors, playback requirements and the difference between a portable animation and a retargetable action.
+
 ## Bake the elbow study
 
 ```sh

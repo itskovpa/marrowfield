@@ -12,6 +12,8 @@
 
 **Experiment · 2026-12-12 · switching authority.** During recovery from a ball strike, a small joint angle difference masked nearly 5 mm of fiber-length error; the angles diverged again as the leg returned. Require separation and sustained agreement of internal states, not just pose and speed. Compare `node tools/authority.mjs --profile` with continuous simulation. Count the initial reference solve separately from the cost of each subsequent edit.
 
+**Experiment · 2026-12-12 · portable playback.** A blended skin band can be baked as a single virtual joint; the remaining tissue and fold offsets are sparse in its rest frame. Separate these terms before compression. `node tools/animate.mjs --target --check` decodes the final file and compares every key, including prop translation. A format validator checks structure, not whether the movement survived. Do not treat these joints as retargetable anatomical bones.
+
 ## L003
 
 **Owner direction · 2026-12-12 · gameplay.** Abilities should have mechanical consequences. A change to gravity, traction or muscle capacity must specify the affected actor, place and time, and stop applying outside them. Guard: check all three boundaries and verify the original parameters survive. Revisit composition rules when overlapping effects become necessary.

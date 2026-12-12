@@ -8,7 +8,7 @@ function inverse(frame) {
   return result;
 }
 
-function dualQuaternion(matrix, output) {
+export function dualQuaternion(matrix, output) {
   const trace = matrix[0] + matrix[5] + matrix[10];
   if (trace > 0) {
     const scale = 2 * Math.sqrt(1 + trace);
@@ -135,6 +135,7 @@ export class Envelope extends Surface {
       }
       return posed;
     }
-    return { deform, source, owners: posed.owners, bands: bands.length };
+    return { deform, source, owners: posed.owners, bands: bands.length, bandIndices: weights,
+      bandFrames: bands.map(band => band.frame) };
   }
 }

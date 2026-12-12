@@ -1,7 +1,7 @@
 import { identity } from '../geometry/frame.mjs';
 
 const components = { SCALAR: 1, VEC3: 3, VEC4: 4 };
-const formats = new Map([[Float32Array, 5126], [Uint16Array, 5123], [Uint32Array, 5125]]);
+const formats = new Map([[Float32Array, 5126], [Uint8Array, 5121], [Uint16Array, 5123], [Uint32Array, 5125]]);
 
 function pad(bytes, value = 0) {
   const extra = (4 - bytes.length % 4) % 4;
@@ -42,22 +42,37 @@ function rotations(track, axis) {
   return data;
 }
 
-export function encodeGlb(parts, times, takes = [], instances) {
+export function encodeScene(parts, instances, configure) {
   const chunks = [];
   const accessors = [];
   const bufferViews = [];
   let byteLength = 0;
-  function store(data, type, target, withBounds = false) {
-    const stride = components[type];
+  function view(data, target) {
     const bytes = pad(Buffer.from(data.buffer, data.byteOffset, data.byteLength));
     const bufferView = bufferViews.length;
     bufferViews.push({ buffer: 0, byteOffset: byteLength, byteLength: data.byteLength, target });
     chunks.push(bytes);
     byteLength += bytes.length;
+    return bufferView;
+  }
+  function store(data, type, target, withBounds = false) {
+    const stride = components[type];
     return accessors.push({
-      bufferView, componentType: formats.get(data.constructor), type, count: data.length / stride,
+      bufferView: view(data, target), componentType: formats.get(data.constructor), type, count: data.length / stride,
       ...(withBounds ? bounds(data, stride) : {}),
     }) - 1;
+  }
+  function sparsePositions(data) {
+    const indices = [], values = [];
+    for (let offset = 0; offset < data.length; offset += 3) {
+      if (!data[offset] && !data[offset + 1] && !data[offset + 2]) continue;
+      indices.push(offset / 3);
+      values.push(data[offset], data[offset + 1], data[offset + 2]);
+    }
+    const vertices = data.length / 3 < 65535 ? Uint16Array.from(indices) : Uint32Array.from(indices);
+    return accessors.push({ componentType: 5126, count: data.length / 3, type: 'VEC3', ...bounds(data, 3),
+      sparse: { count: indices.length, indices: { bufferView: view(vertices), componentType: formats.get(vertices.constructor) },
+        values: { bufferView: view(Float32Array.from(values)) } } }) - 1;
   }
 
   const nodes = instances ?? parts.map(({ name, translation }, mesh) => ({ name, translation, mesh }));
@@ -75,25 +90,13 @@ export function encodeGlb(parts, times, takes = [], instances) {
     } }) - 1;
     return { name, primitives: [{ attributes, indices: store(indices, 'SCALAR', 34963), material }] };
   });
-  const input = takes.length ? store(times, 'SCALAR', undefined, true) : null;
-  const animations = takes.map(({ name, part, track, axis }) => {
-    const node = nodes.findIndex(candidate => candidate.name === part);
-    if (node < 0 || track.angle.length !== times.length || track.speed.length !== times.length ||
-        axis.length !== 3 || !(Math.abs(Math.hypot(...axis) - 1) < 1e-6)) {
-      throw new RangeError('Rotation take requires a matching part, sample count and unit axis');
-    }
-    const output = store(rotations(track, axis), 'VEC4');
-    return {
-      name, samplers: [{ input, output, interpolation: 'CUBICSPLINE' }],
-      channels: [{ sampler: 0, target: { node, path: 'rotation' } }],
-    };
-  });
   const document = {
     asset: { version: '2.0', generator: 'Marrowfield' },
     scene: 0, scenes: [{ nodes: nodes.map((_, index) => index) }],
-    nodes, meshes, animations: animations.length ? animations : undefined, buffers: [{ byteLength }], bufferViews, accessors,
-    materials,
+    nodes, meshes, bufferViews, accessors, materials,
   };
+  configure(document, store, sparsePositions);
+  document.buffers = [{ byteLength }];
   const json = pad(Buffer.from(JSON.stringify(document)), 32);
   const header = Buffer.alloc(20);
   header.write('glTF');
@@ -105,6 +108,25 @@ export function encodeGlb(parts, times, takes = [], instances) {
   binary.writeUInt32LE(byteLength);
   binary.write('BIN', 4);
   return Buffer.concat([header, json, binary, ...chunks]);
+}
+
+export function encodeGlb(parts, times, takes = [], instances) {
+  return encodeScene(parts, instances, (document, store) => {
+    if (!takes.length) return;
+    const input = store(times, 'SCALAR', undefined, true);
+    document.animations = takes.map(({ name, part, track, axis }) => {
+      const node = document.nodes.findIndex(candidate => candidate.name === part);
+      if (node < 0 || track.angle.length !== times.length || track.speed.length !== times.length ||
+          axis.length !== 3 || !(Math.abs(Math.hypot(...axis) - 1) < 1e-6)) {
+        throw new RangeError('Rotation take requires a matching part, sample count and unit axis');
+      }
+      const output = store(rotations(track, axis), 'VEC4');
+      return {
+        name, samplers: [{ input, output, interpolation: 'CUBICSPLINE' }],
+        channels: [{ sampler: 0, target: { node, path: 'rotation' } }],
+      };
+    });
+  });
 }
 
 export function encodePose({ templates, parts }, frames) {

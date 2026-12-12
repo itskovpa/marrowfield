@@ -5,7 +5,7 @@ This is the small, current set of rules to load before work. Evidence lives in [
 | ID | Apply when | Current rule | Guard |
 | --- | --- | --- | --- |
 | [L001](decisions.md#l001) | Adding a new system | Expose the mechanism and units. Keep the model usable without the editor. | Run a scene headlessly. |
-| [L002](decisions.md#l002) | Assigning fidelity | Play clips by default. Escalate only the affected region for an interaction. | Compare [handoff and internal state](../docs/target.md#regional-handoff). Check [worst and RMS surface error](../docs/target.md#replay-checks) alongside timing. |
+| [L002](decisions.md#l002) | Assigning fidelity | Play clips by default. Escalate only the affected region for an interaction. | Compare [handoff and internal state](../docs/target.md#regional-handoff). Check [worst and RMS surface error](../docs/target.md#replay-checks) and [round-trip the exported animation](../docs/animation.md#check-the-result). |
 | [L003](decisions.md#l003) | Adding an ability | Change a physical input with explicit scope, duration and limits. | Replay the same scene outside each scope and compare with baseline. |
 | [L004](decisions.md#l004) | Working with the owner | Honor the chosen review cadence and incorporate corrections before the next dependent change. | Use the [mode table](../AGENTS.md#collaboration-protocol). |
 | [L005](decisions.md#l005) | Changing solver cadence or stiffness | Compare time steps on the same scene, including low inertia and high stiffness. | [Replay the lift](../docs/study.md#reuse-and-reproduce) and [sweep passive releases](../docs/workbench.md#mechanics-and-checks). |

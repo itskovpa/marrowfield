@@ -17,6 +17,7 @@ Capture a visible change while the earlier state is still reproducible. Make the
 | `09-kick.mp4` | Supported kick at `7f8a12e`, from ligament tension to the rectus femoris acting on hip and knee, fascia, then a replay with skin. Later hamstring guide changes affect readouts. | Simulated tension, not measured human strength or free balance. Include both [model credits and adaptations](references.md#opensim-muscle-parameters) when posting. |
 | `10-target.mp4` | [Target kick](target.md) at `3be0956`, 960 Hz, seed 8, 0.43 kg. Compare the ball's forward coordinate without wind and with a timed 0.20 N gust. | Planar simulated contact. Millimetres describe this run, not predictive accuracy. Include both [model credits and adaptations](references.md#opensim-muscle-parameters) when posting. |
 | `11-handoff.mp4` | Half-speed [regional handoff](target.md#regional-handoff). A leg cutaway and the orange timeline interval show when the kick is simulated. | The percentage counts leg evaluations per target edit once the reference exists. It is not a frame-rate gain. Include both [model credits and adaptations](references.md#opensim-muscle-parameters) when posting. |
+| `12-export.mp4` | The default target simulation and its [decoded GLB](animation.md) at matching keyframes, then the player, lane and ball drawn from the GLB alone. | The error compares simulated and exported vertices, not anatomical accuracy. Include the model credits embedded in the GLB when posting. |
 
 Each cut is 12 seconds, portrait 1080 × 1920, 30 fps. The MP4s use H.264 with 4:2:0 color and AAC audio. Captions are part of the picture. The quiet tone cues are synthesized locally without music or recorded samples.
 
@@ -58,6 +59,8 @@ node tools/shorts.mjs target
 node tools/authority.mjs --profile
 node tools/shorts.mjs handoff --preview
 node tools/shorts.mjs handoff
+node tools/shorts.mjs export --preview
+node tools/shorts.mjs export
 ```
 
 `tissue --still` writes five matched-pose layers to `out/layers.png`. `skin --still` writes the earlier pose-only study to `out/character.png`. `--preview` writes a twelve-frame PNG contact sheet, replacing only the sheet. Review it before encoding. The MP4 command refuses to overwrite a previous cut. Archive that file first. The exact font rendering depends on the local browser and fonts.

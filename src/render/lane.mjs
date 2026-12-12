@@ -1,11 +1,12 @@
 import { Surface } from '../geometry/surface.mjs';
 import { identity, rotate } from '../geometry/frame.mjs';
 
-export function laneRenderer(shot) {
-  const { lane, radius, across, forward, goal, tolerance } = shot;
+const green = [120, 221, 175], shade = [34, 65, 60], chalk = [232, 224, 172];
+
+export function laneMeshes(shot) {
+  const { lane, radius, forward, goal, tolerance } = shot;
   const end = Math.ceil(Math.max(goal + tolerance + 0.25, Math.max(...forward) + radius) / lane.step);
   const half = 0.53, turf = new Surface(), paint = [], pins = new Surface();
-  const chalk = [232, 224, 172], green = [120, 221, 175], shade = [34, 65, 60];
   function quad(points, color) {
     const first = turf.vertex(points[0]);
     for (let index = 1; index < 4; index++) turf.vertex(points[index]);
@@ -56,6 +57,12 @@ export function laneRenderer(shot) {
     const seam = Math.min(Math.abs(ball.positions[index + 1]), Math.abs(ball.positions[index + 2])) < 0.01 * radius;
     ball.colors.set(seam ? [130, 59, 31] : [255, 157, 60], index);
   }
+  return { ground, markers, ball, shadow };
+}
+
+export function laneRenderer(shot) {
+  const { lane, across, forward } = shot;
+  const { ground, markers, ball, shadow } = laneMeshes(shot);
   return (draw, frame) => {
     draw(ground, identity, shade);
     draw(markers, identity, green);
