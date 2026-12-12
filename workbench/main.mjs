@@ -402,7 +402,7 @@ function updateMotion(refit) {
       element('outcome').textContent = scoreShot(shot, frame);
       element('ball-z').textContent = `${shot.forward[frame].toFixed(2)} m`;
       element('ball-speed').textContent = `${shot.speed[frame].toFixed(2)} m/s`;
-      element('phase').textContent = shot.impulse[frame] ? 'After contact' : 'Supported';
+      element('phase').textContent = shot.dynamic[frame] ? 'Leg simulation' : 'Recorded leg';
     }
     const { angle, muscles, passive } = kick ? session.contraction.chains.find(chain =>
       chain.key === 'knee' && chain.side === editor().loadSide) : session.contraction.focus;

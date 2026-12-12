@@ -12,7 +12,7 @@ import { skinStory } from './skin.mjs';
 import { calibrationStory, tissueStory } from './tissue.mjs';
 import { anchorStory } from './anchors.mjs';
 import { kickStory } from './kick.mjs';
-import { targetStory } from './target.mjs';
+import { targetStory, handoffStory } from './target.mjs';
 
 const colors = { radius: orange, ulna: green, humerus: bone };
 const pose = (arm, bend, turn) => poseArm(arm, 'left', bend * radians, turn * radians);
@@ -21,6 +21,7 @@ export function createStory({ recipe, before, story, still }) {
   const session = readSession(recipe);
   const { arm, rig } = session;
   if (story === 'target') return targetStory(session);
+  if (story === 'handoff') return handoffStory(session);
   if (story === 'kick') return kickStory(session);
   if (story === 'anchors') return anchorStory(session);
   if (story === 'calibration') return calibrationStory(session);

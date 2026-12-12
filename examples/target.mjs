@@ -42,10 +42,10 @@ export function createTarget(body, leg, settings, frames, rate) {
       shot.wind[frame] = wind;
       shot.impulse[frame] = total;
     }
-    const impulse = foot.step(states, ball, 0.52, dt);
+    const impulse = states ? foot.step(states, ball, 0.52, dt) : 0;
     if (impulse && shot.hitTime === null) shot.hitTime = time;
     total += impulse;
     advanceBall(ball, lane, material, wind, dt);
   }
-  return { shot, interact };
+  return { shot, interact, ball };
 }

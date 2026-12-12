@@ -10,6 +10,8 @@
 
 **Experiment · 2026-12-12 · replay quality.** A 0.33 mm RMS pose-only result hid a 21.30 mm local error on the target kick. A sparse displacement cache brought the worst sampled error below 0.4 mm for the matching rest mesh. Check maxima as well as mean errors across all frames with `node tools/target.mjs --full --profile`. Reject shape mismatches; retargeting a joint track does not transfer tissue offsets or guarantee contact.
 
+**Experiment · 2026-12-12 · switching authority.** During recovery from a ball strike, a small joint angle difference masked nearly 5 mm of fiber-length error; the angles diverged again as the leg returned. Require separation and sustained agreement of internal states, not just pose and speed. Compare `node tools/authority.mjs --profile` with continuous simulation. Count the initial reference solve separately from the cost of each subsequent edit.
+
 ## L003
 
 **Owner direction · 2026-12-12 · gameplay.** Abilities should have mechanical consequences. A change to gravity, traction or muscle capacity must specify the affected actor, place and time, and stop applying outside them. Guard: check all three boundaries and verify the original parameters survive. Revisit composition rules when overlapping effects become necessary.

@@ -36,6 +36,7 @@ export function footContact(body, hinges) {
     collide(states, 0, -1, null, 0, (foot.up - radius) / dt);
     locate(states);
     collide(states, 0, -1, null, 0, (foot.up - radius) / dt);
+    if (!ball) return 0;
     const gapZ = ball.forward - foot.forward, gapY = ball.up - foot.up;
     const distance = Math.hypot(gapZ, gapY);
     if (!distance || distance >= ball.radiusM + radius) return 0;

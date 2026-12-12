@@ -103,7 +103,13 @@ const error = Math.abs(refined.forward.at(-1) - shot.forward.at(-1));
 assert(error < 0.04 && Math.abs(refined.hitTime - shot.hitTime) < 0.002);
 console.log(`Impact at ${shot.hitTime.toFixed(3)} s, accumulated ${shot.impulse.at(-1).toFixed(3)} N·s. Rest: ${shot.forward.at(-1).toFixed(3)} m, +0.2 N gust: ${goal.forward.at(-1).toFixed(3)} m. Rest refinement: ${(error * 1000).toFixed(1)} mm`);
 
-const action = bakeAction(chains, 60, [{ name: 'contact', time: shot.hitTime }]);
+const entry = shot.dynamic.indexOf(1), exit = shot.dynamic.lastIndexOf(1) + 1;
+assert(entry > 0 && entry < shot.hitTime * 60 && exit > shot.hitTime * 60 && exit < frames);
+assert(shot.dynamic.subarray(entry, exit).every(value => value === 1));
+const action = bakeAction(chains, 60, [
+  { name: 'leg-simulation', time: entry / 60 }, { name: 'contact', time: shot.hitTime },
+  { name: 'leg-playback', time: exit / 60 },
+]);
 const polynomial = createReplay(bakeAction([{ key: 'lean', angle: [0, 0.125], speed: [0, 0.75] }], 2));
 assert.equal(polynomial.sample(0.25).lean, 0.25 ** 3);
 assert.equal(polynomial.speed.lean, 3 * 0.25 ** 2);

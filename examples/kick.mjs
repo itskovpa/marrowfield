@@ -19,7 +19,7 @@ function command(time, target, velocity) {
   }
 }
 
-export function recordLeg(chains, frames, rate, drive, active, interact) {
+export function legStepper(chains, frames, rate, drive, active = true) {
   const states = chains.map(() => ({ angle: 0, speed: 0 }));
   const units = chains.flatMap(chain => chain.muscles);
   const solve = recruit(units, 3);
@@ -29,12 +29,11 @@ export function recordLeg(chains, frames, rate, drive, active, interact) {
     Object.assign(unit, { activity: track(), force: track(), length: track(), lengthM: unit.restM, activation: 0, tensionN: 0 });
     if (!active) unit.length.fill(unit.restM);
   }
-  if (!active) return;
+  if (!active) return null;
   const vector = () => new Float64Array(3);
   const angles = vector(), target = vector(), velocity = vector(), request = vector(), torque = vector(), passive = vector();
-  const dt = 1 / rate, substeps = rate / 60;
-  for (let tick = 0; tick <= (frames - 1) * substeps; tick++) {
-    const frame = tick / substeps;
+  const dt = 1 / rate;
+  function evaluate(tick) {
     command(tick * dt, target, velocity);
     for (let axis = 0; axis < 3; axis++) {
       const { angle, speed } = states[axis];
@@ -45,20 +44,50 @@ export function recordLeg(chains, frames, rate, drive, active, interact) {
       request[axis] = hinge.inertiaKgM2 * (gain * (target[axis] - angle) + damping * (velocity[axis] - speed));
     }
     solve(angles, request, drive, dt, torque);
-    if (Number.isInteger(frame)) {
-      for (let axis = 0; axis < 3; axis++) {
-        const chain = chains[axis];
-        chain.angle[frame] = states[axis].angle;
-        chain.speed[frame] = states[axis].speed;
-        chain.passive[frame] = passive[axis];
-        chain.torque[frame] = torque[axis];
-      }
-      for (const unit of units) {
-        unit.length[frame] = unit.lengthM;
-        unit.force[frame] = unit.tensionN;
-        unit.activity[frame] = unit.activation;
-      }
+  }
+  function save(frame) {
+    for (let axis = 0; axis < 3; axis++) {
+      const chain = chains[axis];
+      chain.angle[frame] = states[axis].angle;
+      chain.speed[frame] = states[axis].speed;
+      chain.passive[frame] = passive[axis];
+      chain.torque[frame] = torque[axis];
     }
+    for (const unit of units) {
+      unit.length[frame] = unit.lengthM;
+      unit.force[frame] = unit.tensionN;
+      unit.activity[frame] = unit.activation;
+    }
+  }
+  function restore(clip, frame) {
+    for (let axis = 0; axis < 3; axis++) {
+      const track = clip.joints[axis];
+      states[axis].angle = track.angle[frame];
+      states[axis].speed = track.speed[frame];
+      torque[axis] = track.torque[frame];
+      passive[axis] = track.passive[frame];
+    }
+    for (let index = 0; index < units.length; index++) {
+      const track = clip.muscles[index], unit = units[index];
+      unit.lengthM = track.length[frame];
+      unit.tensionN = track.force[frame];
+      unit.activation = track.activity[frame];
+    }
+  }
+  function matched(clip, frame) {
+    for (let axis = 0; axis < 3; axis++) {
+      const track = clip.joints[axis];
+      if (Math.abs(track.angle[frame] - states[axis].angle) > 1e-5 ||
+          Math.abs(track.speed[frame] - states[axis].speed) > 1e-4) return false;
+    }
+    for (let index = 0; index < units.length; index++) {
+      const track = clip.muscles[index], unit = units[index];
+      if (Math.abs(track.length[frame] - unit.lengthM) > 1e-6 || Math.abs(track.activity[frame] - unit.activation) > 1e-5 ||
+          Math.abs(track.force[frame] - unit.tensionN) > 0.01) return false;
+    }
+    return true;
+  }
+  function advance(tick, interact) {
     for (let axis = 0; axis < 3; axis++) {
       const { hinge } = chains[axis];
       const drag = 6 * hinge.inertiaKgM2 * states[axis].speed;
@@ -66,5 +95,17 @@ export function recordLeg(chains, frames, rate, drive, active, interact) {
     }
     if (interact) interact(states, tick, dt);
     for (let axis = 0; axis < 3; axis++) advanceHinge(states[axis], chains[axis].hinge, dt);
+  }
+  return { evaluate, save, restore, matched, advance };
+}
+
+export function recordLeg(chains, frames, rate, drive, active, interact) {
+  const step = legStepper(chains, frames, rate, drive, active);
+  if (!step) return;
+  const substeps = rate / 60;
+  for (let tick = 0; tick <= (frames - 1) * substeps; tick++) {
+    step.evaluate(tick);
+    if (tick % substeps === 0) step.save(tick / substeps);
+    step.advance(tick, interact);
   }
 }
