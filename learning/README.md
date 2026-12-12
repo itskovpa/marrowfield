@@ -1,0 +1,19 @@
+# Project memory
+
+This is the small, current set of rules to load before work. Evidence lives in [decisions.md](decisions.md). IDs are stable; a later entry can narrow or replace an earlier one without erasing its reasoning.
+
+| ID | Apply when | Current rule | Guard |
+| --- | --- | --- | --- |
+| [L001](decisions.md#l001) | Adding a new system | Expose the mechanism and units. Keep the model usable without the editor. | Run a scene headlessly. |
+| [L002](decisions.md#l002) | Assigning fidelity | Play clips by default. Escalate only the affected region for an interaction. | Compare the transition pose and velocity with the clip. |
+| [L003](decisions.md#l003) | Adding an ability | Change a physical input with explicit scope, duration and limits. | Replay the same scene outside each scope and compare with baseline. |
+| [L004](decisions.md#l004) | Working with the owner | Honor the chosen review cadence and incorporate corrections before the next dependent change. | Use the [mode table](../AGENTS.md#collaboration-protocol). |
+
+## Updating the memory
+
+1. Read the relevant rule **before** choosing an approach. Ask whether the correction applies to one asset, one game, or the toolkit. Keep one-off preferences local.
+2. Distill a reusable correction or measurement into an entry using the [template](template.md). Use `owner direction`, `experiment` or `hypothesis` to distinguish evidence from inference. A proposal is not an approved preference.
+3. Amend an existing rule if its scope and meaning are unchanged; add evidence instead of duplicates. For a reversal, add a new ID, cross-link `supersedes` and `replaced by`, and remove the obsolete rule from the active table. Resolve ambiguous conflicts with the owner.
+4. Turn the lesson into a guard: a reproducible check, engine invariant, benchmark scene or explicit review step. Link it here. Revisit the guard on the next related task. At milestones, merge duplicates and prune stale hypotheses from the active table.
+
+**Public repository:** publish only project-safe abstractions. Never store transcripts, personal details, account data, private assets, credentials, local paths or private conversation links. If a lesson cannot be safely generalized, leave it out and ask before sharing it.

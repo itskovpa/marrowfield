@@ -1,0 +1,11 @@
+/out/
+/node_modules/
+/.impeccable/
+/.agents/
+/.codex/
+/.t3/
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db
