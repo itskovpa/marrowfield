@@ -99,31 +99,7 @@ Values remain in the named **source-local** frames (m, kg, s, N, rad; pelvis tra
 
 Use the setup of [Jolt v5.3.0's hinge spring](https://github.com/jrouwe/JoltPhysics/blob/v5.3.0/UnitTests/Physics/HingeConstraintTests.cpp) ([MIT](https://github.com/jrouwe/JoltPhysics/blob/v5.3.0/LICENSE)) to challenge our [semi-implicit hinge](../src/physics/hinge.mjs). No Jolt code, binary or harness is needed. Compare against the continuous solution, **not** Jolt's integrator tolerance. With no gravity, torque is `−I(ω²θ + 2a θ̇)`, where `ω = 2πf`, `a = ζω` and damped frequency `b = √(ω² − a²)`. For zero initial speed the solution is `θ₀ exp(−at) [cos(bt) + a sin(bt)/b]`.
 
-Run with `node --input-type=module` on standard input from the project root. Compare the same 120 observation times. Inertia cancels from this torque law; this checks integration, not the estimated arm mass.
-
-```js
-import { stepHinge } from './src/physics/hinge.mjs';
-const hinge = { inertiaKgM2: 1, minRad: -Math.PI, maxRad: Math.PI };
-const radians = Math.PI / 180, initial = 100 * radians;
-const omega = 2 * Math.PI * 2, decay = 0.1 * omega;
-const damped = Math.sqrt(omega ** 2 - decay ** 2);
-for (const rate of [120, 240, 480, 960]) {
-  const state = { angle: initial, speed: 0 };
-  let peakDeg = 0, peakRadS = 0;
-  for (let tick = 1; tick <= 2 * rate; tick++) {
-    const torque = -hinge.inertiaKgM2 * (omega ** 2 * state.angle + 2 * decay * state.speed);
-    stepHinge(state, hinge, torque, 1 / rate);
-    if (tick % (rate / 60)) continue;
-    const time = tick / rate, envelope = initial * Math.exp(-decay * time);
-    const sine = Math.sin(damped * time);
-    const angle = envelope * (Math.cos(damped * time) + decay * sine / damped);
-    const speed = -envelope * omega ** 2 * sine / damped;
-    peakDeg = Math.max(peakDeg, Math.abs(state.angle - angle) / radians);
-    peakRadS = Math.max(peakRadS, Math.abs(state.speed - speed));
-  }
-  console.log(rate, peakDeg, peakRadS);
-}
-```
+Run `node tools/lift-check.mjs`. The [test](../tools/lift-check.mjs) starts at 100° with a 2 Hz natural frequency and damping ratio 0.1. At the same 120 observation times for each rate, both peak errors must fall below 55% of the preceding rate's errors. Inertia cancels from this torque law; this checks integration, not the estimated arm mass.
 
 | Hz | Peak angle error (°) | Peak speed error (rad/s) |
 | ---: | ---: | ---: |
@@ -146,7 +122,7 @@ Error roughly halves with each halving of the step. The [lift's 0.5° refinement
 
 - **Contact:** [FCL 0.7.0 capsule cases](https://github.com/flexible-collision-library/fcl/blob/0.7.0/test/test_fcl_capsule_capsule.cpp) (BSD notice in file). Independently derive signed capsule gaps. Include parallel, zero-length and swapped endpoints. A 50 mm normal separation minus radii of 20 and 10 mm leaves 20 mm. Capsules cannot certify triangle clearance.
 - **Ligaments:** [PositionBasedDynamics distance projection](https://github.com/InteractiveComputerGraphics/PositionBasedDynamics/blob/10a70bc146a97873dc3c8fef372f5217e010542e/PositionBasedDynamics/XPBD.cpp) ([MIT](https://github.com/InteractiveComputerGraphics/PositionBasedDynamics/blob/10a70bc146a97873dc3c8fef372f5217e010542e/LICENSE)). Check compliance divided by squared time step and accumulated multiplier against the [XPBD paper](https://doi.org/10.1145/2994258.2994272). A bilateral distance constraint alone is not a tension-only ligament. No vendor library or bundled dependencies.
-- **Animation:** [Khronos cubic rotation fixture](https://github.com/KhronosGroup/glTF-Asset-Generator/blob/3d99767e9a67fbfe109f0d298c1e8d909bcac9db/Output/Positive/Animation_Node/Animation_Node_05.gltf) ([MIT](https://github.com/KhronosGroup/glTF-Asset-Generator/blob/3d99767e9a67fbfe109f0d298c1e8d909bcac9db/LICENSE)). Use channel layout as a reference. Generate original unevenly spaced keys with nonzero derivatives to catch tangent time-scaling errors. No bundled textures or viewer.
+- **Animation:** [Khronos cubic rotation fixture](https://github.com/KhronosGroup/glTF-Asset-Generator/blob/3d99767e9a67fbfe109f0d298c1e8d909bcac9db/Output/Positive/Animation_Node/Animation_Node_05.gltf) ([MIT](https://github.com/KhronosGroup/glTF-Asset-Generator/blob/3d99767e9a67fbfe109f0d298c1e8d909bcac9db/LICENSE)) is a channel layout reference. `node tools/lift-check.mjs` exports an original constant-speed turn at unevenly spaced keys, decodes both quaternion tangents per key and evaluates each interval at one quarter using its own duration. This checks derivative units in our writer, not a particular viewer. No bundled assets.
 
 ## Hold or exclude
 

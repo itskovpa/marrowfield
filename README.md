@@ -42,6 +42,12 @@ Import `out/lift.glb` into a glTF 2.0 animation viewer to inspect either take se
 
 To make a variation, copy [the recipe](examples/lift.json) to `out/variant.json`, change `field.downN` to `0` or `50`, then run `node tools/bake.mjs out/variant.json`. You can also change the height, shoulder width, forearm length, actor, region and timing. [Model and units](docs/study.md) explains the valid ranges and how to use the modules without the viewer.
 
+## Verify offline
+
+Run `node tools/verify.mjs` from a source checkout. It checks the hinge, bone geometry, passive and active tissue, skin, contact, handoffs and recorded motion, decodes the animated exports and rebuilds the viewers. It stops at the first failing command and replaces generated files in `out/`. No package install, browser or external datasets are needed.
+
+Use `node tools/verify.mjs --full` to check enclosure at rest and all 361 frames of each default muscle lift, supported kick and target kick, and run both full leg checks. These are regression tests for specific builds and actions, not validation of arbitrary proportions or anatomical accuracy. [External calibration](docs/references.md) and [visual review](docs/shorts.md) are separate.
+
 ## Project map
 
 - [Development plan](docs/plan.md) — the first experiment, anatomy layers, runtime, worlds, and acceptance gates.

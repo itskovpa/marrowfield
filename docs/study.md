@@ -42,7 +42,9 @@ After release, keep integrating while fading the displacement from the clip with
 - [Clip](../src/motion/clip.mjs) samples sorted `[time, angle]` keys and blends recovery. [Lift](../examples/lift.mjs) composes the modules into the six-second scenario.
 - [GLB](../src/io/glb.mjs) writes rigid parts and rotation takes in Node. [Bake](../tools/bake.mjs) uses the simpler study meshes, not the [workbench](workbench.md) display settings.
 
-From the project root, run `node --input-type=module` with the following code on standard input to compare 240 and 480 Hz. The default scene should produce 564 dynamic steps, about 68.85° at three seconds and less than 0.5° maximum difference between time steps. This measures numerical sensitivity, not anatomical accuracy.
+Run `node tools/lift-check.mjs` to check the 240 and 480 Hz lift, field scope, joint bounds, angle and speed at both handoffs, [oscillator convergence and cubic rotation export](references.md#solver-and-interchange-borrow-questions-not-implementations). This measures numerical sensitivity, not anatomical accuracy.
+
+To print the lift measurements, run `node --input-type=module` from the project root with the following code on standard input. Expect 564 dynamic steps, about 68.85° at three seconds and less than 0.5° maximum difference between time steps.
 
 ```js
 import { readFileSync } from 'node:fs';

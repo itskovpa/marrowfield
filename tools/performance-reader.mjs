@@ -5,14 +5,14 @@ function srgb(value) {
   return 255 * (value <= 0.0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - 0.055);
 }
 
-export function readPerformance(bytes) {
+export function readBinary(bytes) {
   const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const jsonEnd = 20 + header.getUint32(12, true);
   if (header.getUint32(0, true) !== 0x46546c67 || header.getUint32(4, true) !== 2 || header.getUint32(8, true) !== bytes.length ||
       header.getUint32(16, true) !== 0x4e4f534a || header.getUint32(jsonEnd + 4, true) !== 0x004e4942 ||
       jsonEnd + 8 + header.getUint32(jsonEnd, true) !== bytes.length) throw new Error('Expected binary glTF 2.0');
   const document = JSON.parse(new TextDecoder().decode(bytes.subarray(20, jsonEnd)));
-  const { nodes, meshes, animations, skins, accessors, bufferViews } = document;
+  const { accessors, bufferViews } = document;
   function view({ bufferView, byteOffset = 0 }, format, count) {
     const layout = bufferViews[bufferView];
     const ArrayType = formats[format];
@@ -25,6 +25,12 @@ export function readPerformance(bytes) {
     const accessor = accessors[index];
     return view(accessor, accessor.componentType, accessor.count * widths[accessor.type]);
   }
+  return { document, data, view };
+}
+
+export function readPerformance(bytes) {
+  const { document, data, view } = readBinary(bytes);
+  const { nodes, meshes, animations, skins, accessors } = document;
   const primitive = meshes[nodes[0].mesh].primitives[0];
   const attributes = primitive.attributes;
   const rest = data(attributes.POSITION), joints = data(attributes.JOINTS_0), weights = data(attributes.WEIGHTS_0);
