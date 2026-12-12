@@ -21,13 +21,17 @@ export function hingeFiber({ axis, pivot }, fixed, moving, slackM, stiffnessNPer
   };
 }
 
+export function measurePath(fiber, cosine, sine) {
+  const squared = fiber.constant + fiber.cosine * cosine + fiber.sine * sine;
+  fiber.lengthM = Math.sqrt(Math.max(0, squared));
+  fiber.momentArmM = fiber.lengthM ? (fiber.cosine * sine - fiber.sine * cosine) / (2 * fiber.lengthM) : 0;
+}
+
 export function fiberTorque(fibers, angle, speed) {
   const cosine = Math.cos(angle), sine = Math.sin(angle);
   let torqueNm = 0;
   for (const fiber of fibers) {
-    const squared = fiber.constant + fiber.cosine * cosine + fiber.sine * sine;
-    fiber.lengthM = Math.sqrt(Math.max(0, squared));
-    fiber.momentArmM = fiber.lengthM ? (fiber.cosine * sine - fiber.sine * cosine) / (2 * fiber.lengthM) : 0;
+    measurePath(fiber, cosine, sine);
     const stretchM = Math.max(0, fiber.lengthM - fiber.slackM);
     const elasticN = fiber.stiffnessNPerM * stretchM;
     fiber.energyJ = 0.5 * elasticN * stretchM;

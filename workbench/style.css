@@ -91,7 +91,10 @@ input[type=checkbox]:checked::before { transform: translateX(12px); background: 
 #check, #rest { display: inline-flex; padding-inline: 8px; font-size: 12px; }
 #crossings { overflow-wrap: anywhere; }
 #crossings:empty { margin: 0; }
-#flexion, #torque { float: right; color: var(--amber); }
+#flexion, #torque, #active-angle, #passive-torque { float: right; color: var(--amber); }
+#layer-note { margin-bottom: 12px; }
+#contraction .forces output { color: var(--mint); }
+.load-side { display: flex; align-items: center; justify-content: space-between; font-size: 13px; margin-top: 10px; }
 #curve { width: 100%; height: auto; display: block; margin-top: 6px; }
 #curve text { stroke: none; fill: var(--subtle); font-size: 11px; }
 .forces { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; }
@@ -116,6 +119,7 @@ main { grid-area: view; min-height: 0; position: relative; overflow: hidden; bac
 .viewbar { top: 16px; }
 .viewtools { bottom: 15px; }
 #surface { margin: 0 0 0 auto; }
+#layer { margin-left: auto; min-width: 0; font-size: 12px; }
 .viewbar select, .viewbar button, .viewtools button { font-size: 12px; padding: 5px 9px; min-height: 32px; }
 #angle { margin-left: auto; }
 .zoom button { border-color: transparent; background: transparent; padding-inline: 7px; min-height: 30px; }

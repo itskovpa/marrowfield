@@ -42,7 +42,7 @@ These are gates, not calendar estimates. Do not call proxy geometry anatomically
 
 **Parallel gate 2 experiment:** the optional [passive elbow](workbench.md#passive-elbow) exercises tension, slack, damping and energy checks with two authored virtual paths. It does not derive forces from uncalibrated mesh contact. Measured origins and insertions, capsule behavior, articular contact and independent validation remain prerequisites for a physical joint.
 
-**Visual preview:** [Skin](workbench.md#skin-preview) consumes the existing pose without feeding forces back into the rig. Keep this low-cost path as a comparison for later tissue work. It does not satisfy gate 4: sliding, contact, tissue volume and error against a detailed solve remain untested.
+**Linked experiment through gate 4:** [Muscle lift](tissue.md) connects virtual ligament paths and muscle–tendon forces to 14 reduced coordinates. Two spring sheets transfer volume-driven displacements to the surface. Keep [pose-only skin](workbench.md#skin-preview) as the cheap control. This does not close gates 1–5. Prioritize measured arm attachments, containment and contact, then compare the reduced motion and deformation against independent data before using this for automatic fidelity transitions. The requested endpoint includes its prerequisites; keep the [causal guard](../learning/decisions.md#l011) when expanding coverage.
 
 ## Runtime fidelity is a budget, not a camera-distance switch
 

@@ -12,13 +12,15 @@ Run with Node.js 22 or later. No package install, build system, server or networ
 node tools/workbench.mjs
 ```
 
-Open `out/workbench.html` in a recent browser. The assembled character opens in **Skin**. Drag to orbit, select **Stride** and press Play. Switch to **Skeleton** to see the same pose on the 206-bone rig. Pick a bone, change proportions and landmarks, or pose the spine, head, arms and legs. **Forearm lift** compares a simulated elbow with unloaded playback. **Save recipe** downloads JSON that **Open** can restore. See [controls, coordinate frames and known limitations](docs/workbench.md).
+Open `out/workbench.html` in a recent browser. **Muscle lift** opens on the assembled character under load. Use the layer menu to inspect **Skeleton → Ligaments → Muscles & tendons → Fascia → Coupled skin**. **Pose only** removes tissue displacement without changing the joint angles. Try reducing **Muscle drive** to zero, or switching the load to the other palm. [How the experiment works](docs/tissue.md).
 
-Run `node tools/character.mjs --sweep` to check the [procedural skin](docs/workbench.md#skin-preview) and write a static colored model to `out/character.glb`. Pass a saved JSON path to export another pose. No external models or runtime libraries are required.
+Select **Forearm lift** for the original motor comparison and manual joint controls, or **Stride** for authored playback. **Save recipe** downloads JSON that **Open** can restore. See [controls, coordinate frames and limitations](docs/workbench.md).
+
+Run `node tools/tissue.mjs --sweep` to check the active chain, including disconnection tests. Run `node tools/character.mjs --sweep` to check the [procedural skin](docs/workbench.md#skin-preview) and write a static colored model to `out/character.glb`. Pass a saved JSON path to export another pose. No external models or runtime libraries are required.
 
 Choose **Passive elbow** and press Play to release the joint without a motor or gravity. Change the release angle, stiffness and slack, then watch the two virtual fibers take turns pulling. See the [experiment and controls](docs/workbench.md#passive-elbow) or run `node tools/passive.mjs --sweep` without the viewer.
 
-Run `node tools/body.mjs` to check the opening pose and write `out/body.glb`, a static full-body scene with 206 named nodes sharing 120 meshes. Pass a saved JSON path to export that pose instead. Add `--sweep` to check rest, a complete stride cycle and bilateral shoulder and knee ranges. This is separate from the animated elbow experiment.
+Run `node tools/body.mjs examples/muscle.json` to check the opening pose and write `out/body.glb`, a static full-body scene with 206 named nodes sharing 120 meshes. Pass a saved JSON path to export that pose instead. Add `--sweep` to check rest, a complete stride cycle and bilateral shoulder and knee ranges. This is separate from the animated elbow experiment.
 
 ## Bake the elbow study
 
@@ -40,6 +42,6 @@ To make a variation, copy [the recipe](examples/lift.json) to `out/variant.json`
 - [Working modes](AGENTS.md) — how to request autonomous, interactive, or steering work.
 - [Project memory](learning/README.md) — the current principles, why they exist, and what would change them.
 
-**Current scope:** gate 1 in progress. Use **Check for crossings** in the workbench, or `node tools/clearance.mjs --sweep` to sample both elbows. The default stride and elbow samples pass, but other poses can intersect. Stride is authored motion, not walking under gravity. The passive experiment tests a force law, not anatomical ligaments. Skin follows the pose visually. Joint contact, measured attachments, muscle actuation, fascia, skin sliding and automatic fidelity selection remain open.
+**Current scope:** gate 1 in progress, with a working reduced experiment through skin. Fourteen pitch coordinates use 52 virtual ligament fibers and 28 contractile units. The lift is not whole-body dynamics: joints lack coupled inertia and contact, and the head, hands and feet lack individual muscle sets. Some bones intersect the envelope. Measured attachments, containment, balance and automatic fidelity selection remain open.
 
 This is a game-development project, not a medical model. Body proportions and mechanical properties start as explicit, editable approximations. The plan distinguishes those approximations from anatomy still to be researched and validated.

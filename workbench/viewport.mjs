@@ -1,6 +1,7 @@
 import { compose, identity, rotate, transform } from '../src/geometry/frame.mjs';
 import { buildSkin } from '../src/anatomy/skin.mjs';
 import { createRaster } from '../src/render/raster.mjs';
+import { anatomyLayers } from '../src/render/layers.mjs';
 import { drawFiber, fiberColors } from '../src/render/fibers.mjs';
 import { fiberTorque } from '../src/physics/fiber.mjs';
 import { attachment } from '../examples/arm.mjs';
@@ -87,6 +88,8 @@ function compass(context, matrix, width, height) {
 export function createViewport(canvas, overlay, onPick, onOrbit) {
   const raster = createRaster(canvas);
   const skins = new WeakMap();
+  const layers = new WeakMap();
+  let pickParts;
   const context = overlay.getContext('2d');
   let yaw = 48, pitch = 9, zoom = 1, panX = 0, panY = 0;
   let session, options, drag, pending, bounds, lastSide, lastScope, drawn;
@@ -145,13 +148,21 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
     raster.begin(Math.round(width * density), Math.round(height * density));
     if (reference && (take === 'stride' || Math.abs(referenceAngle(session, frame) - poseAngle(session)) > 0.005)) {
       for (const part of drawn) {
-        if (take === 'stride' || (part.side === side && ['arm', 'hand'].includes(part.area) && part.bone !== 'humerus')) {
+        const target = session.contraction ? recipe.workbench.loadSide : side;
+        if (take === 'stride' || (part.side === target && ['arm', 'hand'].includes(part.area) && part.bone !== 'humerus')) {
           raster.draw(part, reference[part.frame], scale * density, colors.ghost, 0, 100);
         }
       }
       raster.clearDepth();
     }
-    if (recipe.workbench.skin && scope === 'body' && !isolate) {
+    pickParts = drawn;
+    if (session.contraction && !isolate) {
+      const { contraction, rig } = session;
+      if (!layers.has(contraction)) layers.set(contraction, anatomyLayers(rig, contraction));
+      pickParts = rig.parts;
+      const draw = (mesh, matrix, color, id) => raster.draw(mesh, matrix, scale * density, color, id);
+      layers.get(contraction)(draw, active, frame, recipe.workbench.layer, drawn, focus);
+    } else if (recipe.workbench.skin && scope === 'body' && !isolate) {
       if (!skins.has(session.rig)) skins.set(session.rig, buildSkin(session.rig));
       raster.draw(skins.get(session.rig).deform(active), identity, scale * density);
     } else {
@@ -249,7 +260,7 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
     if (drag?.id !== event.pointerId) return;
     if (!drag.moved) {
       const index = raster.pick(event.offsetX, event.offsetY) - 1;
-      const part = drawn?.[index];
+      const part = pickParts?.[index];
       if (part) onPick(part.bone, part.side);
     }
     drag = null;

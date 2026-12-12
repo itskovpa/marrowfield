@@ -1,7 +1,7 @@
 import { buildRig } from '../src/anatomy/rig.mjs';
 import { crossingPairs } from '../src/geometry/crossings.mjs';
 import { recordLift, recovery } from '../examples/lift.mjs';
-import { poseAngle, radians, readSession, refreshRelease } from '../examples/arm.mjs';
+import { poseAngle, radians, readSession, refreshMotion } from '../examples/arm.mjs';
 import { controls, framesAt, inView, readPose, regionParts, scopes } from '../examples/pose.mjs';
 import { createViewport } from './viewport.mjs';
 import { icon, makeTree, slider } from './controls.mjs';
@@ -19,6 +19,7 @@ const sides = document.querySelectorAll('[data-side]');
 const marks = element('marks'), axes = element('axes'), compare = element('compare');
 const scope = element('scope'), angle = element('angle');
 const surface = element('surface');
+const layer = element('layer'), loadSide = element('load-side');
 const joints = element('joints'), take = element('take');
 const scrub = element('scrub'), play = element('play');
 const report = element('crossings');
@@ -32,7 +33,8 @@ const viewport = createViewport(element('scene'), element('guides'), selectBone,
 
 function render(refit = false) {
   if (report.textContent) report.textContent = '';
-  surface.hidden = isolated || editor().scope !== 'body';
+  surface.hidden = isolated || editor().scope !== 'body' || !!session.contraction;
+  layer.hidden = isolated || !session.contraction;
   viewport.update(session, {
     isolate: isolated, marks: marks.checked, axes: axes.checked,
     compare: compare.checked, marker: element('attachments').hidden ? -1 : anchor.selectedIndex,
@@ -51,7 +53,7 @@ function showMessage(text) {
 function rebuild() {
   session.rig = buildRig(session.lift.body, editor().widths);
   session.arm = session.rig.arm;
-  refreshRelease(session);
+  refreshMotion(session);
   updateShape();
   updateMotion(true);
 }
@@ -69,7 +71,7 @@ const dimensions = [
       for (const dimension of dimensions) dimension.resize(ratio, length / 1.76);
     }
     session.recipe.body[id] = length;
-    session.lift = recordLift(session.recipe);
+    session.lift = recordLift(session.recipe, 240, !!session.contraction);
     rebuild();
   });
   return {
@@ -199,9 +201,42 @@ const updateRelease = releasePanel(element, (id, value) => {
 });
 
 function restartRelease() {
-  refreshRelease(session);
+  refreshMotion(session);
   seek(0);
 }
+
+const layerNotes = {
+  bones: 'Joint motion comes from opposing muscle forces. No motor drives this take.',
+  ligaments: 'Gold fibers are in tension. Teal fibers are slack. Values show the load-side elbow.',
+  muscles: 'Red shows muscle groups, ivory shows tendons. Forces are for the load-side elbow.',
+  fascia: 'Teal to gold shows fascia movement from 0 to 5 mm. Only modeled regions are covered.',
+  skin: '14 simplified joints drive the pose. Fascia transfers muscle bulge to skin. Values show the load-side elbow.',
+  base: 'Same joint angles, without tissue displacement. Compare with Coupled skin.',
+};
+function resample() {
+  stop();
+  refreshMotion(session);
+  updateMotion(true);
+}
+const drive = slider(element('stimulus'), 'drive', 'Muscle drive', '%', 1, value => {
+  editor().drive = value / 100;
+  drive(value);
+  resample();
+});
+const slack = slider(element('stimulus'), 'slack', 'Ligament slack', 'mm', 0.1, value => {
+  editor().release.slackMm = value;
+  slack(value);
+  resample();
+});
+loadSide.onchange = () => {
+  editor().loadSide = loadSide.value;
+  resample();
+};
+layer.onchange = () => {
+  editor().layer = layer.value;
+  element('layer-note').textContent = layerNotes[layer.value];
+  render();
+};
 const jointPanels = Object.entries(controls).map(([group, entries]) => {
   const panel = document.createElement('div');
   element('pose').append(panel);
@@ -223,10 +258,19 @@ const jointPanels = Object.entries(controls).map(([group, entries]) => {
 
 function updateJoints() {
   const stride = editor().take === 'stride';
+  const active = !!session.contraction;
+  element('contraction').hidden = !active;
+  if (active) {
+    loadSide.value = editor().loadSide;
+    layer.value = editor().layer;
+    element('layer-note').textContent = layerNotes[layer.value];
+    drive(editor().drive * 100, 0, 100);
+    slack(editor().release.slackMm, 0, 6);
+  }
   take.value = editor().take;
   element('stride-note').hidden = !stride;
-  element('pose').hidden = joints.hidden = stride;
-  element('interaction').hidden = editor().take !== 'lift' || !['body', 'arm', 'elbow', 'hand'].includes(scope.value);
+  element('pose').hidden = joints.hidden = stride || active;
+  element('interaction').hidden = !active && (editor().take !== 'lift' || !['body', 'arm', 'elbow', 'hand'].includes(scope.value));
   element('elbow').hidden = joints.value !== 'arm';
   element('bend').parentElement.hidden = editor().take === 'passive';
   for (const update of jointPanels) update();
@@ -237,8 +281,15 @@ joints.onchange = updateJoints;
 take.onchange = () => {
   stop();
   editor().take = take.value;
-  refreshRelease(session);
-  if (session.release) {
+  refreshMotion(session);
+  if (session.contraction) {
+    editor().scope = scope.value = 'body';
+    angle.value = 'orbit';
+    viewport.orient(angle.value, scope.value);
+    marks.checked = false;
+    isolate(false);
+    element('contraction').parentElement.scrollTop = 0;
+  } else if (session.release) {
     editor().frame = 0;
     editor().scope = scope.value = 'elbow';
     angle.value = 'orbit';
@@ -258,7 +309,7 @@ take.onchange = () => {
 element('rest').onclick = () => {
   stop();
   Object.assign(editor(), { pose: readPose(), take: 'lift', turnDeg: 0, yawDeg: 0, manualDeg: 0 });
-  refreshRelease(session);
+  refreshMotion(session);
   updateJoints();
   updateField();
   updateMotion(true);
@@ -272,7 +323,8 @@ element('check').onclick = () => {
 };
 const load = slider(element('force'), 'load', 'Downward load', 'N', 1, value => {
   session.recipe.field.downN = value;
-  session.lift = recordLift(session.recipe);
+  session.lift = recordLift(session.recipe, 240, !!session.contraction);
+  if (session.contraction) refreshMotion(session);
   editor().manualDeg = null;
   updateField();
   updateMotion(true);
@@ -282,11 +334,11 @@ function updateField() {
   const { startS, endS, downN } = session.recipe.field;
   const duration = session.lift.times.at(-1);
   const active = element('active');
-  active.hidden = !session.lift.steps || editor().take !== 'lift';
+  active.hidden = !session.lift.enabled || !(session.contraction || editor().take === 'lift');
   active.style.left = `${100 * startS / duration}%`;
   active.style.width = `${100 * (endS - startS) / duration}%`;
   load(downN, 0, 100);
-  element('window').textContent = !downN ? 'No load. Playing the reference motion.' : !session.lift.steps
+  element('window').textContent = !downN ? 'No additional palm load.' : !session.lift.enabled
     ? 'Inactive. The actor is outside the field or does not match.' : `Applied at the palm from ${startS} to ${endS} s.`;
 }
 
@@ -295,14 +347,22 @@ function updateMotion(refit) {
   const { lift, recipe } = session;
   const time = lift.times[frame];
   const { startS, endS } = recipe.field;
-  const dynamic = lift.steps > 0 && time >= startS && time < endS + recovery;
-  element('phase').textContent = session.release ? 'Passive release' : editor().take === 'stride' ? 'Kinematic preview' : manualDeg !== null ? 'Manual pose' :
+  const dynamic = lift.enabled && time >= startS && time < endS + recovery;
+  element('phase').textContent = session.contraction ? (dynamic && time < endS ? 'Under load' : 'Muscle driven') :
+    session.release ? 'Passive release' : editor().take === 'stride' ? 'Kinematic preview' : manualDeg !== null ? 'Manual pose' :
     !dynamic ? 'Playback' : time < endS ? 'Under load' : 'Recovery';
   element('time').textContent = `${time.toFixed(2)} s`;
   element('elapsed').style.width = `${100 * frame / (lift.times.length - 1)}%`;
   scrub.value = frame;
   scrub.setAttribute('aria-valuetext', `${time.toFixed(2)} seconds`);
   const degrees = poseAngle(session) / radians;
+  if (session.contraction) {
+    const { muscles, passive } = session.contraction.focus;
+    element('active-angle').textContent = `${degrees.toFixed(1)}°`;
+    element('flexor').textContent = `${muscles[0].force[frame].toFixed(0)} N`;
+    element('extensor').textContent = `${muscles[1].force[frame].toFixed(0)} N`;
+    element('passive-torque').textContent = `${passive[frame].toFixed(2)} N·m`;
+  }
   bend(degrees, 0, 145);
   updateRelease(session);
   render(refit);

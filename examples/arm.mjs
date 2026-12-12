@@ -2,6 +2,7 @@ import { buildRig } from '../src/anatomy/rig.mjs';
 import { inView, readPose, scopes } from './pose.mjs';
 import { recordLift } from './lift.mjs';
 import { readRelease, recordRelease } from './passive.mjs';
+import { recordContraction } from './contraction.mjs';
 
 export { poseAngle, radians } from './pose.mjs';
 
@@ -23,12 +24,17 @@ export function readSession(input) {
     field: { actorId: field.actorId, centerM: field.centerM, radiusM: field.radiusM,
       startS: field.startS, endS: field.endS, downN: field.downN },
   };
-  const lift = recordLift(recipe);
+  const lift = recordLift(recipe, 240, workbench.take === 'muscle');
   const { upperArmM, handM, kneeHeightM, footM } = lift.body;
   Object.assign(recipe.body, { upperArmM, handM, kneeHeightM, footM });
   const { side = 'left', scope = input.workbench ? 'arm' : 'body', selected = scopes[scope], frame = 180,
     manualDeg = null, turnDeg = 18, yawDeg = 0, offsets = {}, widths = {}, take = 'lift' } = workbench;
-  if (typeof scope !== 'string' || !Object.hasOwn(scopes, scope) || !['lift', 'stride', 'passive'].includes(take)) throw new Error('Invalid view');
+  if (typeof scope !== 'string' || !Object.hasOwn(scopes, scope) || !['lift', 'stride', 'passive', 'muscle'].includes(take)) throw new Error('Invalid view');
+  const { drive = 1, layer = 'skin', loadSide = side } = workbench;
+  bounded(drive, 0, 1);
+  if (!['left', 'right'].includes(loadSide) || !['bones', 'ligaments', 'muscles', 'fascia', 'skin', 'base'].includes(layer)) {
+    throw new Error('Invalid muscle settings');
+  }
   const { skin = !input.workbench } = workbench;
   if (typeof skin !== 'boolean') throw new Error('Invalid skin setting');
   const pose = readPose(workbench.pose);
@@ -53,16 +59,20 @@ export function readSession(input) {
     for (const value of values) bounded(value, -8, 8);
   }
   recipe.workbench = { side, selected, frame, manualDeg, turnDeg, yawDeg, offsets, widths, scope, pose, take, skin,
-    release: readRelease(workbench.release) };
+    release: readRelease(workbench.release), drive, layer, loadSide };
   const session = { recipe, arm: rig.arm, rig, lift };
-  refreshRelease(session);
+  refreshMotion(session);
   return session;
 }
 
-export function refreshRelease(session) {
+export function refreshMotion(session) {
   const { take, release, yawDeg } = session.recipe.workbench;
+  if (session.lift.referenceOnly !== (take === 'muscle')) session.lift = recordLift(session.recipe, 240, take === 'muscle');
   session.release = take === 'passive' ? recordRelease(session.rig, release, yawDeg, session.lift.times.length) : null;
+  session.contraction = take === 'muscle' ? recordContraction(session) : null;
 }
+
+export { refreshMotion as refreshRelease };
 
 export function attachment(part, index, offsets) {
   const delta = offsets[`${part.bone ?? part.id}:${index}`];

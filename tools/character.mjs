@@ -6,11 +6,12 @@ import { buildBody } from '../src/anatomy/body.mjs';
 import { buildRig } from '../src/anatomy/rig.mjs';
 import { poseRig } from '../src/anatomy/pose.mjs';
 import { buildSkin } from '../src/anatomy/skin.mjs';
+import { buildTissue } from '../src/anatomy/tissue.mjs';
 import { rotate, transform } from '../src/geometry/frame.mjs';
 import { encodeGlb } from '../src/io/glb.mjs';
 
 const args = process.argv.slice(2);
-const path = args.find(arg => arg !== '--sweep') ?? new URL('../examples/lift.json', import.meta.url);
+const path = args.find(arg => arg !== '--sweep') ?? new URL('../examples/muscle.json', import.meta.url);
 const session = readSession(JSON.parse((await readFile(path, 'utf8')).replace(/^\uFEFF/, '')));
 const { rig } = session;
 const skin = buildSkin(rig);
@@ -104,7 +105,9 @@ if (args.includes('--sweep')) {
   console.log('Closed edges, rest recovery, 72 stride frames, mirrored centers, three half-turns and two sizing limits passed');
 }
 
-const mesh = skin.deform(framesAt(session));
+const mesh = session.contraction
+  ? buildTissue(rig, session.contraction.chains, skin).deform(framesAt(session), session.recipe.workbench.frame)
+  : skin.deform(framesAt(session));
 inspect(mesh, rig.parts.length);
 const bytes = encodeGlb([mesh]);
 const output = new URL('../out/', import.meta.url);

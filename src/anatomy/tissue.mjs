@@ -1,0 +1,81 @@
+import { transform } from '../geometry/frame.mjs';
+import { Surface } from '../geometry/surface.mjs';
+import { springSheet } from '../physics/sheet.mjs';
+import { bellyRadius } from '../physics/muscle.mjs';
+import { poseRig } from './pose.mjs';
+import { buildSkin } from './skin.mjs';
+
+function bindBelly(source, candidates, unit, frame) {
+  const start = transform(frame, unit.path.fixed);
+  const end = transform(frame, unit.path.tangent ?? unit.path.moving);
+  const delta = end.map((value, axis) => value - start[axis]);
+  const length = Math.hypot(...delta);
+  const along = delta.map(value => value / length);
+  const anchors = [];
+  for (const vertex of candidates) {
+    const index = 3 * vertex;
+    const offset = start.map((value, axis) => source.positions[index + axis] - value);
+    const axial = offset[0] * along[0] + offset[1] * along[1] + offset[2] * along[2];
+    const fraction = (axial - 0.06 * length) / unit.restM;
+    if (fraction <= 0 || fraction >= 1) continue;
+    const radial = offset.map((value, axis) => value - along[axis] * axial);
+    const distance = Math.hypot(...radial);
+    if (!distance || distance > unit.radiusM * 3.3) continue;
+    const weight = Math.sin(Math.PI * fraction) * Math.exp(-0.5 * (distance / (1.3 * unit.radiusM)) ** 2);
+    anchors.push({ index, weight, fraction, radial: radial.map(value => value / distance) });
+  }
+  return { unit, along, anchors };
+}
+
+export function buildTissue(rig, chains, skin = buildSkin(rig)) {
+  const rest = poseRig(rig);
+  const { source, owners } = skin;
+  const regions = new Map(), bindings = [];
+  for (const chain of chains) for (const id of chain.owners) regions.set(id, []);
+  for (let index = 0; index < owners.length; index++) regions.get(rig.parts[owners[index] - 1].id)?.push(index);
+  for (const chain of chains) {
+    const candidates = chain.owners.flatMap(id => regions.get(id));
+    for (const unit of chain.muscles) bindings.push(bindBelly(source, candidates, unit, rest[chain.parent]));
+  }
+  const sites = Uint32Array.from([...regions.values()].flat());
+  const fascia = springSheet(source, sites), dermis = springSheet(source, sites);
+  const support = new Float32Array(source.positions.length), inner = new Float32Array(source.positions.length);
+  const colors = new Uint8ClampedArray(source.positions.length);
+  const covered = new Uint8Array(owners.length);
+  for (const vertex of sites) covered[vertex] = 1;
+  const panels = source.indices.filter((_, index, indices) => {
+    const start = index - index % 3;
+    return covered[indices[start]] && covered[indices[start + 1]] && covered[indices[start + 2]];
+  });
+  function solve(frame, coupling = 1, transfer = 1) {
+    support.fill(0);
+    for (const { unit, along, anchors } of bindings) {
+      const length = unit.length[frame];
+      const bulge = bellyRadius(unit, length) - unit.radiusM;
+      const travel = length - unit.restM;
+      for (const { index, weight, fraction, radial } of anchors) {
+        for (let axis = 0; axis < 3; axis++) {
+          support[index + axis] += weight * (radial[axis] * bulge + along[axis] * travel * fraction * 0.28);
+        }
+      }
+    }
+    fascia.solve(support, coupling, coupling, 0.14);
+    return dermis.solve(fascia.displacement, transfer * 0.9, transfer * 0.23, 0.09);
+  }
+  function deform(frames, frame, layer = 'skin') {
+    const outer = solve(frame);
+    if (layer === 'skin') return Surface.updateNormals(skin.deform(frames, outer));
+    if (layer !== 'fascia') throw new RangeError('Expected skin or fascia');
+    const shift = fascia.displacement;
+    for (const vertex of sites) {
+      const index = vertex * 3;
+      const intensity = Math.min(1, Math.hypot(shift[index], shift[index + 1], shift[index + 2]) / (0.005 * rig.body.scale));
+      colors[index] = 76 + 165 * intensity;
+      colors[index + 1] = 149 + 67 * intensity;
+      colors[index + 2] = 154 - 33 * intensity;
+      for (let axis = index; axis < index + 3; axis++) inner[axis] = shift[axis] - source.normals[axis] * 0.005 * rig.body.scale;
+    }
+    return { ...skin.deform(frames, inner), indices: panels, colors, name: 'Fascia' };
+  }
+  return { deform, solve, bindings, sites, fascia, dermis };
+}

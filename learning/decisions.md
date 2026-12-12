@@ -43,3 +43,9 @@
 ## L010
 
 **Experiment · 2026-12-12 · visual deformation.** The first surface had paired edges yet showed shoulder peaks, an underarm fold and a front-only shading feature on the back. A jaw rotation moved the chin without opening the lips. Keep the visual layer downstream of the pose. Cancel the rest reflection before blending paired joints; check rest recovery, mirrored centers and rotated poses with `node tools/character.mjs --sweep`. Inspect the front, back, profile and isolated joint motion as well as a stride. Revisit when tissue forces or sliding layers are introduced: neither edge pairing nor a clean silhouette establishes physical contact or volume preservation.
+
+## L011
+
+**Owner direction · 2026-12-12 · milestone semantics.** A named end layer is a stopping condition, not permission to skip earlier ones. For a character, trace bones → passive constraints → active muscle and tendon → connective tissue → skin. The pose-only surface from `7984866` is a comparison or playback approximation, not completion of that chain. Check that removing an intermediate response changes the result even at a matched pose. Report which regions are actually solved and which are prescribed. Only take an appearance-only shortcut when explicitly requested.
+
+**Experiment · 2026-12-12 · causal guard.** The [fixed-pose test](../docs/tissue.md#check-the-links) separates contraction from changes in joint angles. A visually convincing lift also hid a wrist path that reversed its moment arm and muscle bellies crossing fascia between key poses. Keep the signed derivative sweep and intermediate triangle probes in `node tools/tissue.mjs --sweep`. Neither passing those checks nor showing all layers proves containment of every bone.

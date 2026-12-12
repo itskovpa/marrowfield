@@ -119,20 +119,22 @@ export class Envelope extends Surface {
     }));
     const weights = Uint16Array.from(this.weights);
     const scratch = new Float64Array(8);
-    function deform(frames) {
+    function deform(frames, displacement) {
       for (const entry of joints.values()) dualQuaternion(compose(frames[entry.name], entry.inverse), entry.dual);
       for (const band of bands) blend(band.first, band.second, band.weight, scratch, band.frame);
       for (let index = 0, offset = 0; index < weights.length; index++, offset += 3) {
         const frame = bands[weights[index]].frame;
+        const posX = source.positions[offset] + (displacement?.[offset] ?? 0);
+        const posY = source.positions[offset + 1] + (displacement?.[offset + 1] ?? 0);
+        const posZ = source.positions[offset + 2] + (displacement?.[offset + 2] ?? 0);
         for (let axis = 0, row = 0; axis < 3; axis++, row += 4) {
-          posed.positions[offset + axis] = frame[row] * source.positions[offset] + frame[row + 1] * source.positions[offset + 1] +
-            frame[row + 2] * source.positions[offset + 2] + frame[row + 3];
+          posed.positions[offset + axis] = frame[row] * posX + frame[row + 1] * posY + frame[row + 2] * posZ + frame[row + 3];
           posed.normals[offset + axis] = frame[row] * source.normals[offset] + frame[row + 1] * source.normals[offset + 1] +
             frame[row + 2] * source.normals[offset + 2];
         }
       }
       return posed;
     }
-    return { deform, source, bands: bands.length };
+    return { deform, source, owners: posed.owners, bands: bands.length };
   }
 }

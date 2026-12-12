@@ -23,7 +23,7 @@ export function buildBody({ heightM, shoulderWidthM, forearmM, upperArmM, handM,
   const handKg = 0.43 * handScale ** 3;
   const forearmKg = 1.15 * scale ** 2 * forearmM / 0.265;
   return {
-    scale, shoulder, elbow, upperArmM, forearmM, handM, palmM, kneeHeightM, footM,
+    scale, shoulder, elbow, upperArmM, forearmM, handM, handKg, palmM, kneeHeightM, footM,
     hip: [0.105 * scale, 0.905 * scale, 0], knee: [0.094 * scale, kneeHeightM, 0], ankle: [0.098 * scale, 0.076 * scale, 0],
     hinge: {
       inertiaKgM2: forearmKg * forearmM ** 2 / 3 + handKg * palmM ** 2,

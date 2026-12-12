@@ -4,6 +4,10 @@ import { poseArm } from './arm.mjs';
 const across = [1, 0, 0], vertical = [0, 1, 0], forward = [0, 0, 1];
 const mirror = [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
 
+export function axialPivots(scale) {
+  return { lean: [0, 1.097 * scale, -0.008 * scale], nod: [0, 1.529 * scale, -0.016 * scale] };
+}
+
 function joint(parent, pivot, pitch = 0, yaw = 0, roll = 0) {
   let result = parent;
   if (yaw) result = compose(result, rotate(vertical, yaw, pivot));
@@ -17,15 +21,18 @@ export function poseRig({ body, arm }, pose = {}) {
   const unit = body.scale / 1000;
   const frames = { pelvis: root };
   let spine = root;
+  const reduced = pose.reduced && axialPivots(body.scale);
   for (let index = 5; index >= 1; index--) {
     const pivot = [0, (1196 - index * 33) * unit, -30 * unit];
-    spine = joint(spine, pivot, lean / 5, twist / 5);
+    if (!reduced) spine = joint(spine, pivot, lean / 5, twist / 5);
+    else if (index === 3) spine = joint(spine, reduced.lean, lean);
     frames[`L${index}`] = spine;
   }
   frames.chest = spine;
   for (let index = 7; index >= 1; index--) {
     const pivot = [0, (1589 - index * 15) * unit, -34 * unit];
-    spine = joint(spine, pivot, nod / 7, look / 7);
+    if (!reduced) spine = joint(spine, pivot, nod / 7, look / 7);
+    else if (index === 4) spine = joint(spine, reduced.nod, nod);
     frames[`C${index}`] = spine;
   }
   frames.neck = frames.C5;

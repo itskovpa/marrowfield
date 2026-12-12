@@ -52,6 +52,11 @@
       <div class="zoom"><button id="minus" data-icon="minus" aria-label="Zoom out" title="Zoom out"></button><span id="magnification">100%</span><button id="plus" data-icon="plus" aria-label="Zoom in" title="Zoom in"></button></div>
       <button id="fit" data-icon="fit" title="Fit view (F)" aria-label="Fit view"></button>
       <small>Drag to orbit · Shift + drag to pan</small>
+      <select id="layer" aria-label="Anatomy layer" hidden>
+        <option value="bones">Skeleton</option><option value="ligaments">Ligaments</option>
+        <option value="muscles">Muscles &amp; tendons</option><option value="fascia">Fascia</option>
+        <option value="skin">Coupled skin</option><option value="base">Pose only</option>
+      </select>
       <div id="surface" class="switch" role="group" aria-label="Full body layer">
         <button id="skin" aria-pressed="true">Skin</button>
         <button id="skeleton" aria-pressed="false">Skeleton</button>
@@ -60,6 +65,15 @@
     <div id="message" role="status" hidden></div>
   </main>
   <aside class="inspector">
+    <section id="contraction" hidden>
+      <h2>Muscle lift <output id="active-angle"></output></h2>
+      <p class="hint" id="layer-note"></p>
+      <div class="forces"><span>Flexor <output id="flexor"></output></span><span>Extensor <output id="extensor"></output></span></div>
+      <div class="torque">Ligament torque <output id="passive-torque"></output></div>
+      <div id="stimulus"></div>
+      <label class="load-side">Load at <select id="load-side"><option value="left">Left palm</option><option value="right">Right palm</option></select></label>
+    </section>
+    <section id="interaction"><h3>Forearm load</h3><div id="force"></div><p id="window" class="hint"></p></section>
     <section id="release" hidden>
       <h2>Passive elbow <output id="flexion" aria-live="off"></output></h2>
       <p class="hint">Two virtual fibers. No motor or gravity. Dashed lines show zero tension.</p>
@@ -101,7 +115,6 @@
       <button id="check" title="Pause and test the selected region, including hidden bones">Check for crossings</button>
       <p class="hint" id="crossings" role="status"></p>
     </section>
-    <section id="interaction"><h3>Forearm load</h3><div id="force"></div><p id="window" class="hint"></p></section>
   </aside>
   <footer>
     <div class="transport">
@@ -114,7 +127,7 @@
       <input type="range" id="scrub" min="0" max="360" aria-label="Take time">
       <div class="ticks"><span>0s</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6s</span></div>
     </div>
-    <div class="take"><select id="take" aria-label="Motion take"><option value="lift">Forearm lift</option><option value="passive">Passive elbow</option><option value="stride">Stride</option></select><span id="phase"></span></div>
+    <div class="take"><select id="take" aria-label="Motion take"><option value="muscle">Muscle lift</option><option value="lift">Forearm lift</option><option value="passive">Passive elbow</option><option value="stride">Stride</option></select><span id="phase"></span></div>
   </footer>
   <dialog id="confirm"><form method="dialog"><h2>Reset this recipe?</h2><p>Unsaved edits will be lost.</p><div class="actions"><button value="cancel" autofocus>Cancel</button><button value="reset" class="primary">Reset recipe</button></div></form></dialog>
 </body>

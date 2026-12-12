@@ -91,6 +91,12 @@ export class Surface {
     const positions = Float32Array.from(this.positions, value => value * scale);
     const normals = new Float32Array(positions.length);
     const indices = positions.length / 3 < 65535 ? new Uint16Array(this.indices) : new Uint32Array(this.indices);
+    return Surface.updateNormals({ positions, normals, indices });
+  }
+
+  static updateNormals(mesh) {
+    const { positions, normals, indices } = mesh;
+    normals.fill(0);
     for (let index = 0; index < indices.length; index += 3) {
       const first = indices[index] * 3;
       const second = indices[index + 1] * 3;
@@ -115,6 +121,6 @@ export class Surface {
       normals[index + 1] /= length;
       normals[index + 2] /= length;
     }
-    return { positions, normals, indices };
+    return mesh;
   }
 }

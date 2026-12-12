@@ -1,4 +1,5 @@
 import { poseRig } from '../src/anatomy/pose.mjs';
+import { contractionPose } from './contraction.mjs';
 
 export const radians = Math.PI / 180;
 export const scopes = { body: 'femur', head: 'mandible', trunk: 'sternum', arm: 'radius', elbow: 'ulna', hand: 'scaphoid', leg: 'femur', foot: 'talus' };
@@ -51,8 +52,9 @@ export function stride(time) {
   return { lean: 4 * radians, twist: swing * 6 * radians, look: -swing * 6 * radians, left: limb(1), right: limb(-1) };
 }
 
-export function poseAngle({ recipe, lift, release }, frame = recipe.workbench.frame) {
+export function poseAngle({ recipe, lift, release, contraction }, frame = recipe.workbench.frame) {
   const { manualDeg, take } = recipe.workbench;
+  if (take === 'muscle') return contraction.focus.angle[frame];
   if (take === 'passive') return release.angle[frame];
   return manualDeg === null ? lift.reaction.angle[frame] : manualDeg * radians;
 }
@@ -65,6 +67,11 @@ export function framesAt(session, frame = session.recipe.workbench.frame, refere
   const { lift, rig, recipe } = session;
   const { side, turnDeg, yawDeg, pose, take } = recipe.workbench;
   if (take === 'stride') return poseRig(rig, reference ? {} : stride(lift.times[frame]));
+  if (take === 'muscle') {
+    const pose = contractionPose(session.contraction, frame);
+    if (reference) pose[recipe.workbench.loadSide].bend = referenceAngle(session, frame);
+    return poseRig(rig, pose);
+  }
   const angles = {};
   for (const [group, entries] of Object.entries(controls)) {
     for (const key of group === 'arm' || group === 'leg' ? ['left', 'right'] : [null]) {

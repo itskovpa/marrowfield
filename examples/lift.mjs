@@ -14,7 +14,7 @@ function makeTrack(count) {
   return { angle: new Float64Array(count), speed: new Float64Array(count) };
 }
 
-export function recordLift(recipe, ticksPerSecond = 240) {
+export function recordLift(recipe, ticksPerSecond = 240, referenceOnly = false) {
   const { version, actor, field } = recipe;
   const substeps = ticksPerSecond / samplesPerSecond;
   if (version !== 1) throw new RangeError('Expected a version 1 recipe');
@@ -42,7 +42,7 @@ export function recordLift(recipe, ticksPerSecond = 240) {
 
   for (let tick = 0; tick <= duration * ticksPerSecond; tick++) {
     const time = tick / ticksPerSecond;
-    const dynamic = enabled && time >= field.startS && time < field.endS + recovery;
+    const dynamic = !referenceOnly && enabled && time >= field.startS && time < field.endS + recovery;
     const keyframe = tick % substeps === 0;
     if (!dynamic && !keyframe) continue;
     sampleClip(keys, time, target);
@@ -65,5 +65,5 @@ export function recordLift(recipe, ticksPerSecond = 240) {
     stepHinge(state, hinge, motor - moment * Math.sin(state.angle), 1 / ticksPerSecond);
     steps++;
   }
-  return { body, times, clip, reaction, steps };
+  return { body, times, clip, reaction, steps, enabled, referenceOnly };
 }
