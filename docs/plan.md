@@ -2,6 +2,8 @@
 
 ## First decision: one body, multiple ways to move it
 
+**Current movement priority:** [retarget recorded performances](mocap.md) directly. Do not block movement on solving muscle recruitment. Anatomy and contact validation remain separate gates.
+
 Start with a **vertical slice through one joint**, not a whole-body soft-tissue solver. Build an adjustable skeletal scaffold for scale and context. Take one elbow through the entire process, then reuse the successful parts on the knee, shoulder, spine and hands. A hinge is a deliberately incomplete model, cheap enough to derive and debug. It cannot represent the complete elbow or forearm.
 
 The first scene is a repeatable lift. Play a recorded curve, add a downward force at the hand midway, let the arm yield, then recover to exactly the original motion. Compare the loaded and unloaded takes on the same timeline. If the wrist jumps, the hinge gains energy at rest, or recovery changes the rest of the pose, stop there. Extra anatomy will make these problems harder to diagnose.

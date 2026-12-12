@@ -6,6 +6,8 @@
 
 ## L002
 
+**Owner direction · 2026-12-12 · recorded movement.** For natural playback, drive the assembled character directly from recordings. This narrows L011 for animation only. Do not infer muscle activity from a successful replay. Check directions and hip-relative endpoint paths separately with `node tools/mocap.mjs` because matching orientations on different bodies can still miss a grip or the ground.
+
 **Owner direction · 2026-12-12 · animation.** Most frames need convincing playback, not a full solve. Share a pose representation and initialize the active joint from clip position and velocity. Guard: compare the entry and exit seams; the untouched skeleton must not move because a forearm became dynamic. Revisit the simulated region when a contact transfers momentum beyond it.
 
 **Experiment · 2026-12-12 · replay quality.** A 0.33 mm RMS pose-only result hid a 21.30 mm local error on the target kick. A sparse displacement cache brought the worst sampled error below 0.4 mm for the matching rest mesh. Check maxima as well as mean errors across all frames with `node tools/target.mjs --full --profile`. Reject shape mismatches; retargeting a joint track does not transfer tissue offsets or guarantee contact.

@@ -14,6 +14,7 @@ function run(script, ...options) {
   checks++;
 }
 
+run('tools/acclaim-check');
 run('tools/lift-check');
 run('tools/bake');
 run('tools/proximity');
