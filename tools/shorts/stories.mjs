@@ -1,5 +1,8 @@
 import { readSession, radians } from '../../examples/arm.mjs';
 import { stride } from '../../examples/pose.mjs';
+import { recordRelease } from '../../examples/passive.mjs';
+import { fiberTorque } from '../../src/physics/fiber.mjs';
+import { drawFiber, fiberColors } from '../../src/render/fibers.mjs';
 import { poseRig } from '../../src/anatomy/pose.mjs';
 import { poseArm, shaftIds } from '../../src/anatomy/arm.mjs';
 import { compose, rotate, transform } from '../../src/geometry/frame.mjs';
@@ -14,6 +17,7 @@ export function createStory({ recipe, before, story }) {
   if (story === 'body') return bodyStory(rig);
   arm.origin = [0, 0, 0];
   const studio = createStudio();
+  if (story === 'passive') return passiveStory(studio, rig);
   if (arm.parts.length !== 30) throw new Error('The arm count changed; review the captions');
   if (!before) return time => assembly(studio, arm, time);
   if (before.parts.map(part => part.id).join() !== shaftIds.join()) throw new Error('Unexpected snapshot bones');
@@ -28,6 +32,57 @@ export function createStory({ recipe, before, story }) {
   const pairs = crossingPairs(before.parts, pose(before, 145, 125));
   if (pairs.length !== 2 || !pairs.every(pair => pair.includes('humerus'))) throw new Error('Expected the original elbow crossings');
   return time => elbow(studio, before, arm, time);
+}
+
+function passiveStory(studio, rig) {
+  const release = recordRelease(rig, { startDeg: 140 }, 0, 181);
+  const slack = recordRelease(rig, { startDeg: 72 }, 0, 181);
+  const { fibers } = release;
+  const violet = fiberColors[1];
+  if (fibers[0].tensionN || fibers[1].tensionN <= 0 || release.speed[1] >= 0 ||
+      !slack.angle.every(angle => angle === slack.angle[0]) || slack.fibers.some(fiber => fiber.lengthM >= fiber.slackM)) {
+    throw new Error('Check initial force and resting pose captions');
+  }
+  fiberTorque(fibers, release.angle[60], release.speed[60]);
+  if (fibers[0].tensionN <= 0 || fibers[1].tensionN || release.speed[75] <= 0) throw new Error('Expected front fiber rebound');
+  const bones = rig.arm.parts.filter(part => shaftIds.includes(part.id));
+  return time => {
+    studio.begin();
+    const intro = time < 3, still = time >= 9;
+    const track = still ? slack : release;
+    const sample = 60 * (intro ? time : still ? time - 9 : (time - 3) / 4);
+    const index = Math.floor(sample);
+    const interpolate = values => values[index] + (sample - index) * (values[index + 1] - values[index]);
+    const angle = interpolate(track.angle);
+    fiberTorque(track.fibers, angle, interpolate(track.speed));
+    const frames = poseArm(rig.arm, 'left', angle, 18 * radians);
+    const pullback = ease(time, 9.25, 11.6);
+    const zoom = ease(time, 1.1, 2.8);
+    const view = intro ? studio.view([0, 0.053 + 0.077 * zoom, 0.185], 1220 + 300 * zoom, 66 - time * 6, 2) :
+      studio.view([-0.01, 0.14 * pullback, 0.19 * pullback], 9800 / (1 + 5.45 * pullback),
+        still ? 53 + 28 * pullback : 42 + (time - 3) * 4, -4, 5);
+    for (const part of intro || still ? rig.arm.parts : bones) {
+      view.draw(part, frames[part.frame], part.id === 'ulna' ? orange : bone);
+    }
+    view.paint(true);
+    for (const [position, fiber] of track.fibers.entries()) {
+      const start = view.point(transform(frames.humerus, fiber.fixed));
+      const end = view.point(transform(frames.ulna, fiber.moving));
+      const color = fiberColors[position];
+      drawFiber(studio.context, start, end, color, fiber.tensionN, intro ? 1.45 : 3.2 - 1.7 * pullback);
+      if (!intro) {
+        const label = position ? 'Back' : 'Front';
+        studio.text(`${label}   ${fiber.tensionN.toFixed(1)} N`, position ? 614 : 86, 440, 46, color);
+      }
+    }
+    if (intro) {
+      studio.text(`${Math.round(angle / radians)}° bend`, 86, 440, 50, amber);
+      return studio.finish(time, '04', 'Let it go.', ['No motor. No gravity.', 'Two virtual fibers move the arm.']);
+    }
+    if (still) return studio.finish(time, '04', 'Start at 72°.', ['Both fibers are slack.', 'The elbow stays still.'], mint);
+    return time < 6 ? studio.finish(time, '04', 'Quarter speed.', ['The back fiber pulls', 'the elbow open.'], violet) :
+      studio.finish(time, '04', 'Watch it rebound.', ['The arm coasts, then the', 'front fiber pulls it back.'], mint);
+  };
 }
 
 function bodyStory(rig) {
