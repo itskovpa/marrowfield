@@ -14,7 +14,7 @@ node tools/workbench.mjs
 
 Open `out/workbench.html` in a recent browser. **Muscle lift** opens on the assembled character under load. Use the layer menu to inspect **Skeleton → Ligaments → Muscles & tendons → Fascia → Coupled skin**. **Pose only** removes tissue displacement without changing the joint angles. Try reducing **Muscle drive** to zero, or switching the load to the other palm. [How the experiment works](docs/tissue.md).
 
-Select **Forearm lift** for the original motor comparison and manual joint controls, or **Stride** for authored playback. **Save recipe** downloads JSON that **Open** can restore. See [controls, coordinate frames and limitations](docs/workbench.md).
+Select **Supported kick** for a muscle-driven leg on the loaded side, **Forearm lift** for the original motor comparison and manual joint controls, or **Stride** for authored playback. **Save recipe** downloads JSON that **Open** can restore. See [controls, coordinate frames and limitations](docs/workbench.md).
 
 Run `node tools/tissue.mjs --sweep` to check the active chain, including disconnection tests. Run `node tools/enclosure.mjs --full` to check surface attachments and containment throughout the default lift. Run `node tools/character.mjs --sweep` to check the [procedural skin](docs/workbench.md#skin-preview) and write a static colored model to `out/character.glb`. Pass a saved JSON path to export another pose. No external models or runtime libraries are required.
 
@@ -38,11 +38,11 @@ To make a variation, copy [the recipe](examples/lift.json) to `out/variant.json`
 
 - [Development plan](docs/plan.md) — the first experiment, anatomy layers, runtime, worlds, and acceptance gates.
 - [Reference decisions](docs/references.md) — vetted offline inputs, atlas mapping, solver comparisons and exclusions.
-- [Anatomical data](docs/references.md#opensim-muscle-parameters) — extract 98 OpenSim muscle records offline and verify the elbow calibration. Force and timing adapted from Arm26 by the OpenSim Development Team after Kate Holzbaur ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)).
+- [Anatomical data and credits](docs/references.md#opensim-muscle-parameters) — extract 98 OpenSim muscle records offline and verify adaptations from Arm26 by the OpenSim Development Team after Kate Holzbaur and Gait2392 by Thelen, Seth, Anderson, Delp et al. ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)).
 - [Progress clips](docs/shorts.md) — optional offline production of annotated vertical videos. Not required by the workbench or game.
 - [Working modes](AGENTS.md) — how to request autonomous, interactive, or steering work.
 - [Project memory](learning/README.md) — the current principles, why they exist, and what would change them.
 
-**Current scope:** gate 1 in progress, with a working reduced experiment through skin. Fourteen pitch coordinates use 52 ligament fibers and 30 contractile units. Their endpoints are attached to generated bone triangles, not measured insertion footprints. See the [shaft and leverage comparisons](docs/references.md) and [limits of the containment check](docs/tissue.md#enclosure). The model lacks coupled inertia, articular contact, balance, individual face and digit actuation and automatic fidelity selection.
+**Current scope:** gate 1 in progress, with a working reduced experiment through skin. Fourteen pitch coordinates use 52 ligament fibers and 48 contractile units. Their endpoints are attached to generated bone triangles, not measured insertion footprints. See the [shaft and leverage comparisons](docs/references.md) and [limits of the containment check](docs/tissue.md#enclosure). The model lacks coupled inertia, articular contact, balance, individual face and digit actuation and automatic fidelity selection.
 
 This is a game-development project, not a medical model. Body proportions and mechanical properties start as explicit, editable approximations. The plan distinguishes those approximations from anatomy still to be researched and validated.

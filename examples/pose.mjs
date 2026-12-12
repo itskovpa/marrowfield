@@ -54,7 +54,7 @@ export function stride(time) {
 
 export function poseAngle({ recipe, lift, release, contraction }, frame = recipe.workbench.frame) {
   const { manualDeg, take } = recipe.workbench;
-  if (take === 'muscle') return contraction.focus.angle[frame];
+  if (contraction) return contraction.focus.angle[frame];
   if (take === 'passive') return release.angle[frame];
   return manualDeg === null ? lift.reaction.angle[frame] : manualDeg * radians;
 }
@@ -67,7 +67,7 @@ export function framesAt(session, frame = session.recipe.workbench.frame, refere
   const { lift, rig, recipe } = session;
   const { side, turnDeg, yawDeg, pose, take } = recipe.workbench;
   if (take === 'stride') return poseRig(rig, reference ? {} : stride(lift.times[frame]));
-  if (take === 'muscle') {
+  if (session.contraction) {
     const pose = contractionPose(session.contraction, frame);
     if (reference) pose[recipe.workbench.loadSide].bend = referenceAngle(session, frame);
     return poseRig(rig, pose);

@@ -68,6 +68,17 @@ const mean = errorsMm.reduce((sum, value) => sum + value, 0) / errorsMm.length;
 console.log(`Biceps vs Arm26 short head, 10–120°: ${mean.toFixed(2)} mm mean absolute lever difference, ${Math.max(...errorsMm).toFixed(2)} mm max`);
 
 for (const side of ['r', 'l']) {
+  const units = contraction.chains.filter(chain => chain.side === (side === 'l' ? 'left' : 'right'))
+    .flatMap(chain => chain.muscles).filter(unit => unit.path.spans);
+  assert.equal(new Set(units.map(unit => unit.source)).size, 15);
+  for (const unit of units) {
+    const source = gait2392.muscles[`${unit.source}_${side}`];
+    const projectedN = source.maxIsometricN * Math.cos(source.pennationRad);
+    assert(Math.abs(unit.maxN / rig.body.scale ** 2 - projectedN) < 0.005, unit.name);
+    assert(Math.abs(unit.restM / unit.tendonM - source.optimalFiberM / source.tendonSlackM) < 1e-10, unit.name);
+    assert.equal(unit.activationS, source.activationS);
+    assert.equal(unit.deactivationS, source.deactivationS);
+  }
   const knee = gait2392.joints[`knee_${side}`];
   const coordinate = `/jointset/knee_${side}/knee_angle_${side}`;
   const insertion = gait2392.muscles[`rect_fem_${side}`].points.at(-1);
@@ -85,4 +96,4 @@ for (const side of ['r', 'l']) {
   assert.equal(conditional.coordinate, coordinate);
   assert(conditional.rangeRad[0] < 0 && conditional.rangeRad[1] > 0);
 }
-console.log('Gait2392: both knee translations, moving quadriceps insertions and conditional hamstring points retained');
+console.log('Gait2392: 30 projected capacities, fiber/tendon ratios and time constants verified; knee splines and conditions retained offline');

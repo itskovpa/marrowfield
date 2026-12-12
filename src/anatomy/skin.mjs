@@ -47,7 +47,8 @@ function trunk(mesh, span) {
         + 19 * bell((height - 1424) / 73) * bell((distance - 120) / 49)
         + 12 * bell((height - 1300) / 62) * bell((distance - 88) / 50);
       const arch = 3 * bell((height - 1486) / 52) * cosine ** 6;
-      const posZ = center + sine * (depth + (sine > 0 ? chest + collar : back));
+      const pleat = 15 * bell((height - 840) / 42) * bell((distance - 109) / 50);
+      const posZ = center + sine * (depth + (sine > 0 ? chest + collar + pleat : back));
       const shadow = 0.13 * sternum + 0.3 * groove + 0.13 * bell((height - 1305) / 15) * bell((distance - 90) / 60);
       const underChin = 0.19 * bell((height - 1560) / 39) * Math.max(0, sine);
       const color = fabric ?? shade(skin, 1 - Math.max(0, sine) * shadow - underChin);
@@ -177,25 +178,25 @@ function legSurface(mesh, { body, templates }, side, sign, previous, unit) {
     [0.79, 92, 105, -2, cloth, 0.44, 14], [0.72, 90, 101, 2, cloth, 0.72, 12],
     [0.62, 86, 94, 5, cloth, 0.94, 14], [0.57, 84, 92, 6, cloth, 1, 14],
     [0.56, 84, 92, 6, trim, 1, 14], [0.55, 84, 92, 6, trim, 1, 14], [0.54, 84, 92, 6, seam, 1, 14],
-    [0.535, 77, 85, 6, seam, 1, 14], [0.53, 77, 85, 6, skin, 1, 14], [0.47, 74, 81, 8, skin, 1, 8],
-    [0.37, 68, 75, 11, skin, 1, 4], [0.27, 62, 67, 10, skin, 1, 0], [0.18, 57, 57, 9, skin, 1, 0],
+    [0.535, 77, 85, 6, seam, 1, 14], [0.53, 77, 85, 6, skin, 1, 14], [0.47, 74, 84, 5, skin, 1, 8],
+    [0.37, 69, 81, 3, skin, 1, 4], [0.27, 64, 75, 2, skin, 1, 0], [0.18, 59, 66, 3, skin, 1, 0],
   ]) {
     mesh.bind(`${side}:femur`, `${side}:pelvis`, thigh, weight);
     segment(95 + 13 * Math.sin(fraction * 3.1), knee + (905 - knee) * fraction, forward, width, depth, material, slope);
   }
-  for (const [offset, width, radius, depth, weight] of [[46, 53, 54, 5, 0.04], [25, 52, 52, 4, 0.15],
-    [10, 52, 53, 4, 0.35], [0, 51, 53, 4, 0.5], [-16, 49, 50, 2, 0.73], [-32, 48, 48, -1, 0.94]]) {
+  for (const [offset, width, radius, depth, weight] of [[46, 55, 60, 2, 0.04], [25, 54, 59, 2, 0.15],
+    [10, 53, 58, 2, 0.35], [0, 52, 57, 2, 0.5], [-16, 51, 54, 0, 0.73], [-32, 50, 50, -2, 0.94]]) {
     mesh.bind(`${side}:patella`, thigh, shin, weight);
     segment(96, knee + offset, depth, width, radius);
   }
   mesh.bind(`${side}:tibia`, shin);
   for (const [fraction, across, width, depth, center] of [[0.87, 97, 48, 48, -5], [0.79, 98, 51, 54, -13],
-    [0.72, 98, 54, 57, -18], [0.63, 99, 53, 56, -20], [0.53, 99, 48, 50, -19], [0.4, 98, 39, 41, -13],
-    [0.28, 98, 35, 35, -10], [0.16, 99, 34, 33, -8], [0.09, 99, 34, 33, -8]]) {
+    [0.72, 98, 54, 58, -16], [0.63, 99, 53, 60, -16], [0.53, 99, 49, 56, -13], [0.4, 98, 44, 49, -10],
+    [0.28, 98, 39, 42, -7], [0.16, 99, 35, 37, -6], [0.09, 99, 34, 36, -6]]) {
     segment(across, 76 + (knee - 76) * fraction, center, width, depth);
   }
-  for (const [height, width, depth, center, weight] of [[95, 36, 35, -8, 0.1], [78, 37, 39, -7, 0.45],
-    [65, 38, 54, 1, 0.75], [53, 41, 84, 27, 0.95], [42, 45, 101, 40, 1], [33, 48, 114, 51, 1],
+  for (const [height, width, depth, center, weight] of [[95, 36, 39, -6, 0.1], [78, 37, 44, -6, 0.45],
+    [65, 38, 62, 5, 0.75], [53, 41, 89, 29, 0.95], [42, 45, 101, 40, 1], [33, 48, 114, 51, 1],
     [20, 50, 122, 56, 1], [9, 50, 121, 54, 1], [2, 44, 116, 51, 1]]) {
     mesh.bind(`${side}:talus`, shin, foot, weight);
     const loop = mesh.loop(previous.length, (cosine, sine) => mesh.vertex([

@@ -3,6 +3,7 @@ import { attach } from '../geometry/attachment.mjs';
 import { createMuscle } from '../physics/muscle.mjs';
 import { elbowFibers, elbowMuscles } from './elbow.mjs';
 import { axialPivots } from './pose.mjs';
+import { routeLeg } from './leg-muscles.mjs';
 
 const radians = Math.PI / 180;
 
@@ -22,15 +23,17 @@ export function buildChains(rig, { slackMm, stiffnessNPerMm }) {
       inertiaKgM2: inertia * scale ** 5 };
     const point = (location, offsetM) => [location[0], location[1], location[2] + offsetM];
     const toM = value => value * millimeter;
-    const direction = pitch * Math.sign(moving[1] - fixed[1]);
+    const direction = fixed ? pitch * Math.sign(moving[1] - fixed[1]) : -pitch;
     const fibers = [], muscles = [];
     const [proximal, distal] = joints[key];
     for (const sign of [1, -1]) {
       const lever = sign * direction * toM(depth);
-      const path = hingeFiber(hinge, point(fixed, lever), point(moving, lever), 1, 0, 0);
-      const origin = attach(bones.get(proximal), path.fixed);
-      const insertion = attach(bones.get(distal), path.moving, key === 'reach' ? elbow : undefined);
-      muscles.push({ ...createMuscle(path, force * scale ** 2, toM(width)), origin, insertion });
+      if (fixed) {
+        const path = hingeFiber(hinge, point(fixed, lever), point(moving, lever), 1, 0, 0);
+        const origin = attach(bones.get(proximal), path.fixed);
+        const insertion = attach(bones.get(distal), path.moving, key === 'reach' ? elbow : undefined);
+        muscles.push({ ...createMuscle(path, force * scale ** 2, toM(width)), origin, insertion });
+      }
       const half = toM(depth * 0.6);
       const anchor = (end, lateral) => [pivot[0] + lateral * half, pivot[1] + end * half, pivot[2] + lever * 0.6];
       for (const lateral of [1, -1]) {
@@ -54,15 +57,10 @@ export function buildChains(rig, { slackMm, stiffnessNPerMm }) {
       muscles: elbowMuscles(rig) });
     pair(side, 'wrist', 'radius', [0, -forearmM, 0], -1, [-35, 40], 0.0025,
       [0, -0.10 * forearmM, 0], [0, -forearmM - 0.04 * body.handM, 0], 11, 13, 230, ['ulna', 'radius']);
-    pair(side, 'hip', 'pelvis', hip, -1, [-22, 50], 1.8,
-      [hip[0] - 0.03 * scale, 0.958 * scale, 0], [hip[0] + 0.036 * scale, hip[1] - 0.15 * scale, 0],
-      47, 26, 1300, ['femur']);
-    pair(side, 'knee', 'thigh', knee, 1, [0, 54], 0.33,
-      [hip[0], hip[1] - 0.046 * scale, 0], [knee[0], knee[1] - 0.015 * scale, 0],
-      30, 30, 1300, ['femur', 'patella']);
-    pair(side, 'ankle', 'shin', ankle, -1, [-30, 22], 0.012,
-      [knee[0], knee[1] - 0.054 * scale, -0.022 * scale], [ankle[0], ankle[1] - 0.018 * scale, 0.001 * scale],
-      14, 17, 580, ['tibia']);
+    pair(side, 'hip', 'pelvis', hip, -1, [-22, 50], 1.8, null, null, 47, 0, 0, ['femur', 'hip']);
+    pair(side, 'knee', 'thigh', knee, 1, [0, 54], 0.33, null, null, 30, 0, 0, ['femur', 'patella']);
+    pair(side, 'ankle', 'shin', ankle, -1, [-30, 22], 0.012, null, null, 14, 0, 0, ['tibia']);
+    routeLeg(body, bones, chains.slice(-3));
   }
   const pivots = axialPivots(scale);
   pair(null, 'lean', 'pelvis', pivots.lean, 1, [-15, 25], 3.2,

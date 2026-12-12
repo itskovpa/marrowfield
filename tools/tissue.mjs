@@ -32,6 +32,7 @@ function geometricLength(path, hinge, angle) {
 
 function checkPaths({ chains }) {
   for (const { hinge, muscles, angle, torque, key } of chains) {
+    if (muscles[0].path.spans) continue;
     for (const [index, unit] of muscles.entries()) {
       const { path, restM, radiusM } = unit;
       if (path.wrap) {
@@ -195,7 +196,7 @@ if (process.argv.includes('--sweep')) {
     render((mesh, matrix) => {
       if (mesh.name === 'Belly') bellies.push(inspectSurface(mesh, matrix));
     }, frames, sample, 'muscles');
-    assert.equal(bellies.length, 30);
+    assert.equal(bellies.length, 48);
     for (const layer of ['fascia', 'skin']) {
       const outer = inspectSurface(tissue.deform(frames, sample, layer), identity);
       for (const [index, muscle] of bellies.entries()) {

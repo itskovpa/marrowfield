@@ -66,9 +66,9 @@
   </main>
   <aside class="inspector">
     <section id="contraction" hidden>
-      <h2>Muscle lift <output id="active-angle"></output></h2>
+      <h2><span id="active-title">Muscle lift</span> <output id="active-angle"></output></h2>
       <p class="hint" id="layer-note"></p>
-      <div class="forces"><span>Flexors <output id="flexor"></output></span><span>Triceps <output id="extensor"></output></span></div>
+      <div class="forces"><span><span id="flexor-label">Flexors</span> <output id="flexor"></output></span><span><span id="extensor-label">Triceps</span> <output id="extensor"></output></span></div>
       <div class="torque">Ligament torque <output id="passive-torque"></output></div>
       <div id="stimulus"></div>
       <label class="load-side">Load at <select id="load-side"><option value="left">Left palm</option><option value="right">Right palm</option></select></label>
@@ -118,6 +118,7 @@
     <section>
       <details>
         <summary>Model credits</summary>
+        <p class="hint">Leg strength, length ratios and timing adapted from <a href="https://github.com/opensim-org/opensim-models/blob/d9b05d470b1a481c222372c85b75772faf8f7792/Models/Gait2392_Simbody/gait2392_thelen2003muscle.osim" target="_blank" rel="noopener">Gait2392</a> by D.G. Thelen, A. Seth, F.C. Anderson, S.L. Delp, J.P. Loan, M.G. Hoy, F.E. Zajac, E.L. Topp and J.M. Rosen. New routes on the procedural skeleton. <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>.</p>
         <p class="hint">Elbow force and timing adapted from <a href="https://github.com/opensim-org/opensim-models/blob/d9b05d470b1a481c222372c85b75772faf8f7792/Models/Arm26/arm26.osim" target="_blank" rel="noopener">Arm26</a> by the OpenSim Development Team (J. Reinbolt, A. Seth, A. Habib, S. Hamner), after Kate Holzbaur. Six muscle entries reduced to three groups. <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>.</p>
       </details>
     </section>
@@ -133,7 +134,7 @@
       <input type="range" id="scrub" min="0" max="360" aria-label="Take time">
       <div class="ticks"><span>0s</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6s</span></div>
     </div>
-    <div class="take"><select id="take" aria-label="Motion take"><option value="muscle">Muscle lift</option><option value="lift">Forearm lift</option><option value="passive">Passive elbow</option><option value="stride">Stride</option></select><span id="phase"></span></div>
+    <div class="take"><select id="take" aria-label="Motion take"><option value="muscle">Muscle lift</option><option value="kick">Supported kick</option><option value="lift">Forearm lift</option><option value="passive">Passive elbow</option><option value="stride">Stride</option></select><span id="phase"></span></div>
   </footer>
   <dialog id="confirm"><form method="dialog"><h2>Reset this recipe?</h2><p>Unsaved edits will be lost.</p><div class="actions"><button value="cancel" autofocus>Cancel</button><button value="reset" class="primary">Reset recipe</button></div></form></dialog>
 </body>

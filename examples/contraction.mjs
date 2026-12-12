@@ -3,8 +3,9 @@ import { stepHinge } from '../src/physics/hinge.mjs';
 import { fiberTorque } from '../src/physics/fiber.mjs';
 import { measureMuscle, stepMuscle } from '../src/physics/muscle.mjs';
 import { downwardForce, inScope } from '../src/physics/field.mjs';
+import { recordLeg } from './kick.mjs';
 
-const gestures = { bend: 1, reach: 0.075, wrist: 0.08, nod: 0.06, lean: -0.035, hip: 0, knee: 0, ankle: 0 };
+const gestures = { bend: 1, reach: 0.075, wrist: 0.08, nod: 0.06, lean: -0.035 };
 
 export function recordContraction({ rig, lift, recipe }, rate = 960, chains = buildChains(rig, recipe.workbench.release)) {
   const { field, actor, workbench } = recipe;
@@ -17,7 +18,12 @@ export function recordContraction({ rig, lift, recipe }, rate = 960, chains = bu
   const { clip, times, body } = lift;
   const track = () => new Float64Array(times.length);
   const dt = 1 / rate;
-  const order = [...chains].sort((first, second) => Number(first.key === 'bend') - Number(second.key === 'bend'));
+  for (const side of ['left', 'right']) {
+    const leg = legChains(chains, side);
+    recordLeg(leg, times.length, rate, drive, workbench.take === 'kick' && side === loadSide);
+  }
+  const order = chains.filter(chain => Object.hasOwn(gestures, chain.key))
+    .sort((first, second) => Number(first.key === 'bend') - Number(second.key === 'bend'));
   for (const chain of order) {
     const { muscles, hinge, key } = chain;
     const ratio = gestures[key];
@@ -82,6 +88,10 @@ export function recordContraction({ rig, lift, recipe }, rate = 960, chains = bu
   }
   const focus = chains.find(chain => chain.side === loadSide && chain.key === 'bend');
   return { chains, focus };
+}
+
+export function legChains(chains, side) {
+  return ['hip', 'knee', 'ankle'].map(key => chains.find(chain => chain.side === side && chain.key === key));
 }
 
 export function contractionPose({ chains }, frame) {

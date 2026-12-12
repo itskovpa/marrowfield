@@ -24,12 +24,12 @@ export function readSession(input) {
     field: { actorId: field.actorId, centerM: field.centerM, radiusM: field.radiusM,
       startS: field.startS, endS: field.endS, downN: field.downN },
   };
-  const lift = recordLift(recipe, 240, workbench.take === 'muscle');
+  const lift = recordLift(recipe, 240, workbench.take === 'muscle' || workbench.take === 'kick');
   const { upperArmM, handM, kneeHeightM, footM } = lift.body;
   Object.assign(recipe.body, { upperArmM, handM, kneeHeightM, footM });
   const { side = 'left', scope = input.workbench ? 'arm' : 'body', selected = scopes[scope], frame = 180,
     manualDeg = null, turnDeg = 18, yawDeg = 0, offsets = {}, widths = {}, take = 'lift' } = workbench;
-  if (typeof scope !== 'string' || !Object.hasOwn(scopes, scope) || !['lift', 'stride', 'passive', 'muscle'].includes(take)) throw new Error('Invalid view');
+  if (typeof scope !== 'string' || !Object.hasOwn(scopes, scope) || !['lift', 'stride', 'passive', 'muscle', 'kick'].includes(take)) throw new Error('Invalid view');
   const { drive = 1, layer = 'skin', loadSide = side } = workbench;
   bounded(drive, 0, 1);
   if (!['left', 'right'].includes(loadSide) || !['bones', 'ligaments', 'muscles', 'fascia', 'skin', 'base'].includes(layer)) {
@@ -67,9 +67,10 @@ export function readSession(input) {
 
 export function refreshMotion(session) {
   const { take, release, yawDeg } = session.recipe.workbench;
-  if (session.lift.referenceOnly !== (take === 'muscle')) session.lift = recordLift(session.recipe, 240, take === 'muscle');
+  const active = take === 'muscle' || take === 'kick';
+  if (session.lift.referenceOnly !== active) session.lift = recordLift(session.recipe, 240, active);
   session.release = take === 'passive' ? recordRelease(session.rig, release, yawDeg, session.lift.times.length) : null;
-  session.contraction = take === 'muscle' ? recordContraction(session) : null;
+  session.contraction = active ? recordContraction(session) : null;
 }
 
 export { refreshMotion as refreshRelease };

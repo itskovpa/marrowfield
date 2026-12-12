@@ -213,6 +213,10 @@ const layerNotes = {
   skin: '14 simplified joints drive the pose. Fascia transfers muscle bulge to skin. Values show the load-side elbow.',
   base: 'Same joint angles, without tissue displacement. Compare with Coupled skin.',
 };
+function describeLayer() {
+  element('layer-note').textContent = editor().take === 'kick' ?
+    'The leg on the loaded side kicks with the pelvis supported. Values show knee flexion, hamstring and quadriceps tension, and passive torque. The load stays at the palm.' : layerNotes[layer.value];
+}
 function resample() {
   stop();
   refreshMotion(session);
@@ -234,7 +238,7 @@ loadSide.onchange = () => {
 };
 layer.onchange = () => {
   editor().layer = layer.value;
-  element('layer-note').textContent = layerNotes[layer.value];
+  describeLayer();
   render();
 };
 const jointPanels = Object.entries(controls).map(([group, entries]) => {
@@ -263,7 +267,11 @@ function updateJoints() {
   if (active) {
     loadSide.value = editor().loadSide;
     layer.value = editor().layer;
-    element('layer-note').textContent = layerNotes[layer.value];
+    const kick = editor().take === 'kick';
+    element('active-title').textContent = kick ? 'Knee flexion' : 'Muscle lift';
+    element('flexor-label').textContent = kick ? 'Hamstrings' : 'Flexors';
+    element('extensor-label').textContent = kick ? 'Quads' : 'Triceps';
+    describeLayer();
     drive(editor().drive * 100, 0, 100);
     slack(editor().release.slackMm, 0, 6);
   }
@@ -357,10 +365,13 @@ function updateMotion(refit) {
   scrub.setAttribute('aria-valuetext', `${time.toFixed(2)} seconds`);
   const degrees = poseAngle(session) / radians;
   if (session.contraction) {
-    const { muscles, passive } = session.contraction.focus;
-    element('active-angle').textContent = `${degrees.toFixed(1)}°`;
-    element('flexor').textContent = `${(muscles[0].force[frame] + muscles[2].force[frame]).toFixed(0)} N`;
-    element('extensor').textContent = `${muscles[1].force[frame].toFixed(0)} N`;
+    const kick = editor().take === 'kick';
+    const { angle, muscles, passive } = kick ? session.contraction.chains.find(chain =>
+      chain.key === 'knee' && chain.side === editor().loadSide) : session.contraction.focus;
+    const force = units => units.reduce((sum, unit) => sum + unit.force[frame], 0);
+    element('active-angle').textContent = `${(angle[frame] / radians).toFixed(1)}°`;
+    element('flexor').textContent = `${force(kick ? muscles.slice(0, 3) : [muscles[0], muscles[2]]).toFixed(0)} N`;
+    element('extensor').textContent = `${(kick ? force(muscles.slice(3)) : muscles[1].force[frame]).toFixed(0)} N`;
     element('passive-torque').textContent = `${passive[frame].toFixed(2)} N·m`;
   }
   bend(degrees, 0, 145);

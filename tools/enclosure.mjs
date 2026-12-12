@@ -14,7 +14,7 @@ function verifyAnchors(chain, frame, pose, parts) {
   const rotation = rotate(chain.hinge.axis, chain.angle[frame], chain.hinge.pivot);
   for (const unit of [...chain.fibers, ...chain.muscles]) {
     const { origin, insertion } = unit;
-    for (const anchor of [origin, insertion]) {
+    for (const anchor of unit.anchors ?? [origin, insertion]) {
       const { bone, face, weights } = anchor;
       const part = parts.get(chain.side ? `${chain.side}:${bone}` : bone);
       assert(weights.every(value => value >= -1e-12 && value <= 1 + 1e-12));
@@ -24,7 +24,7 @@ function verifyAnchors(chain, frame, pose, parts) {
       const expected = transform(pose[part.frame], local);
       const fixed = unit.path ? origin.point : unit.fixed, moving = unit.path ? insertion.point : unit.moving;
       const end = anchor === origin ? fixed : transform(rotation, moving);
-      const actual = transform(parent, end);
+      const actual = anchor.frame ? transform(pose[anchor.frame], anchor.point) : transform(parent, end);
       assert(Math.hypot(...actual.map((value, axis) => value - expected[axis])) < 1e-8, `${chain.key}/${bone} detached`);
     }
   }
@@ -66,7 +66,9 @@ function solid({ positions, indices }, limit) {
   };
 }
 
-const session = readSession(JSON.parse(await readFile(new URL('../examples/muscle.json', import.meta.url), 'utf8')));
+const input = JSON.parse(await readFile(new URL('../examples/muscle.json', import.meta.url), 'utf8'));
+if (process.argv.includes('--kick')) input.workbench.take = 'kick';
+const session = readSession(input);
 const { rig, contraction } = session;
 const parts = new Map(rig.parts.map(part => [part.id, part]));
 const skin = buildSkin(rig), tissue = buildTissue(rig, contraction.chains, skin);

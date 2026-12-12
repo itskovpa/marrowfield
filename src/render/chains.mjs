@@ -1,7 +1,7 @@
-import { compose, rotate, transform } from '../geometry/frame.mjs';
+import { compose, identity, rotate, transform } from '../geometry/frame.mjs';
 import { Surface } from '../geometry/surface.mjs';
 import { fiberTorque } from '../physics/fiber.mjs';
-import { bellyRadius } from '../physics/muscle.mjs';
+import { bellyLength, bellyRadius } from '../physics/muscle.mjs';
 
 const tendon = [242, 219, 171], slack = [96, 182, 180], taut = [255, 177, 64];
 
@@ -47,6 +47,24 @@ export function chainRenderer(scale) {
     if (layer === 'ligaments') return;
     for (const unit of muscles) {
       const { path } = unit;
+      const activation = unit.activity[frame];
+      const color = [186 + 100 * activation, 63 + 80 * activation, 53 + 22 * activation];
+      const radius = Math.min(0.003 * scale, 0.2 * unit.radiusM);
+      if (path.spans) {
+        for (const span of path.spans) {
+          const start = transform(frames[span.start.frame], span.start.point);
+          const end = transform(frames[span.end.frame], span.end.point);
+          strand(draw, identity, start, end, radius, tendon, id);
+          if (span !== path.belly) continue;
+          const delta = end.map((value, axis) => value - start[axis]);
+          const length = Math.hypot(...delta);
+          const fraction = Math.min(1, bellyLength(unit, frame) / length);
+          const tip = sign => start.map((value, axis) => value + 0.5 * (1 + sign * fraction) * delta[axis]);
+          const width = unit.radiusM * Math.sqrt(unit.bellyM / (fraction * length));
+          belly(draw, identity, tip(-1), tip(1), width, color, id);
+        }
+        continue;
+      }
       const start = path.fixed, insertion = transform(rotation, path.moving);
       const wrapped = path.wrap && angle > path.wrap.onset;
       const end = wrapped ? path.wrap.contact(angle, 0) : insertion;
@@ -54,15 +72,12 @@ export function chainRenderer(scale) {
       const length = Math.hypot(...axis), contractile = unit.length[frame];
       const point = distance => start.map((value, index) => value + distance * axis[index] / length);
       const offset = Math.min(0.06 * length, Math.max(0, length - contractile));
-      const activation = unit.activity[frame];
-      const radius = Math.min(0.003 * scale, 0.2 * unit.radiusM);
       strand(draw, parent, unit.origin.point, start, radius, tendon, id);
       strand(draw, parent, start, end, radius, tendon, id);
       if (path.moving !== unit.insertion.point) {
         strand(draw, parent, end, transform(rotation, unit.insertion.point), radius, tendon, id);
       }
-      belly(draw, parent, point(offset), point(offset + contractile), bellyRadius(unit, contractile),
-        [186 + 100 * activation, 63 + 80 * activation, 53 + 22 * activation], id);
+      belly(draw, parent, point(offset), point(offset + contractile), bellyRadius(unit, contractile), color, id);
       if (wrapped) {
         let last = end;
         const segments = Math.ceil(8 * (angle - path.wrap.onset));
