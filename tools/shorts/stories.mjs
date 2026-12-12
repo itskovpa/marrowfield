@@ -1,0 +1,153 @@
+import { readSession, radians } from '../../examples/arm.mjs';
+import { poseArm, shaftIds } from '../../src/anatomy/arm.mjs';
+import { compose, rotate, transform } from '../../src/geometry/frame.mjs';
+import { crossingPairs, inspectSurface, surfacesCross } from '../../src/geometry/crossings.mjs';
+import { createStudio, ease, amber, mint, coral, paper, bone, orange, green } from './studio.mjs';
+
+const colors = { radius: orange, ulna: green, humerus: bone };
+const pose = (arm, bend, turn) => poseArm(arm, 'left', bend * radians, turn * radians);
+
+export function createStory({ recipe, before }) {
+  const { arm } = readSession(recipe);
+  arm.origin = [0, 0, 0];
+  const studio = createStudio();
+  if (arm.parts.length !== 30) throw new Error('The arm count changed; review the captions');
+  if (!before) return time => assembly(studio, arm, time);
+  if (before.parts.map(part => part.id).join() !== shaftIds.join()) throw new Error('Unexpected snapshot bones');
+  before.origin = arm.origin;
+  for (const part of before.parts) {
+    part.positions = Float32Array.from(part.positions);
+    part.normals = Float32Array.from(part.normals);
+    part.indices = Uint32Array.from(part.indices);
+  }
+  if (JSON.stringify(before.rotation) !== JSON.stringify(arm.rotation) ||
+      JSON.stringify(before.flexion) !== JSON.stringify(arm.flexion)) throw new Error('Mismatched joint axes');
+  const pairs = crossingPairs(before.parts, pose(before, 145, 125));
+  if (pairs.length !== 2 || !pairs.every(pair => pair.includes('humerus'))) throw new Error('Expected the original elbow crossings');
+  return time => elbow(studio, before, arm, time);
+}
+
+function assembly(studio, arm, time) {
+  studio.begin();
+  if (time < 2 || (time >= 5 && time < 8)) {
+    const intro = time < 2;
+    const frames = pose(arm, 0, 0);
+    const view = studio.view([0.002, -0.342, 0.012], intro ? 4400 - 480 * time : 4020,
+      intro ? -38 + time * 29 : -30 + (time - 5) * 17, intro ? 160 + time * 9 : 172, 8);
+    for (const part of arm.parts) {
+      if (part.id === 'humerus') continue;
+      let color = colors[part.id];
+      let offset;
+      if (part.group) {
+        const order = part.group === 'Wrist' ? 0 : part.name === 'Metacarpal' ? 1 : 2;
+        color = intro ? bone : [green, orange, bone][order];
+        const start = 5 + [0, 0.45, 0.9][order] + (order === 2 ? Number(part.id.at(-1)) * 0.15 : 0);
+        if (!intro && time < start) continue;
+        const spread = intro ? 0 : 1 - ease(time, start, start + 0.57);
+        offset = [part.landmarks[0].point[0] * spread, -0.18 * spread, 0];
+      }
+      view.draw(part, frames[part.frame], color, offset);
+    }
+    view.paint();
+    return intro ? studio.finish(time, '01', 'One arm. 30 bones.', ['Building a game character', 'from the skeleton out.']) :
+      studio.finish(time, '01', 'Add the hand.', ['8 wrist bones, 5 in the palm,', '14 in the fingers.']);
+  }
+  if (time < 5) {
+    const view = studio.view([0, -0.024, 0], 3670, -19 + (time - 2) * 11, -9);
+    const frames = pose(arm, 0, 0);
+    const labels = [];
+    for (const [index, [id, point, left, top, color]] of [
+      ['humerus', [-0.017, 0.076, 0], 115, 538, paper], ['radius', [0.023, -0.125, 0], 894, 973, amber],
+      ['ulna', [-0.012, -0.033, 0], 119, 968, mint],
+    ].entries()) {
+      const part = arm.parts.find(part => part.id === id);
+      const start = 2 + index * 0.4;
+      const offset = (1 - ease(time, start, start + 0.85)) * [0, 0.18, -0.18][index];
+      view.draw(part, frames[id], colors[id], [offset, 0, 0]);
+      point[0] += offset;
+      if (time > start + 0.6) labels.push([part.name, view.point(point), left, top, color]);
+    }
+    view.paint();
+    for (const label of labels) studio.label(...label);
+    return studio.finish(time, '01', 'Start at the elbow.', ['Two forearm bones meet', 'one upper arm bone.'], mint);
+  }
+  const bend = 12 + 96 * ease(time, 8, 9.9), turn = 125 * ease(time, 10, 11.85);
+  const frames = pose(arm, bend, turn);
+  const view = studio.view(transform(frames.ulna, [0, -0.19, 0]), 1610, 64, 10);
+  for (const part of arm.parts) view.draw(part, frames[part.frame], colors[part.id]);
+  view.paint(true);
+  studio.text(`${Math.round(time < 10 ? bend : turn)}°`, 87, 422, 62, amber);
+  return time < 10 ? studio.finish(time, '01', 'Bend the elbow.', ['Both forearm bones move', 'around the same hinge.']) :
+    studio.finish(time, '01', 'Turn the forearm.', ['The radius turns, carrying', 'the hand with it.']);
+}
+
+function bilateral(studio, arm, time) {
+  const bend = 145 * ease(time, 9.1, 11.6);
+  const turn = 125 * ease(time, 9.5, 11.85);
+  const hanging = Math.max(0, Math.cos(bend * radians));
+  const view = studio.view([0, 0.15 - 0.20 * hanging, 0], 1640 - 590 * hanging, 0);
+  for (const side of ['left', 'right']) {
+    const sign = side === 'left' ? 1 : -1;
+    const frames = poseArm(arm, side, bend * radians, turn * radians);
+    const camera = rotate([0, 1, 0], sign * 20 * radians);
+    for (const part of arm.parts) {
+      view.draw(part, compose(camera, frames[part.frame]), colors[part.id], [sign * 0.11, 0, 0]);
+    }
+  }
+  view.paint();
+  return studio.finish(time, '02', '1,560 poses tested.', ['Both elbows, in 5° steps.', 'Zero crossings detected.'], mint);
+}
+
+function elbow(studio, before, arm, time) {
+  studio.begin();
+  if (time >= 9) return bilateral(studio, arm, time);
+  const { context } = studio;
+  const bend = time < 7 ? 78 + 67 * ease(time, 0, 1.55) : 145 - 58 * Math.sin(Math.PI * ease(time, 7, 9));
+  const turn = 125;
+  const frames = pose(arm, bend, turn);
+  const wipe = ease(time, 5.2, 6.8) * 1080;
+  const yaw = 35 + 20 * Math.sin(time * 0.82);
+  const view = studio.view([0.002, 0.017, 0], 9700 + 1300 * ease(time, 1.5, 4), yaw, -10, -6);
+  function joint(model, previous) {
+    const parts = model.parts.filter(part => shaftIds.includes(part.id));
+    for (const part of parts) view.draw(part, frames[part.frame], colors[part.id]);
+    view.paint(true);
+    const [upper, ...lower] = parts.map(part => inspectSurface(part, frames[part.frame]));
+    const hits = lower.map(surface => upper.faces.filter(face => surfacesCross({ ...face, faces: [face] }, surface)));
+    if (previous) {
+      context.strokeStyle = coral;
+      context.fillStyle = '#ff3b3377';
+      context.lineWidth = 2;
+      for (const face of hits.flat()) {
+        context.beginPath();
+        for (const point of face.points) context.lineTo(...view.point(point));
+        context.closePath();
+        context.fill();
+        context.stroke();
+      }
+    }
+    return hits.filter(faces => faces.length).length;
+  }
+  let count;
+  if (wipe < 1080) count = joint(before, true);
+  if (wipe > 0) {
+    context.save();
+    context.beginPath();
+    context.rect(0, 0, wipe, 1920);
+    context.clip();
+    studio.begin();
+    count = joint(arm, false);
+    context.restore();
+    if (wipe < 1080) {
+      context.fillStyle = mint;
+      context.fillRect(wipe, 397, 4, 910);
+    }
+  }
+  if (time >= 1.6 && time < 5 && count !== 2) throw new Error('Expected the original two crossings');
+  if (time >= 7 && count) throw new Error('Unexpected crossing on the revised elbow');
+  studio.text(`${Math.round(bend)}° bend    /    ${turn}° turn`, 86, 427, 40, paper);
+  if (time < 3) return studio.finish(time, '02', 'Watch the elbow.', ['At a deep bend, the bones', 'pass through each other.'], coral);
+  if (time < 5) return studio.finish(time, '02', 'Two intersections.', ['Red marks both crossings', 'on the upper arm bone.'], coral);
+  if (time < 7) return studio.finish(time, '02', 'Reshape the joint.', ['Change the bone profiles.', 'Keep the same hinge.'], mint);
+  return studio.finish(time, '02', 'Bend it again.', ['Same range of motion.', 'No crossings detected.'], mint);
+}

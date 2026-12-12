@@ -11,6 +11,7 @@ This is the small, current set of rules to load before work. Evidence lives in [
 | [L005](decisions.md#l005) | Changing solver cadence or stiffness | Compare time steps against the same physical scene, not just frame rate. | [Replay the lift at 240 and 480 Hz](../docs/study.md#reuse-and-reproduce). |
 | [L006](decisions.md#l006) | Considering external data or code | Use measured references and independent checks without outsourcing the mechanism. Review rights per file. | [Reference intake](../docs/references.md#before-a-reference-can-ship); rebuild without inputs. |
 | [L007](decisions.md#l007) | Refining joint surfaces | Test actual transformed meshes, not just projected silhouettes or aligned pivots. | [Crossing probes](../docs/workbench.md#checking-for-intersections) on both sides. |
+| [L008](decisions.md#l008) | Making a visible development change | Preserve the before state and make a short, annotated vertical clip at the milestone. Keep media local for review. | [Clip workflow](../docs/shorts.md#next-milestone): check claims, muted playback and encoded files. |
 
 ## Updating the memory
 

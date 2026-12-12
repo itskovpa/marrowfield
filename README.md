@@ -30,6 +30,7 @@ To make a variation, copy [the recipe](examples/lift.json) to `out/variant.json`
 
 - [Development plan](docs/plan.md) — the first experiment, anatomy layers, runtime, worlds, and acceptance gates.
 - [Reference decisions](docs/references.md) — vetted offline inputs, atlas mapping, solver comparisons and exclusions.
+- [Progress clips](docs/shorts.md) — optional offline production of annotated vertical videos. Not required by the workbench or game.
 - [Working modes](AGENTS.md) — how to request autonomous, interactive, or steering work.
 - [Project memory](learning/README.md) — the current principles, why they exist, and what would change them.
 

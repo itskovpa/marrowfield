@@ -1,0 +1,102 @@
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { existsSync } from 'node:fs';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { pipeline } from 'node:stream/promises';
+import { pathToFileURL } from 'node:url';
+import { shaftIds } from '../src/anatomy/arm.mjs';
+import { importMap } from './modules.mjs';
+
+const [story, ...options] = process.argv.slice(2);
+const preview = options.includes('--preview');
+const path = options.find(option => option !== '--preview');
+const source = story === 'snapshot' && options[1] ? pathToFileURL(resolve(options[1]) + '/') : new URL('../', import.meta.url);
+const recipe = JSON.parse(await readFile(new URL('examples/lift.json', source), 'utf8'));
+const names = { arm: '01-arm', elbow: '02-elbow' };
+const fps = 30, seconds = 12;
+
+if (story === 'snapshot' && path) {
+  const { readSession } = await import(new URL('examples/arm.mjs', source));
+  const { arm } = readSession(recipe);
+  arm.parts = arm.parts.filter(part => shaftIds.includes(part.id));
+  const data = JSON.stringify(arm, (_, value) => ArrayBuffer.isView(value) ? Array.from(value) : value);
+  await writeFile(path, data, { flag: 'wx' });
+  console.log(`Saved the current elbow to ${path}`);
+} else if (story === 'arm' || (story === 'elbow' && path)) {
+  await mkdir('out/clips', { recursive: true });
+  const output = `out/clips/${names[story]}`;
+  if (!preview && existsSync(`${output}.mp4`)) throw new Error(`Archive ${output}.mp4 before rendering again`);
+  const before = story === 'elbow' ? JSON.parse(await readFile(path, 'utf8')) : null;
+  if (story === 'elbow') {
+    if (!Array.isArray(before?.parts)) throw new Error('Expected an elbow snapshot');
+    execFileSync(process.execPath, ['tools/clearance.mjs', '--sweep'], { stdio: 'inherit' });
+  }
+  const { chromium } = createRequire(import.meta.url)('playwright-core');
+  const browser = await chromium.launch({ executablePath: process.env.CHROME, headless: true });
+  try {
+    const page = await browser.newPage({ offline: true });
+    const map = await importMap('tools/shorts/stories.mjs');
+    await page.setContent(`<script type="importmap">${JSON.stringify(map)}</script>`);
+    await page.evaluate(async inputs => {
+      const { createStory } = await import('tools/shorts/stories.mjs');
+      window.drawFrame = createStory(inputs);
+    }, { recipe, before });
+    if (preview) {
+      const proof = await page.evaluate(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 4 * 270;
+        canvas.height = 3 * 480;
+        const context = canvas.getContext('2d');
+        context.imageSmoothingQuality = 'high';
+        for (let second = 0; second < 12; second++) {
+          context.drawImage(window.drawFrame(second + 0.5), second % 4 * 270, Math.floor(second / 4) * 480, 270, 480);
+        }
+        return canvas.toDataURL();
+      });
+      await writeFile(`${output}.png`, Buffer.from(proof.split(',')[1], 'base64'));
+      console.log(`${output}.png`);
+    } else {
+      await encode(page, `${output}.mp4`);
+    }
+  } finally {
+    await browser.close();
+  }
+} else {
+  throw new Error('Usage: node tools/shorts.mjs snapshot <new.json> [trusted-checkout] | arm [--preview] | elbow <before.json> [--preview]');
+}
+
+function audio() {
+  const rate = 48000;
+  const samples = new Float32Array(rate * seconds);
+  const cues = story === 'arm' ? [[0, 220], [2, 294], [2.4, 370], [2.8, 440], [5, 330], [5.45, 440],
+    [5.9, 554], [6.15, 660], [6.4, 880], [8, 294], [10, 440]] : [[0, 220], [1.5, 165], [3, 165],
+    [3.18, 147], [5, 220], [6, 330], [7, 440], [9, 330], [9.18, 440], [9.36, 660]];
+  for (const [start, frequency] of cues) {
+    for (let index = 0; index < rate; index++) {
+      const time = index / rate;
+      const phase = 2 * Math.PI * frequency * time;
+      samples[Math.round(start * rate) + index] += Math.min(1, time * 300) *
+        (0.25 * Math.sin(phase) * Math.exp(-8 * time) + 0.13 * Math.sin(phase * 2.98) * Math.exp(-40 * time));
+    }
+  }
+  return Buffer.from(samples.buffer);
+}
+
+async function encode(page, output) {
+  const encoder = spawn(process.env.FFMPEG ?? 'ffmpeg', ['-n', '-loglevel', 'error', '-f', 'image2pipe',
+    '-framerate', String(fps), '-vcodec', 'png', '-i', 'pipe:0', '-f', 'f32le', '-ar', '48000', '-ac', '1',
+    '-i', 'pipe:3', '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
+    '-c:a', 'aac', '-b:a', '128k', output], { stdio: ['pipe', 'ignore', 'inherit', 'pipe'], windowsHide: true });
+  async function* frames() {
+    for (let index = 0; index < seconds * fps; index++) {
+      const data = await page.evaluate(time => window.drawFrame(time).toDataURL(), index / fps);
+      yield Buffer.from(data.split(',')[1], 'base64');
+    }
+  }
+  const [[code]] = await Promise.all([once(encoder, 'close'), pipeline(frames(), encoder.stdin),
+    pipeline([audio()], encoder.stdio[3])]);
+  if (code !== 0) throw new Error(`FFmpeg failed: ${code}`);
+  console.log(`${output}: ${seconds * fps} frames`);
+}

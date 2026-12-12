@@ -27,3 +27,7 @@
 ## L007
 
 **Experiment · 2026-12-12 · arm proxies.** Mirroring and axis alignment passed even when 34 distinct bone pairs crossed in the opening pose. Tapered digit ends and wrist spacing fixed the opening pose but left two pairs crossing at 145° bend and 125° turn. Shaping the elbow around the existing pivot cleared that pose; stressing yaw and width then exposed additional clashes. After revising the joint ends and radial bow, the default 5° elbow grid passed 780 poses on each side. Guard: run `node tools/clearance.mjs --sweep`, repeat on edited widths and yaw, and inspect three projections. Preserve the stress case; do not narrow the motion range to hide it. The [atlas](../docs/references.md) still shows shape differences. Check distances and held-out landmarks before using the meshes for physical constraints.
+
+## L008
+
+**Owner direction · 2026-12-12 · project.** Preserve development progress in short annotated videos for later social editing. Before changing an observable behavior, keep its reproducible input or local snapshot. At a visible milestone, render one clear comparison or demonstration using the actual project. Guard: verify any claims, inspect the [vertical cut](../docs/shorts.md) at phone size without sound, then decode the final video and audio. Keep generated footage outside Git. Preparing a clip is not permission to post it. Revisit the format when editorial feedback changes it.
