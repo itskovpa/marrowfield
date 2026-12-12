@@ -17,7 +17,8 @@ const source = story === 'snapshot' && options[1] ? pathToFileURL(resolve(option
 const active = ['tissue', 'anchors', 'calibration', 'kick', 'target', 'handoff', 'export'].includes(story);
 const recipe = JSON.parse(await readFile(new URL(active ? 'examples/muscle.json' : 'examples/lift.json', source), 'utf8'));
 const names = { arm: '01-arm', elbow: '02-elbow', body: '03-body', passive: '04-passive', skin: '05-skin', tissue: '06-tissue',
-  anchors: '07-anchors', calibration: '08-calibration', kick: '09-kick', target: '10-target', handoff: '11-handoff', export: '12-export' };
+  anchors: '07-anchors', calibration: '08-calibration', kick: '09-kick', target: '10-target', handoff: '11-handoff', export: '12-export',
+  gap: '13-gap' };
 if (story === 'kick' || story === 'target') recipe.workbench.take = story;
 if (story === 'handoff' || story === 'export') recipe.workbench.take = 'target';
 const fps = 30, seconds = 12;
@@ -44,6 +45,7 @@ if (story === 'snapshot' && path) {
   if (story === 'kick') execFileSync(process.execPath, ['tools/legs.mjs'], { stdio: 'inherit' });
   if (story === 'target') execFileSync(process.execPath, ['tools/target.mjs'], { stdio: 'inherit' });
   if (story === 'handoff') execFileSync(process.execPath, ['tools/authority.mjs'], { stdio: 'inherit' });
+  if (story === 'gap') execFileSync(process.execPath, ['tools/proximity.mjs'], { stdio: 'inherit' });
   if (story === 'elbow') {
     if (!Array.isArray(before?.parts)) throw new Error('Expected an elbow snapshot');
     execFileSync(process.execPath, ['tools/clearance.mjs', '--sweep'], { stdio: 'inherit' });

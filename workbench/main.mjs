@@ -1,5 +1,6 @@
 import { buildRig } from '../src/anatomy/rig.mjs';
-import { crossingPairs } from '../src/geometry/crossings.mjs';
+import { inspectedPairs, inspectSurface } from '../src/geometry/crossings.mjs';
+import { nearestGap, surfaceGap } from '../src/geometry/proximity.mjs';
 import { recordLift, recovery } from '../examples/lift.mjs';
 import { poseAngle, radians, readSession, refreshMotion } from '../examples/arm.mjs';
 import { controls, framesAt, inView, readPose, regionParts, scopes } from '../examples/pose.mjs';
@@ -25,6 +26,7 @@ const layer = element('layer'), loadSide = element('load-side');
 const joints = element('joints'), take = element('take');
 const scrub = element('scrub'), play = element('play');
 const report = element('crossings');
+const clearance = element('clearance'), otherBone = element('other-bone');
 for (const item of document.querySelectorAll('[data-icon]')) item.prepend(icon(item.dataset.icon));
 const highlight = makeTree(element('bones'), session.rig.templates, selectBone);
 element('count').textContent = `${session.rig.parts.length} bones`;
@@ -33,14 +35,18 @@ const viewport = createViewport(element('scene'), element('guides'), selectBone,
   if (preset) angle.value = preset;
 });
 
-function render(refit = false) {
-  if (report.textContent) report.textContent = '';
+function render(refit = false, probe = null) {
+  if (!probe && report.textContent) {
+    report.textContent = '';
+    clearance.hidden = true;
+    otherBone.onchange = null;
+  }
   surface.hidden = isolated || editor().scope !== 'body' || !!session.contraction;
   layer.hidden = isolated || !session.contraction;
   viewport.update(session, {
     isolate: isolated, marks: marks.checked, axes: axes.checked,
     compare: compare.checked, marker: element('attachments').hidden ? -1 : anchor.selectedIndex,
-    animate: playing,
+    animate: playing, probe,
   }, refit);
 }
 
@@ -355,10 +361,39 @@ element('rest').onclick = () => {
 };
 element('check').onclick = () => {
   stop();
-  const parts = regionParts(session);
-  const pairs = crossingPairs(parts, framesAt(session));
+  const parts = regionParts(session), frames = framesAt(session);
+  const index = parts.findIndex(part => part.bone === editor().selected && (!part.side || part.side === editor().side));
+  const surfaces = parts.map(part => inspectSurface(part, frames[part.frame]));
+  const pairs = inspectedPairs(parts, surfaces);
+  const nearest = nearestGap(surfaces, index);
   report.textContent = pairs.length ? `${pairs.length} crossing ${pairs.length === 1 ? 'pair' : 'pairs'}: ` +
     pairs.map(pair => pair.join(' / ')).join(', ') : `No crossings detected among ${parts.length} bones.`;
+  clearance.hidden = !nearest;
+  if (!nearest) return;
+  function name(part) {
+    if (!part.side) return part.name;
+    const side = part.side === 'left' ? 'Left' : 'Right';
+    if ((part.area === 'hand' || part.area === 'foot') && !['Wrist', 'Tarsals'].includes(part.group)) {
+      return `${side} ${part.group.toLowerCase()} · ${part.name}`;
+    }
+    return `${side} ${part.name.toLowerCase()}`;
+  }
+  element('measure-from').textContent = `${name(parts[index])} to`;
+  const choices = parts.flatMap((part, item) => item === index ? [] : [new Option(name(part), String(item))]);
+  otherBone.replaceChildren(...choices.sort((first, second) => first.text.localeCompare(second.text)));
+  otherBone.value = String(nearest.index);
+  function measure(gap) {
+    const pair = parts[Number(otherBone.value)];
+    const crossing = pairs.some(ids => ids.includes(parts[index].id) && ids.includes(pair.id));
+    const millimeters = gap.distance * 1000;
+    const label = crossing ? 'Crossing' : millimeters < 1e-6 ? 'Touching' : millimeters < 0.005 ? '<0.01 mm' : `${millimeters.toFixed(2)} mm`;
+    element('gap').textContent = label;
+    element('gap').toggleAttribute('data-contact', crossing || millimeters < 1e-6);
+    render(false, { ...gap, label, crossing });
+  }
+  otherBone.onchange = () => measure(surfaceGap(surfaces[index], surfaces[Number(otherBone.value)]));
+  measure(nearest);
+  clearance.scrollIntoView({ block: 'nearest' });
 };
 const load = slider(element('force'), 'load', 'Downward load', 'N', 1, value => {
   session.recipe.field.downN = value;

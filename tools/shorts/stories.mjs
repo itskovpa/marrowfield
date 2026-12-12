@@ -14,6 +14,7 @@ import { anchorStory } from './anchors.mjs';
 import { kickStory } from './kick.mjs';
 import { targetStory, handoffStory } from './target.mjs';
 import { exportStory } from './export.mjs';
+import { gapStory } from './gap.mjs';
 
 const colors = { radius: orange, ulna: green, humerus: bone };
 const pose = (arm, bend, turn) => poseArm(arm, 'left', bend * radians, turn * radians);
@@ -22,6 +23,7 @@ export function createStory({ recipe, before, story, still }) {
   const session = readSession(recipe);
   const { arm, rig } = session;
   if (story === 'export') return exportStory(session, before);
+  if (story === 'gap') return gapStory(arm);
   if (story === 'target') return targetStory(session);
   if (story === 'handoff') return handoffStory(session);
   if (story === 'kick') return kickStory(session);

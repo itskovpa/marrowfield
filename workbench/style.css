@@ -92,6 +92,11 @@ input[type=checkbox]:checked::before { transform: translateX(12px); background: 
 #check, #rest { display: inline-flex; padding-inline: 8px; font-size: 12px; }
 #crossings { overflow-wrap: anywhere; }
 #crossings:empty { margin: 0; }
+#clearance { margin-top: 12px; }
+#clearance label { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
+#gap { color: var(--mint); margin-left: auto; font-weight: 600; }
+#gap[data-contact] { color: var(--amber); }
+#other-bone { width: 100%; margin-top: 6px; }
 #flexion, #torque, #active-angle, #passive-torque { float: right; color: var(--amber); }
 #layer-note { margin-bottom: 12px; }
 #contraction .forces output { color: var(--mint); }

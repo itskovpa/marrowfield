@@ -87,6 +87,10 @@ export function surfacesCross(first, second, witness) {
 
 export function crossingPairs(parts, frames) {
   const surfaces = parts.map(part => inspectSurface(part, frames[part.frame]));
+  return inspectedPairs(parts, surfaces);
+}
+
+export function inspectedPairs(parts, surfaces) {
   const pairs = [];
   for (let first = 0; first < parts.length; first++) {
     for (let second = first + 1; second < parts.length; second++) {

@@ -32,7 +32,7 @@ function labelPoints(context, width, height, labels) {
   context.textBaseline = 'middle';
   labels.sort((first, second) => first.pos[1] - second.pos[1]);
   let last = -32;
-  for (const [index, { pos, name, focus }] of labels.entries()) {
+  for (const [index, { pos, name, focus, leaderOnly }] of labels.entries()) {
     const [horizontal, vertical] = pos;
     if (horizontal < 0 || horizontal > width || vertical < 0 || vertical > height) continue;
     const measure = context.measureText(name).width;
@@ -49,12 +49,14 @@ function labelPoints(context, width, height, labels) {
     context.lineTo(horizontal + (end - horizontal) * 0.47, baseline);
     context.lineTo(end, baseline);
     context.stroke();
-    context.beginPath();
-    context.arc(horizontal, vertical, focus ? 5 : 3.5, 0, Math.PI * 2);
-    context.fillStyle = '#172122';
-    context.fill();
-    context.lineWidth = 1.8;
-    context.stroke();
+    if (!leaderOnly) {
+      context.beginPath();
+      context.arc(horizontal, vertical, focus ? 5 : 3.5, 0, Math.PI * 2);
+      context.fillStyle = '#172122';
+      context.fill();
+      context.lineWidth = 1.8;
+      context.stroke();
+    }
     context.textAlign = direction === 1 ? 'left' : 'right';
     context.fillStyle = focus ? '#ffbf8d' : '#dfebe6';
     context.lineWidth = 4;
@@ -223,7 +225,23 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
           fiberColors[index], fiber.tensionN, clamp(scale / 1800, 0.55, 1.4));
       }
     }
-    if (marks) {
+    if (options.probe) {
+      const { first, second, label, crossing } = options.probe;
+      const start = screen(view, first), end = screen(view, second);
+      const ink = crossing ? '#ffb677' : '#89e4cf';
+      const middle = start.map((value, axis) => (value + end[axis]) / 2);
+      labelPoints(context, width, height, [{ pos: middle, name: label, focus: crossing, leaderOnly: true }]);
+      line(context, start, end, ink);
+      for (const point of [start, end]) {
+        context.beginPath();
+        context.arc(...point, 4, 0, Math.PI * 2);
+        context.fillStyle = ink;
+        context.fill();
+        context.lineWidth = 1.5;
+        context.strokeStyle = '#101718';
+        context.stroke();
+      }
+    } else if (marks) {
       const labels = focus.landmarks.map(({ name }, index) => ({
         name, focus: index === marker, pos: screen(active[focus.frame], attachment(focus, index, offsets)),
       }));
