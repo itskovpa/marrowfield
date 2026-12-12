@@ -15,3 +15,7 @@
 ## L004
 
 **Owner direction · 2026-12-12 · collaboration.** Different tasks need different levels of review. A mode determines when to show work and wait, not whether feedback matters. Guard: an interactive step has a stated approval boundary; steering steps have a visible choice and result. The initial default is provisional, not an owner preference.
+
+## L005
+
+**Experiment · 2026-12-12 · gate 0 only.** Halving the time step changed the default loaded lift by at most 0.409° at the exported sample times. Keep 240 Hz as a provisional rate for this hinge, with a 0.5° refinement guard. In 324 runs (three heights, widths and forearm factors, four forces and three rates), sampled angles remained bounded and playback matched at both seams. This does not validate the anatomy or establish an engine-wide tick rate. Repeat the [study](../docs/study.md#reuse-and-reproduce) when inertia, stiffness, integration or contact changes; set a new tolerance for each new physical model.

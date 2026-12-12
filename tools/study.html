@@ -1,0 +1,232 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marrowfield · Elbow study</title>
+<style>
+  #lift-study {
+    font: 14px/1.5 var(--font-sans, system-ui, sans-serif);
+    margin: auto;
+    max-width: 860px;
+    color: var(--foreground, #242621);
+    font-variant-numeric: tabular-nums;
+  }
+  #lift-study .stage {
+    background: #192323;
+    color: #e7e9dd;
+    position: relative;
+    padding-top: 8px;
+    border-radius: var(--radius, 12px);
+    overflow: hidden;
+  }
+  #lift-study canvas { display: block; width: 100%; height: clamp(338px, 63vw, 490px); touch-action: pan-y; cursor: grab; }
+  #lift-study canvas:active { cursor: grabbing; }
+  #lift-study .key { position: absolute; top: 16px; right: 18px; text-align: right; pointer-events: none; }
+  #lift-study .key div:first-child { color: #ffb677; }
+  #lift-study .key div:last-child { color: #b4ced2; }
+  #lift-study .view { padding: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+  #lift-study button { font: inherit; color: inherit; border: 1px solid; border-radius: 6px; background: transparent; padding: 6px 12px; }
+  #lift-study .view button { background: #192323; border-color: #687774; }
+  #lift-study button:hover { text-decoration: underline; text-underline-offset: 3px; }
+  #lift-study .view button[aria-pressed=true] { background: #e7e9dd; border-color: #e7e9dd; color: #192323; }
+  #lift-study .time { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+  #lift-study .time button { min-width: 76px; }
+  #lift-study input { flex: 1; min-width: 0; accent-color: var(--foreground, #274642); }
+  #lift-study output { min-width: 50px; text-align: right; }
+  @media (pointer: coarse) { #lift-study button, #lift-study input { min-height: 44px; } }
+</style>
+<div id="lift-study">
+  <div class="stage">
+    <canvas role="img" aria-label="A procedural skeleton flexes its left elbow. The solid arm responds to a load; the ghost shows the original lift. Drag horizontally to turn."></canvas>
+    <div class="key"><div>Interaction <span></span></div><div>Reference <span></span></div></div>
+    <div class="view">
+      <button type="button" aria-pressed="true">Upper body</button>
+      <button type="button" aria-pressed="false">Full body</button>
+      <button type="button" aria-label="Rotate skeleton by 45 degrees">Rotate</button>
+    </div>
+  </div>
+  <div class="time">
+    <button type="button">Play</button>
+    <input type="range" min="0" aria-label="Time in clip">
+    <output aria-live="off"></output>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('lift-study');
+  const canvas = root.querySelector('canvas');
+  const context = canvas.getContext('2d');
+  const [upper, full, rotate, play] = root.querySelectorAll('button');
+  const [loaded, reference] = root.querySelectorAll('span');
+  const scrub = root.querySelector('input');
+  const clock = root.querySelector('output');
+
+  const bytes = Uint8Array.from(atob('LIFT_BINARY'), char => char.charCodeAt(0));
+  const jsonEnd = 20 + new DataView(bytes.buffer).getUint32(12, true);
+  const scene = JSON.parse(new TextDecoder().decode(bytes.subarray(20, jsonEnd)));
+  function read(index) {
+    const accessor = scene.accessors[index];
+    const view = scene.bufferViews[accessor.bufferView];
+    const Type = { 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[accessor.componentType];
+    return new Type(bytes.buffer, jsonEnd + 8 + view.byteOffset, view.byteLength / Type.BYTES_PER_ELEMENT);
+  }
+  const [body, forearm] = scene.nodes.map(node => {
+    const part = scene.meshes[node.mesh].primitives[0];
+    const positions = read(part.attributes.POSITION);
+    return {
+      positions, indices: read(part.indices), normals: read(part.attributes.NORMAL), origin: node.translation,
+      screen: new Float32Array(positions.length), light: new Float32Array(positions.length / 3),
+    };
+  });
+  const times = read(scene.animations[0].samplers[0].input);
+  const angles = scene.animations.map(animation => {
+    const track = read(animation.samplers[0].output);
+    return times.map((time, index) => -2 * Math.atan2(track[index * 12 + 4], track[index * 12 + 7]));
+  });
+  const bodyPrimitive = scene.meshes[0].primitives[0];
+  const size = scene.accessors[bodyPrimitive.attributes.POSITION].max[1] / 1.76;
+  const rate = (times.length - 1) / times.at(-1);
+  scrub.max = times.length - 1;
+  let peak = 0;
+  for (let frame = 0; frame < times.length; frame++) {
+    if (Math.abs(angles[0][frame] - angles[1][frame]) > Math.abs(angles[0][peak] - angles[1][peak])) peak = frame;
+  }
+  scrub.value = peak || Math.round(times.length / 2);
+  let yaw = -0.84;
+  let wide = false;
+  let image, depth, fixedPixels, fixedDepth;
+
+  function draw(part, angle, color, alpha = 1) {
+    const { width, height } = canvas;
+    const { positions, indices, normals, screen, origin, light } = part;
+    const pixels = image.data;
+    const scale = Math.min(height / (wide ? 1.94 : 1.12), width / 1.23) / size;
+    const center = width * 0.5 + scale * 0.11 * size * Math.sin(yaw);
+    const top = height * 0.5;
+    const pivot = (wide ? 0.88 : 1.263) * size;
+    const cosine = Math.cos(yaw), sine = Math.sin(yaw);
+    const flex = Math.sin(angle), bend = Math.cos(angle);
+    for (let offset = 0; offset < positions.length; offset += 3) {
+      const worldX = positions[offset] + origin[0];
+      const worldY = positions[offset + 1] * bend + positions[offset + 2] * flex + origin[1];
+      const worldZ = positions[offset + 2] * bend - positions[offset + 1] * flex + origin[2];
+      screen[offset] = center + scale * (worldX * cosine - worldZ * sine);
+      screen[offset + 1] = top - scale * (worldY - pivot);
+      screen[offset + 2] = worldX * sine + worldZ * cosine;
+      const normalX = normals[offset];
+      const normalY = normals[offset + 1] * bend + normals[offset + 2] * flex;
+      const normalZ = normals[offset + 2] * bend - normals[offset + 1] * flex;
+      const facing = normalX * sine + normalZ * cosine;
+      const diffuse = -0.5 * (normalX * cosine - normalZ * sine) + 0.72 * normalY + 0.48 * facing;
+      light[offset / 3] = 0.37 + 0.65 * Math.max(0, diffuse) + 0.17 * (1 - Math.abs(facing)) ** 3;
+    }
+    for (let index = 0; index < indices.length; index += 3) {
+      const first = indices[index] * 3, second = indices[index + 1] * 3, third = indices[index + 2] * 3;
+      const startX = screen[first], startY = screen[first + 1];
+      const edgeX = screen[second] - startX, edgeY = screen[second + 1] - startY;
+      const sideX = screen[third] - startX, sideY = screen[third + 1] - startY;
+      const area = edgeX * sideY - edgeY * sideX;
+      if (area >= 0) continue;
+      const left = Math.max(0, Math.ceil(Math.min(startX, screen[second], screen[third])));
+      const right = Math.min(width - 1, Math.floor(Math.max(startX, screen[second], screen[third])));
+      const low = Math.max(0, Math.ceil(Math.min(startY, screen[second + 1], screen[third + 1])));
+      const high = Math.min(height - 1, Math.floor(Math.max(startY, screen[second + 1], screen[third + 1])));
+      for (let row = low; row <= high; row++) {
+        for (let column = left; column <= right; column++) {
+          const along = ((column - startX) * sideY - (row - startY) * sideX) / area;
+          const across = ((row - startY) * edgeX - (column - startX) * edgeY) / area;
+          const rest = 1 - along - across;
+          if (along < 0 || across < 0 || rest < 0) continue;
+          const location = row * width + column;
+          const distance = rest * screen[first + 2] + along * screen[second + 2] + across * screen[third + 2];
+          if (distance <= depth[location]) continue;
+          depth[location] = distance;
+          const value = rest * light[first / 3] + along * light[second / 3] + across * light[third / 3];
+          const address = location * 4;
+          pixels[address] = value * color[0];
+          pixels[address + 1] = value * color[1];
+          pixels[address + 2] = value * color[2];
+          pixels[address + 3] = alpha * 255;
+        }
+      }
+    }
+  }
+
+  function paint() {
+    const frame = scrub.valueAsNumber;
+    const angle = angles[0][frame], ghost = angles[1][frame];
+    image.data.set(fixedPixels);
+    depth.set(fixedDepth);
+    if (Math.abs(angle - ghost) > 0.01) {
+      draw(forearm, ghost, [174, 218, 228], 0.68);
+      depth.set(fixedDepth);
+    }
+    draw(forearm, angle, [255, 164, 87]);
+    context.putImageData(image, 0, 0);
+    loaded.textContent = `${Math.round(angle * 180 / Math.PI)}°`;
+    reference.textContent = `${Math.round(ghost * 180 / Math.PI)}°`;
+    clock.value = `${times[frame].toFixed(2)} s`;
+    scrub.setAttribute('aria-valuetext', clock.value);
+  }
+
+  function renderBody() {
+    image.data.fill(0);
+    depth.fill(-Infinity);
+    draw(body, 0, [248, 237, 209]);
+    fixedPixels.set(image.data);
+    fixedDepth.set(depth);
+    paint();
+  }
+  function resize() {
+    if (!canvas.clientWidth || !canvas.clientHeight) return;
+    canvas.width = canvas.clientWidth * 2;
+    canvas.height = canvas.clientHeight * 2;
+    image = context.createImageData(canvas.width, canvas.height);
+    depth = new Float32Array(canvas.width * canvas.height);
+    fixedPixels = new Uint8ClampedArray(image.data.length);
+    fixedDepth = new Float32Array(depth.length);
+    renderBody();
+  }
+  function changeView(next) {
+    wide = next;
+    upper.setAttribute('aria-pressed', String(!wide));
+    full.setAttribute('aria-pressed', String(wide));
+    renderBody();
+  }
+  upper.onclick = () => changeView(false);
+  full.onclick = () => changeView(true);
+  rotate.onclick = () => { yaw += Math.PI / 4; renderBody(); };
+  let startX, startYaw;
+  canvas.onpointerdown = event => {
+    canvas.setPointerCapture(event.pointerId);
+    startX = event.clientX;
+    startYaw = yaw;
+  };
+  canvas.onpointermove = event => {
+    if (!canvas.hasPointerCapture(event.pointerId)) return;
+    yaw = startYaw + (event.clientX - startX) * 0.014;
+    renderBody();
+  };
+  let animation, started, firstPlay = true;
+  function stop() {
+    cancelAnimationFrame(animation);
+    animation = undefined;
+    play.textContent = 'Play';
+  }
+  function advance(now) {
+    scrub.value = Math.round((now - started) * rate / 1000);
+    paint();
+    if (scrub.valueAsNumber === times.length - 1) stop();
+    else animation = requestAnimationFrame(advance);
+  }
+  play.onclick = () => {
+    if (animation !== undefined) return stop();
+    if (firstPlay || scrub.valueAsNumber === times.length - 1) scrub.value = 0;
+    firstPlay = false;
+    started = performance.now() - times[scrub.valueAsNumber] * 1000;
+    play.textContent = 'Pause';
+    animation = requestAnimationFrame(advance);
+  };
+  scrub.oninput = () => { firstPlay = false; stop(); paint(); };
+  resize();
+  new ResizeObserver(resize).observe(canvas);
+})();
+</script>

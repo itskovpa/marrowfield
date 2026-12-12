@@ -8,6 +8,7 @@ This is the small, current set of rules to load before work. Evidence lives in [
 | [L002](decisions.md#l002) | Assigning fidelity | Play clips by default. Escalate only the affected region for an interaction. | Compare the transition pose and velocity with the clip. |
 | [L003](decisions.md#l003) | Adding an ability | Change a physical input with explicit scope, duration and limits. | Replay the same scene outside each scope and compare with baseline. |
 | [L004](decisions.md#l004) | Working with the owner | Honor the chosen review cadence and incorporate corrections before the next dependent change. | Use the [mode table](../AGENTS.md#collaboration-protocol). |
+| [L005](decisions.md#l005) | Changing solver cadence or stiffness | Compare time steps against the same physical scene, not just frame rate. | [Replay the lift at 240 and 480 Hz](../docs/study.md#reuse-and-reproduce). |
 
 ## Updating the memory
 

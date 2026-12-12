@@ -4,10 +4,26 @@ A physics-first toolkit for procedural characters and interactive 3D worlds. The
 
 **Design rule:** record motion when the outcome is known; spend simulation time where the player can change it. A character has one body definition, not separate animation and physics versions.
 
+## Try the elbow study
+
+Run with Node.js 22 or later. No package install, build system, server or network connection is required.
+
+```sh
+node tools/bake.mjs
+```
+
+Open `out/lift.html` in a browser. The opening pose shows the greatest difference between the two takes. Press **Play** to start from rest, drag horizontally to turn, or scrub the timeline. Orange is the simulated response; the translucent arm is the original motion. **Full body** shows the entire generated scaffold.
+
+Import `out/lift.glb` into a glTF 2.0 animation viewer to inspect either take separately. Both are baked, not live physics. Only the left forearm and hand move. Re-running the generator replaces both output files.
+
+To make a variation, copy [the recipe](examples/lift.json) to `out/variant.json`, change `field.downN` to `0` or `50`, then run `node tools/bake.mjs out/variant.json`. You can also change the height, shoulder width, forearm length, actor, region and timing. [Model and units](docs/study.md) explains the valid ranges and how to use the modules without the viewer.
+
 ## Project map
 
 - [Development plan](docs/plan.md) — the first experiment, anatomy layers, runtime, worlds, and acceptance gates.
 - [Working modes](AGENTS.md) — how to request autonomous, interactive, or steering work.
 - [Project memory](learning/README.md) — the current principles, why they exist, and what would change them.
+
+**Current scope:** gate 0, the motion experiment. Next: editable humerus, radius and ulna landmarks with explicit joint axes. Ligament mechanics, muscle actuation, fascia, skin and automatic fidelity selection are planned, not simulated yet.
 
 This is a game-development project, not a medical model. Body proportions and mechanical properties start as explicit, editable approximations. The plan distinguishes those approximations from anatomy still to be researched and validated.
