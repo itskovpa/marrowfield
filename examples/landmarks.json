@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "body": {
+    "heightM": 1.76, "shoulderWidthM": 0.38, "forearmM": 0.265,
+    "upperArmM": 0.277, "humerus": { "distalScale": 0.945, "rollDeg": 18.6 }
+  },
+  "actor": { "id": "performer", "positionM": [0, 0, 0] },
+  "field": {
+    "actorId": "performer", "centerM": [0, 0, 0], "radiusM": 1.5,
+    "startS": 1.5, "endS": 3.25, "downN": 32
+  },
+  "workbench": {
+    "take": "muscle", "scope": "body", "selected": "humerus", "layer": "skin",
+    "drive": 1, "loadSide": "left", "frame": 180, "skin": true
+  }
+}

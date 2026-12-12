@@ -83,7 +83,8 @@ if (args.includes('--sweep')) {
   for (const heightM of [1.4, 1.76, 2.2]) {
     const scale = heightM / 1.76;
     for (const [forearm, hand] of [[0.21, 0.14], [0.33, 0.22]]) {
-      const body = { heightM, shoulderWidthM: 0.38 * scale, forearmM: forearm * scale, handM: hand * scale };
+      const body = { heightM, shoulderWidthM: 0.38 * scale, forearmM: forearm * scale, handM: hand * scale,
+        humerus: rig.body.humerus, upperArmM: rig.body.upperArmM * scale / rig.body.scale };
       const model = readSession({ ...recipe, body, workbench: { take: 'lift' } }).rig;
       for (const yaw of [-8, 0, 8]) for (const startDeg of [0, 5, 72, 140, 145]) {
         for (const slackMm of [0, 2, 6]) for (const stiffnessNPerMm of [2, 9, 18]) {

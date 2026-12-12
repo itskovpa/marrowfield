@@ -14,7 +14,27 @@ function loft(mesh, rows, width) {
   mesh.close(last.slice(0, 3), base, 24);
 }
 
-function humerus(mesh, rise, width) {
+function shapeDistalEnd(mesh, medial, lateral, guides, { distalScale, rollDeg }) {
+  const pivot = medial.map((value, axis) => (value + lateral[axis]) / 2);
+  const angle = rollDeg * Math.PI / 180;
+  const cosine = Math.cos(angle) * distalScale, sine = Math.sin(angle) * distalScale;
+  function move(points, offset) {
+    const height = points[offset + 1];
+    if (height >= 80) return;
+    const taper = Math.min(1, (80 - height) / 52);
+    const blend = taper * taper * (3 - 2 * taper);
+    const across = points[offset] - pivot[0], up = height - pivot[1];
+    points[offset] += blend * (across * (cosine - 1) - up * sine);
+    points[offset + 1] += blend * (across * sine + up * (cosine - 1));
+    points[offset + 2] += blend * (points[offset + 2] - pivot[2]) * (distalScale - 1);
+  }
+  for (let offset = 0; offset < mesh.positions.length; offset += 3) move(mesh.positions, offset);
+  move(medial, 0);
+  move(lateral, 0);
+  for (const point of guides) move(point, 0);
+}
+
+function humerus(mesh, rise, width, profile, sites) {
   const center = fraction => -74 * fraction;
   const shaft = (fraction, depth, across, forward) => [center(fraction), rise * fraction, depth, across, forward];
   loft(mesh, [
@@ -24,19 +44,26 @@ function humerus(mesh, rise, width) {
     [-14, 53, -7, 14, 9], [-10, 36, -9, 20, 8, 0.6, -0.1], [-6, 23, -8, 25, 6, 0.3, -0.14],
     [-3, 16, -7.5, 29, 4, 0, -0.17], [-2, 10, -6, 27, 4, 0, -0.16], [0, 4, -4, 23, 5, 0, -0.12],
   ], width);
-  mesh.oval([-78, rise, -2], 22, 23, 23, 32);
+  const head = profile ? [-74, rise, 0] : [-78, rise, -2];
+  mesh.oval(head, profile ? 23 : 22, 23, 23, 32);
   mesh.oval([-51, rise + 1, -3], 10, 15, 12, 20);
   mesh.oval([-64, rise - 6, 15], 9, 11, 7, 18);
-  mesh.sweep([[-52, rise - 4, 10], [-52, rise - 31, 12], [-54, rise - 57, 14],
+  const inset = profile ? 2 : 0;
+  mesh.sweep([[-52, rise - 4, 10], [-52 - inset, rise - 31, 12 - inset], [-54 - inset, rise - 57, 14 - inset],
     [-40, rise * 0.62, 12]], [4.1, 3.6, 2.8, 1.2], 12);
+  const start = mesh.indices.length;
   mesh.oval([-27, 13, -3], 8, 10, 8, 20);
+  sites.medialFaces = { start, end: mesh.indices.length };
   mesh.oval([21, 14, -11], 8, 10, 6, 20);
+  const medial = [-35, 13, -3], lateral = [29, 14, -11];
+  sites.guides = [[-31, 13, 11], [-28, 10, -16]];
+  if (profile) shapeDistalEnd(mesh, medial, lateral, sites.guides, profile);
   mesh.oval([16, 0, 0], 11, 11.5, 11.5, 24);
   mesh.sweep([[-24, 0, 0], [-20, 0, 0], [-14, 0, 0], [-8, 0, 0], [-2, 0, 0], [2, 0, 0]],
     [9, 11, 9, 9, 10.5, 8], 24);
   return [
-    ['Humeral head', [-78, rise, -2]], ['Deltoid tuberosity', [center(0.55) + 10 * width, rise * 0.55, 7]],
-    ['Medial epicondyle', [-35, 13, -3]], ['Lateral epicondyle', [29, 14, -11]],
+    ['Humeral head', head], ['Deltoid tuberosity', [center(0.55) + 10 * width, rise * 0.55, 7]],
+    ['Medial epicondyle', medial], ['Lateral epicondyle', lateral],
   ];
 }
 
@@ -75,11 +102,12 @@ export function buildArm(body, widths = {}) {
   const unit = body.scale / 1000;
   const rise = (body.shoulder[1] - body.elbow[1]) / unit;
   const length = body.forearmM / unit;
+  const sites = {};
   const parts = [humerus, radius, ulna].map((generator, index) => {
     const mesh = new Surface();
     const id = shaftIds[index];
     const width = widths[id] ?? 1;
-    const points = generator(mesh, index === 0 ? rise : length, width);
+    const points = index === 0 ? generator(mesh, rise, width, body.humerus, sites) : generator(mesh, length, width);
     const landmarks = points.map(([name, position]) => ({ name, point: position.map(value => value * unit) }));
     return { id, name: id[0].toUpperCase() + id.slice(1), frame: id, landmarks, ...mesh.compile(unit) };
   });
@@ -89,6 +117,7 @@ export function buildArm(body, widths = {}) {
   const axisLength = Math.hypot(...twist);
   return {
     parts: [...parts, ...handBones(body, widths)], origin: body.elbow,
+    medialFaces: sites.medialFaces, ligamentGuides: sites.guides.map(point => point.map(value => value * 0.001 * body.scale)),
     flexion: { pivot: [0, 0, 0], axis: [-1, 0, 0] },
     rotation: { pivot: radialHead, end: ulnarHead, axis: twist.map(value => value / axisLength) },
   };

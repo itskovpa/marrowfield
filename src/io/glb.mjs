@@ -110,8 +110,9 @@ export function encodeScene(parts, instances, configure) {
   return Buffer.concat([header, json, binary, ...chunks]);
 }
 
-export function encodeGlb(parts, times, takes = [], instances) {
+export function encodeGlb(parts, times, takes = [], instances, credits) {
   return encodeScene(parts, instances, (document, store) => {
+    if (credits) document.asset.copyright = credits;
     if (!takes.length) return;
     const input = store(times, 'SCALAR', undefined, true);
     document.animations = takes.map(({ name, part, track, axis }) => {
@@ -129,7 +130,7 @@ export function encodeGlb(parts, times, takes = [], instances) {
   });
 }
 
-export function encodePose({ templates, parts }, frames) {
+export function encodePose({ templates, parts }, frames, credits) {
   const meshes = new Map(templates.map((part, index) => [part.id, index]));
   const nodes = parts.map(({ id, bone, frame }) => {
     const pose = frames[frame];
@@ -137,5 +138,5 @@ export function encodePose({ templates, parts }, frames) {
       pose[2], pose[6], pose[10], 0, pose[3], pose[7], pose[11], 1];
     return { name: id, mesh: meshes.get(bone), matrix: pose.every((value, index) => value === identity[index]) ? undefined : matrix };
   });
-  return encodeGlb(templates, undefined, [], nodes);
+  return encodeGlb(templates, undefined, [], nodes, credits);
 }

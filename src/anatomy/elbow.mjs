@@ -35,14 +35,20 @@ export function elbowFibers({ body, arm }, yawRad, extraSlackM, stiffnessNPerM) 
   const { pivot, axis } = arm.flexion;
   const hinge = { pivot, axis: transform(rotate([0, 1, 0], yawRad), axis, 0) };
   const point = coordinates => coordinates.map(value => value * 0.001 * scale);
-  const bundle = (fixed, moving, slackMm) => {
-    const origin = attach(arm.parts.find(part => part.id === 'humerus'), point(fixed));
+  const bundle = (fixed, moving, slackMm, onsetDeg) => {
+    const region = body.humerus ? arm.medialFaces : undefined;
+    const origin = attach(arm.parts.find(part => part.id === 'humerus'), fixed, undefined, region);
     const insertion = attach(arm.parts.find(part => part.id === 'ulna'), point(moving));
-    return { ...hingeFiber(hinge, origin.point, insertion.point, 0.001 * scale * slackMm + extraSlackM,
+    let baseM = 0.001 * scale * slackMm;
+    if (region) {
+      const end = transform(rotate(axis, onsetDeg * Math.PI / 180, pivot), insertion.point);
+      baseM = Math.hypot(...end.map((value, index) => value - origin.point[index])) - 0.002 * scale;
+    }
+    return { ...hingeFiber(hinge, origin.point, insertion.point, baseM + extraSlackM,
       stiffnessNPerM, 85), origin, insertion };
   };
   return [
-    bundle([-31, 13, 11], [-20, -21, 10], 24),
-    bundle([-28, 10, -16], [-20, 12, -20], 26),
+    bundle(arm.ligamentGuides[0], [-20, -21, 10], 24, 68),
+    bundle(arm.ligamentGuides[1], [-20, 12, -20], 26, 75),
   ];
 }

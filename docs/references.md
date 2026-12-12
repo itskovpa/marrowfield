@@ -63,6 +63,34 @@ At that fitted pose, the closest sampled humerus–radius / humerus–ulna separ
 
 **Decision: neither variant replaces the rest arm.** The first improves line direction but worsens both humeral endpoints. The second improves all four endpoint distances but interpenetrates on both sides. The offline tilt is not a new game joint. The atlas-backed `registration-check` requires this failure to remain visible until the surfaces or fit method change. Revisit with separately labeled landmarks and multi-subject evidence.
 
+### Humerus landmark profile
+
+**Credit and changes.** [Heath B. Henninger, *3D models of the human scapula and humerus with defined anatomic landmarks*, v1.11](https://doi.org/10.5281/zenodo.19077748), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The optional [recipe](../examples/landmarks.json) adapts three median proportions into procedural shape parameters. Include this notice and the changes when sharing the recipe, still or clip, alongside applicable [atlas](#bodyparts3d-identify-bones-before-fitting-them) and [muscle](#opensim-muscle-parameters) credits. No source mesh, participant record or clinical information is shipped.
+
+**Reproduce.** `node tools/humerus.mjs` checks the generated meshes, labeled sites, shoulder pivot, reflection, region-restricted ligament origins, end torques, slack, recipe round trip and a combined shoulder sweep without external data. To recalculate the proportions, put these two unmodified tables from the [release](https://zenodo.org/records/19077748) `database_v1.11.zip` in ignored `out/humerus/`. Run `node tools/humerus.mjs out/humerus`. [The tool](../tools/humerus.mjs) pins SHA-256, uses the whole-bone flag and required geometry fields, and emits aggregate comparisons. Do not commit the originals. The ZIP uses a different revision suffix from the README for the paired table.
+
+| Input | SHA-256 |
+| --- | --- |
+| `README_v1.11.pdf` (landmark definitions, not needed by the tool) | `f85973671406bec6428d1dfbab7a2d050794f064b7eb1c6946eaa9e637ef8748` |
+| `paired_humeri_model_data_v1.11.csv` | `a0d5e1da1f59abf4bba3a1deb27829ff7b337a90833d86b02c6ef22657736dcd` |
+| `single_humeri_model_data_v1.1.csv` | `dc93d393862b318761475edece5ff9776115a53a7898cbe458f69123fe072921` |
+
+**Frame and scale.** Use the native CT coordinates. Let `up` point from the midpoint of the two epicondyles to the fitted head center HHC. Let `across` point from medial ME to lateral LE. Use their lengths `L` and `W`, and the head sphere radius `R` (HHR). Inclination is `asin(dot(up, across) / (L W))`, positive when LE is closer to the head along `up`. This is not a carrying angle, a global axis or a flexion limit. Dot products and lengths are invariant under a common rotation or reflection; no scanner-to-game rotation is needed. The ratios require the same length units within each row, not an absolute CT or STL scale. Neither stature nor a landmark-to-height regression enters the fit.
+
+Use all 60 pairs for the three coordinate-wise medians. Keep the five single humeri out of the fit. Compare mean absolute error (MAE) on those five only. Their descriptive statistics were visible during development; this is a small non-blinded check, not an independent population study. The release is a mixed convenience sample, and two sides of one specimen are not independent subjects.
+
+| Quantity | Paired median | Original | Profile | Unpaired MAE, original → profile |
+| --- | ---: | ---: | ---: | ---: |
+| L / R | 11.4437 | 13.3834 | 11.4471 | 2.0722 → 0.9551 |
+| W / L | 0.2316 | 0.2096 | 0.2315 | 0.0208 → 0.0125 |
+| Inclination | 3.60° | −13.22° | 3.62° | 15.78° → 3.22° |
+
+**Rebuild the shape.** Retain the authored 23 mm superior head radius at 1.76 m stature (original head radii 22/23/23 mm). Center a sphere on the shoulder pivot. Set `L` to 23 mm times the first median. In local mm the head is `[-74, rise, 0]` and the epicondylar midpoint is `[-3, 13.5, -7]`. Thus `rise = 13.5 + sqrt(L² − 71² − 7²)`. The shoulder-to-elbow distance `hypot(rise, 74)` rounds to **277 mm**, not `L`. Scale the distal span `[64, 1, -8]` by the second median times `L` divided by its original length. Rotate about local +Z around the midpoint until inclination matches the third median. The rounded recipe uses scale 0.945 and 18.6° of local roll. Taper both changes between 28 and 80 mm above the elbow. This modifies the loft, both epicondyles and the ligament guides together.
+
+**Reject a whole-end transform.** Rolling the joint surfaces too made the radius cross the humerus in deep flexion. Keep the procedural capitulum and trochlea on the existing hinge. Recess two proximal crest controls by 2 mm in both lateral and anterior coordinates. Sweeping −40° to 120° shoulder flexion with 0° to 100° abduction in 5° steps reduced poses with humerus/clavicle/scapula crossings from 5 to 0 out of 693 bilateral poses. The fitted arm also cleared the separate 780-pose elbow grid on each side. This tests discrete geometry, not articular motion or cartilage contact. The correction does not change the default rig or the earlier atlas study.
+
+**Rebind and retest.** Unrestricted nearest-triangle projection moved one virtual origin to the trochlea. Restrict both to the generated medial epicondyle triangles. Reusing the old slack lengths left the extension-side fiber inactive. Set each nominal rest length from its own projected span at 68° or 75° at zero yaw, minus 2 mm times body scale, then add the user slack in metres. The angles preserve a slack window around 72° at the reference size and default settings. These are engineering choices, not measured ligament insertions or material properties. The fitted 32 N hold is 93.99° vs 105.28° unloaded. Disabling ligament torque changes the motion by up to 0.587°. The maximum 960/1920 Hz release difference across 810 tests is 0.238°. The fitted lift passed 104,752,608 enclosure samples at rest and all 361 frames. See [offline checks](../README.md#verify-offline).
+
 ### Elbow leverage
 
 [Murray, Buchanan & Delp (2000), methods and table 2](https://nmbl.stanford.edu/publications/pdf/Murray2000.pdf) estimated moment arms from tendon excursion in ten cadaveric arms (nine for brachialis), at neutral forearm rotation. The modeled lift uses zero twist; the two neutral poses have not been registered. `node tools/tissue.mjs` measures the signed mean by dividing negative excursion by angular travel in radians, and estimates peak magnitude on a 1° grid. The comparison below uses absolute values in mm, converting the paper's cm. It compares our analytic curves to group summaries of filtered measurements.
@@ -114,7 +142,7 @@ Error roughly halves with each halving of the step. The [lift's 0.5° refinement
 
 | Priority and source | What it saves | Boundary and acceptance check |
 | --- | --- | --- |
-| 1 · Humerus variability — [Henninger v1.11](https://zenodo.org/records/19077748), CC BY 4.0 | Start with the CSV landmarks and radii for the 125 complete humeri, not manual segmentation. | Mixed healthy/pathological convenience sample. Confirm units against the README; keep paired specimens together when splitting fit and evaluation. Compare held-out width and landmark error against uniform scaling. No demographic rows in the game. |
+| 1 · More humerus variation — [Henninger v1.11](https://zenodo.org/records/19077748), CC BY 4.0 | The [landmark fit](#humerus-landmark-profile) uses CSVs only. Compare the next profile against actual surfaces. | Check mesh units and head-sphere fitting against the original data. Keep paired specimens together and use a separate sample to test generalization. |
 | 2 · Playback — [HLM-MOCAP v1](https://doi.org/10.17632/6nwppg5syn.1), CC BY 4.0, [methods](https://doi.org/10.1016/j.dib.2026.112849) | Start with one near-planar reach from the trial CSVs, not time-normalized group averages. The release covers 40 participants sampled at 200 Hz. | Check file terms and marker units, convert mm to m and frames to seconds. Compute bend from shoulder→elbow and elbow→wrist directions. Compare peak-speed timing, wrist-path error and out-of-plane residual to a duration-matched clip. Measure position and velocity at both handoffs. Markers do not establish force or full forearm twist. |
 | 3 · Carpal motion — [Mayo wrist Data v2](https://doi.org/10.5281/zenodo.18353473), CC BY 4.0 | Once the wrist articulates, compare native carpal motion with bone-to-radius transforms, not a new scan pipeline. | Small, task-specific right-hand sample. Verify axis order, translation units, STL scale and time base. Do not use the [separate Models release](https://doi.org/10.5281/zenodo.18354296), CC BY-NC 4.0. |
 

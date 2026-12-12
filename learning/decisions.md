@@ -42,6 +42,8 @@
 
 **Experiment · 2026-12-12 · clearance.** A fixed lateral convention and an extra 13° forearm tilt reduced all four end errors while introducing a humerus–radius crossing. The closest humerus–ulna pair in each atlas arm was edge–edge, missed by the vertex-only estimate. Use `node tools/proximity.mjs` and the [atlas-backed registration check](../docs/references.md#whole-arm-registration). Check direction, end positions and triangle clearance together. Never use an unsigned gap as a penetration depth.
 
+**Experiment · 2026-12-12 · regional reattachment.** The [humeral fit](../docs/references.md#humerus-landmark-profile) moved a nearest-triangle origin onto the trochlea. The anchor was numerically attached but on the wrong structure. Old slack lengths also disabled one fiber. Preserve the allowed triangle region through shape changes, recompute rest lengths from a stated reference posture and test opposing torques and the quiet window. `node tools/humerus.mjs` also checks combined shoulder motions: separate pitch and abduction sweeps missed five crossings. Recheck active motion with `node tools/tissue.mjs --landmarks --sweep`.
+
 ## L008
 
 **Owner direction · 2026-12-12 · project.** Preserve development progress in short annotated videos for later social editing. Before changing an observable behavior, keep its reproducible input or local snapshot. At a visible milestone, render one clear comparison or demonstration using the actual project. Guard: verify any claims, inspect the [vertical cut](../docs/shorts.md) at phone size without sound, then decode the final video and audio. Keep generated footage outside Git. Preparing a clip is not permission to post it. Revisit the format when editorial feedback changes it.

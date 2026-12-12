@@ -7,10 +7,13 @@ node tools/animate.mjs --check
 node tools/animate.mjs --kick --check
 node tools/animate.mjs --target --check
 node tools/animate.mjs --stride --check
+node tools/animate.mjs examples/landmarks.json --check
 node tools/animate.mjs out/my-recipe.json --check
 ```
 
 Each command replaces `out/animated-<take>.glb` after the optional checks. Without a recipe, the input is `examples/muscle.json`. Flags override only the take. The entire six-second take exports, not the selected frame or inspection layer. A frozen manual pose may have no animation channel. The stride is authored, not a balance simulation. The target includes the lane, goal markers and the ball's center track. No viewer lighting, shadows, editor, custom extensions or separate files are required. Model credits are in `asset.copyright`.
+
+Recipes with `body.humerus` get a `-landmarks` filename suffix. The [fitted lift](references.md#humerus-landmark-profile) writes `out/animated-muscle-landmarks.glb`, separate from the original.
 
 ## What plays back
 
@@ -22,11 +25,12 @@ For each sampled vertex, invert its band transform, subtract rest, and keep only
 
 `--check` reads the encoded JSON and binary chunks back through a [separate keyframe reader](../tools/performance-reader.mjs), not the in-memory bake. It reconstructs the corrected positions and applies quaternion rotations and translations. It compares all 24,950 vertices at 361 keys (9,006,950 samples), demands less than 1 mm worst Euclidean error and checks the ball center to within 1 µm. This narrow reader is for our own output, not untrusted files. The check does not bound interpolation error between keys, guarantee compatibility with every viewer or validate the source anatomy.
 
-| Default take | Bytes | Bands | Shapes | RMS mm | Worst mm |
+| Take | Bytes | Bands | Shapes | RMS mm | Worst mm |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Muscle lift | 2,194,856 | 48 | 6 | 0.0109 | 0.3549 |
+| Landmark fit lift | 2,196,136 | 48 | 6 | 0.0109 | 0.4805 |
 | Supported kick | 2,703,252 | 64 | 9 | 0.0134 | 0.4463 |
 | Target kick | 2,749,940 | 64 | 9 | 0.0126 | 0.3288 |
 | Stride | 2,394,836 | 91 | 3 | 0.0008 | 0.0179 |
 
-All four passed the Khronos glTF Validator without errors or warnings. See [cut 12](shorts.md) for a side-by-side replay rendered from the bytes. On an i7-14700KF with Node 26.13.1, the median of three default target bakes, excluding session setup, encoding and checking, went from 2.043 s with full residual rows to 1.724 s with active vertices only. First-bake process peak RSS went from 204,704 to 127,108 KiB, including setup. The worst residual stayed 0.329 mm. Packing byte joint indices and normalized unit weights saved another 399,184 file bytes. These are offline costs, not game frame times.
+All five passed the Khronos glTF Validator without errors or warnings. See [cut 12](shorts.md) for a side-by-side replay rendered from the bytes. On an i7-14700KF with Node 26.13.1, the median of three default target bakes, excluding session setup, encoding and checking, went from 2.043 s with full residual rows to 1.724 s with active vertices only. First-bake process peak RSS went from 204,704 to 127,108 KiB, including setup. The worst residual stayed 0.329 mm. Packing byte joint indices and normalized unit weights saved another 399,184 file bytes. These are offline costs, not game frame times.

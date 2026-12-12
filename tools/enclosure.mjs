@@ -66,7 +66,8 @@ function solid({ positions, indices }, limit) {
   };
 }
 
-const input = JSON.parse(await readFile(new URL('../examples/muscle.json', import.meta.url), 'utf8'));
+const example = process.argv.includes('--landmarks') ? 'landmarks' : 'muscle';
+const input = JSON.parse(await readFile(new URL(`../examples/${example}.json`, import.meta.url), 'utf8'));
 if (process.argv.includes('--kick')) input.workbench.take = 'kick';
 if (process.argv.includes('--target')) input.workbench.take = 'target';
 const session = readSession(input);

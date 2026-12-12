@@ -18,13 +18,18 @@ run('tools/lift-check');
 run('tools/bake');
 run('tools/proximity');
 run('tools/registration-check');
+run('tools/humerus');
+const landmarks = 'examples/landmarks.json';
+for (const check of ['clearance', 'body', 'passive', 'character']) run(`tools/${check}`, landmarks, '--sweep');
+run('tools/tissue', '--landmarks', '--sweep');
+run('tools/animate', landmarks, '--check');
 run('tools/clearance', '--sweep');
 run('tools/body', 'examples/muscle.json', '--sweep');
 run('tools/passive', '--sweep');
 run('tools/tissue', '--sweep');
 run('tools/character', '--sweep');
-for (const take of [[], ['--kick'], ['--target']]) {
-  if (take.length) run('tools/legs', ...take, ...(full ? ['--full'] : []));
+for (const take of ['--kick', '--target']) run('tools/legs', take, ...(full ? ['--full'] : []));
+for (const take of [[], ['--landmarks'], ['--kick'], ['--target']]) {
   run('tools/enclosure', ...take, ...(full ? ['--full'] : ['--sweep', '--panels']));
 }
 run('tools/authority');

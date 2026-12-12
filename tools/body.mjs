@@ -4,6 +4,7 @@ import { controls, framesAt, radians, stride } from '../examples/pose.mjs';
 import { poseRig } from '../src/anatomy/pose.mjs';
 import { crossingPairs } from '../src/geometry/crossings.mjs';
 import { encodePose } from '../src/io/glb.mjs';
+import { modelCredits } from './credits.mjs';
 
 const args = process.argv.slice(2);
 const path = args.find(arg => arg !== '--sweep') ?? new URL('../examples/lift.json', import.meta.url);
@@ -57,7 +58,8 @@ if (args.includes('--sweep')) {
   }
 }
 const output = new URL('../out/', import.meta.url);
-const bytes = encodePose(rig, frames);
+const bytes = encodePose(rig, frames, modelCredits(rig.body, !!session.contraction));
+const file = rig.body.humerus ? 'body-landmarks.glb' : 'body.glb';
 await mkdir(output, { recursive: true });
-await writeFile(new URL('body.glb', output), bytes);
-console.log(`out/body.glb: ${bytes.length} bytes, static pose`);
+await writeFile(new URL(file, output), bytes);
+console.log(`out/${file}: ${bytes.length} bytes, static pose`);

@@ -14,6 +14,8 @@ node tools/workbench.mjs
 
 Open `out/workbench.html` in a recent browser. **Muscle lift** opens on the assembled character under load. Use the layer menu to inspect **Skeleton → Ligaments → Muscles & tendons → Fascia → Coupled skin**. **Pose only** removes tissue displacement without changing the joint angles. Try reducing **Muscle drive** to zero, or switching the load to the other palm. [How the experiment works](docs/tissue.md).
 
+Open `out/landmarks.html` for the same lift with an [upper arm fit](docs/references.md#humerus-landmark-profile) based on two ratios and one angle from 120 paired humeri. Compare **Elbow detail → Ligaments**, then return to **Full body → Coupled skin**. This optional recipe changes the bone shape, ligament attachment sites and resting lengths, not just the visible surface. To export it, run `node tools/animate.mjs examples/landmarks.json --check` and open `out/animated-muscle-landmarks.glb`.
+
 Select **Supported kick** for a muscle-driven leg on the loaded side, **Forearm lift** for the original motor comparison and manual joint controls, or **Stride** for authored playback. **Save recipe** downloads JSON that **Open** can restore. See [controls, coordinate frames and limitations](docs/workbench.md).
 
 Open `out/target.html` for a [target kick](docs/target.md). Try **Kick again**, then set **Gust force** to **0.2 N** and repeat. The same muscle commands now land the ball inside the green strip. Compare **Coupled skin**, **Cached skin** and **Pose only** on the same timeline. Run `node tools/target.mjs --full --profile` and then `node examples/replay.mjs` to reuse the recorded kick on three body sizes without the editor.
@@ -46,7 +48,7 @@ To make a variation, copy [the recipe](examples/lift.json) to `out/variant.json`
 
 Run `node tools/verify.mjs` from a source checkout. It checks the hinge, bone geometry, passive and active tissue, skin, contact, handoffs and recorded motion, decodes the animated exports and rebuilds the viewers. It stops at the first failing command and replaces generated files in `out/`. No package install, browser or external datasets are needed.
 
-Use `node tools/verify.mjs --full` to check enclosure at rest and all 361 frames of each default muscle lift, supported kick and target kick, and run both full leg checks. These are regression tests for specific builds and actions, not validation of arbitrary proportions or anatomical accuracy. [External calibration](docs/references.md) and [visual review](docs/shorts.md) are separate.
+Use `node tools/verify.mjs --full` to check enclosure at rest and all 361 frames of both muscle lifts, the supported kick and the target kick, and run both full leg checks. These are regression tests for specific builds and actions, not validation of arbitrary proportions or anatomical accuracy. [External calibration](docs/references.md) and [visual review](docs/shorts.md) are separate.
 
 ## Project map
 

@@ -11,7 +11,8 @@ import { identity, rotate, transform } from '../src/geometry/frame.mjs';
 import { bellyRadius, measureMuscle, stepMuscle } from '../src/physics/muscle.mjs';
 import { anatomyLayers } from '../src/render/layers.mjs';
 
-const input = JSON.parse(await readFile(new URL('../examples/muscle.json', import.meta.url), 'utf8'));
+const example = process.argv.includes('--landmarks') ? 'landmarks' : 'muscle';
+const input = JSON.parse(await readFile(new URL(`../examples/${example}.json`, import.meta.url), 'utf8'));
 const session = readSession(input);
 const { rig, contraction, recipe } = session;
 const { focus, chains } = contraction;
@@ -142,7 +143,8 @@ const loose = fresh();
 for (const chain of loose) chain.fibers = [];
 const released = recordContraction(session, 960, loose);
 const ligamentEffect = difference(focus.angle, released.focus.angle) / radians;
-assert(ligamentEffect > 1);
+if (example === 'landmarks') assert(ligamentEffect > 0.55 && ligamentEffect < 0.6);
+else assert(ligamentEffect > 1);
 console.log(`Hold: unloaded ${(unloaded.contraction.focus.angle[frame] / radians).toFixed(2)}°, 32 N ${(focus.angle[frame] / radians).toFixed(2)}°, drive off ${(noDrive.contraction.focus.angle[frame] / radians).toFixed(2)}°`);
 console.log(`Removing ligament torque changes flexion by up to ${ligamentEffect.toFixed(3)}°. Peak 960/1920 Hz difference: ${error.toFixed(3)}°`);
 
@@ -182,7 +184,8 @@ if (process.argv.includes('--sweep')) {
   checkFlexorClearance();
   for (const [heightM, forearm, hand, upper, slackMm] of [[1.4, 0.21, 0.14, 0.26, 0], [2.2, 0.33, 0.22, 0.39, 6]]) {
     const scale = heightM / 1.76;
-    const body = { heightM, forearmM: forearm * scale, handM: hand * scale, upperArmM: upper * scale, shoulderWidthM: 0.38 * scale };
+    const body = { heightM, forearmM: forearm * scale, handM: hand * scale, upperArmM: upper * scale, shoulderWidthM: 0.38 * scale,
+      humerus: rig.body.humerus };
     const scene = readSession({ ...input, body, workbench: { ...input.workbench, release: { slackMm, stiffnessNPerMm: 18 } } });
     checkPaths(scene.contraction);
     const delta = checkRate(scene);

@@ -21,13 +21,14 @@ export function readSession(input) {
   }
   const recipe = {
     version,
-    body: { heightM: body.heightM, shoulderWidthM: body.shoulderWidthM, forearmM: body.forearmM,
+    body: { heightM: body.heightM, shoulderWidthM: body.shoulderWidthM, forearmM: body.forearmM, humerus: body.humerus,
       upperArmM: body.upperArmM, handM: body.handM, kneeHeightM: body.kneeHeightM, footM: body.footM },
     actor: { id: actor.id, positionM: actor.positionM },
     field: { actorId: field.actorId, centerM: field.centerM, radiusM: field.radiusM,
       startS: field.startS, endS: field.endS, downN: field.downN },
   };
   const lift = recordLift(recipe, 240, usesMuscles(workbench.take));
+  if (lift.body.humerus) recipe.body.humerus = lift.body.humerus;
   const { upperArmM, handM, kneeHeightM, footM } = lift.body;
   Object.assign(recipe.body, { upperArmM, handM, kneeHeightM, footM });
   const { side = 'left', scope = input.workbench ? 'arm' : 'body', selected = scopes[scope], frame = 180,

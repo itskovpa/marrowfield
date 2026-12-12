@@ -4,6 +4,8 @@ Run `node tools/workbench.mjs` and open `out/workbench.html`. The generated file
 
 ## Explore the body
 
+Open `out/landmarks.html` or load [landmarks.json](../examples/landmarks.json) with **Open** to try [Landmark fit](references.md#humerus-landmark-profile). The upper arm is 277 mm from pivot to pivot at 1.76 m height. In **Elbow detail** compare the two ligament origins and switch to **Passive elbow** to see how changing the geometry affects release. Load [muscle.json](../examples/muscle.json) to compare the original build. Reset returns to the recipe embedded in the current HTML.
+
 The build also creates `out/target.html`, which opens directly on the [target kick](target.md) just after contact. Choose **Full body** to see the lane. The **Load at** side chooses the kicking leg in both kick takes. The palm load remains a separate experiment. Switch between **Coupled skin**, **Cached skin** (bakes on first use) and **Pose only** to compare surfaces at identical joint angles.
 
 The opening view shows the whole body at three seconds into [Muscle lift](tissue.md). The layer menu compares the solved layers and the same pose with no tissue offsets. Drag to orbit or choose **Arm only** and **Side** to see the elbow. The inspector reports the elbow on the **Load at** side, independent of bone selection. Muscle drive and extra ligament slack affect all modeled joints. Slack and stiffness are shared with **Passive elbow**. The muscle take uses its own pitch coordinates, not the manual pose, forearm turn or yaw controls.
@@ -39,6 +41,8 @@ For headless use, call `const skin = buildSkin(rig)` once per body build, then `
 Pass the rig and angles in **radians** to [poseRig](../src/anatomy/pose.mjs), then use `frames[part.frame]` to transform each instance. For example, `poseRig(rig, { lean: 0.1, left: { hip: 0.4, knee: 0.7 } })`. Frames are row-major 3×4 transforms to world metres. Paired instances share mesh buffers; their IDs are `left:femur` and `right:femur` while `part.bone` is `femur`. The right instance includes a reflection. Use a renderer that respects winding. Treat returned frames as read-only; some rigid groups share a transform.
 
 `node tools/body.mjs [recipe.json]` replaces `out/body.glb` with the full selected pose, even for an isolated or regional view. The GLB is a static scene, not a skin, joint hierarchy or motion clip. Keep the JSON for editable landmarks and animation. The [session loader](../examples/arm.mjs) accepts earlier arm recipes. Optional `workbench.scope`, `take` and `pose` preserve framing, take and joint settings. Pose angles are stored in degrees; see the [controls and limits](../examples/pose.mjs). `body.kneeHeightM` and `body.footM` default to scaled 0.477 and 0.25 m.
+
+The optional `body.humerus` object selects a centered head and custom distal profile on both sides. Set both `distalScale` (0.9–1.1) and `rollDeg` (−10 to 20, about bone-local +Z). These are shape controls in JSON, not animated angles. They survive edits and saving. Without the object, the original geometry and slack lengths are used. Only the provided profile is calibrated; arbitrary edits need separate clearance checks. Static exports with this object use `out/body-landmarks.glb` and `out/character-landmarks.glb`.
 
 ## Passive elbow
 

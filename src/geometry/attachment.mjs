@@ -1,7 +1,7 @@
 const difference = (first, second) => first.map((value, axis) => value - second[axis]);
 const dot = (first, second) => first[0] * second[0] + first[1] * second[1] + first[2] * second[2];
 
-export function attach({ positions, indices, id }, target, origin = [0, 0, 0]) {
+export function attach({ positions, indices, id }, target, origin = [0, 0, 0], faces) {
   const local = difference(target, origin);
   let best = Infinity, result;
   function candidate(face, first, second, third) {
@@ -13,7 +13,10 @@ export function attach({ positions, indices, id }, target, origin = [0, 0, 0]) {
     best = distance;
     result = { bone: id, face, weights: [first, second, third], point: point.map((value, axis) => value + origin[axis]) };
   }
-  for (let face = 0; face < indices.length; face += 3) {
+  const startFace = faces?.start ?? 0, endFace = faces?.end ?? indices.length;
+  if (!Number.isInteger(startFace) || !Number.isInteger(endFace) || startFace < 0 || endFace > indices.length ||
+      startFace >= endFace || startFace % 3 || endFace % 3) throw new RangeError('Invalid attachment region');
+  for (let face = startFace; face < endFace; face += 3) {
     const start = indices[face] * 3, next = indices[face + 1] * 3, end = indices[face + 2] * 3;
     let bound = 0;
     for (let axis = 0; axis < 3; axis++) {

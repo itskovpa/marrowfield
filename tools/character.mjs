@@ -9,6 +9,7 @@ import { buildSkin } from '../src/anatomy/skin.mjs';
 import { buildTissue } from '../src/anatomy/tissue.mjs';
 import { rotate, transform } from '../src/geometry/frame.mjs';
 import { encodeGlb } from '../src/io/glb.mjs';
+import { modelCredits } from './credits.mjs';
 
 const args = process.argv.slice(2);
 const path = args.find(arg => arg !== '--sweep') ?? new URL('../examples/muscle.json', import.meta.url);
@@ -109,8 +110,9 @@ const mesh = session.contraction
   ? buildTissue(rig, session.contraction.chains, skin).deform(framesAt(session), session.recipe.workbench.frame)
   : skin.deform(framesAt(session));
 inspect(mesh, rig.parts.length);
-const bytes = encodeGlb([mesh]);
+const bytes = encodeGlb([mesh], undefined, [], undefined, modelCredits(rig.body, !!session.contraction));
+const file = rig.body.humerus ? 'character-landmarks.glb' : 'character.glb';
 const output = new URL('../out/', import.meta.url);
 await mkdir(output, { recursive: true });
-await writeFile(new URL('character.glb', output), bytes);
-console.log(`out/character.glb: ${bytes.length} bytes, static pose, ${mesh.positions.length / 3} vertices, ${mesh.indices.length / 3} triangles, ${skin.bands} blend bands`);
+await writeFile(new URL(file, output), bytes);
+console.log(`out/${file}: ${bytes.length} bytes, static pose, ${mesh.positions.length / 3} vertices, ${mesh.indices.length / 3} triangles, ${skin.bands} blend bands`);

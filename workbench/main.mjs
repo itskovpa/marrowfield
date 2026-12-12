@@ -510,6 +510,9 @@ function openSession(next, initial = false) {
   stop();
   preview = initial;
   session = next;
+  const profiled = !!session.rig.body.humerus;
+  element('landmark-credit').hidden = !profiled;
+  document.querySelector('h1').textContent = profiled ? 'Landmark fit' : 'Anatomy workbench';
   showSkin(editor().skin);
   marks.checked = !session.release && !(editor().skin && editor().scope === 'body');
   compare.checked = axes.checked = false;

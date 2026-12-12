@@ -14,7 +14,7 @@ function study(session, render, arm) {
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.fillStyle = paper;
   context.font = '600 42px Segoe UI';
-  context.fillText('Marrowfield   /   Muscle lift', 52, 70);
+  context.fillText(session.rig.body.humerus ? 'Marrowfield   /   Landmark fit' : 'Marrowfield   /   Muscle lift', 52, 70);
   context.font = '26px Segoe UI';
   context.fillStyle = mint;
   context.textAlign = 'right';

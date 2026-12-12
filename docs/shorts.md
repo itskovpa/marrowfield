@@ -19,6 +19,7 @@ Capture a visible change while the earlier state is still reproducible. Make the
 | `11-handoff.mp4` | Half-speed [regional handoff](target.md#regional-handoff). A leg cutaway and the orange timeline interval show when the kick is simulated. | The percentage counts leg evaluations per target edit once the reference exists. It is not a frame-rate gain. Include both [model credits and adaptations](references.md#opensim-muscle-parameters) when posting. |
 | `12-export.mp4` | The default target simulation and its [decoded GLB](animation.md) at matching keyframes, then the player, lane and ball drawn from the GLB alone. | The error compares simulated and exported vertices, not anatomical accuracy. Include the model credits embedded in the GLB when posting. |
 | `13-gap.mp4` | A 3D [gap measurement](workbench.md#checking-for-intersections) between the humerus and radius. A test tilt from 0° to 13° causes a crossing. Restore the original alignment. | Deliberate offline stress test on the default straight arm, not a measured carrying angle or a new simulated joint. The ulna is hidden. |
+| `14-landmarks.mp4` | Compare the original and [fitted humerus](references.md#humerus-landmark-profile) at one scale, then watch the refitted attachments, palm load, release and assembled character. | The lengths are model pivot distances. Include the Henninger, BodyParts3D and OpenSim credits and modifications when posting. No source scans appear. |
 
 Each cut is 12 seconds, portrait 1080 × 1920, 30 fps. The MP4s use H.264 with 4:2:0 color and AAC audio. Captions are part of the picture. The quiet tone cues are synthesized locally without music or recorded samples.
 
@@ -64,7 +65,12 @@ node tools/shorts.mjs export --preview
 node tools/shorts.mjs export
 node tools/shorts.mjs gap --preview
 node tools/shorts.mjs gap
+node tools/shorts.mjs landmarks --still
+node tools/shorts.mjs landmarks --preview
+node tools/shorts.mjs landmarks
 ```
+
+`landmarks --still` writes `out/landmarks.png`. For the numeric comparison with the source tables, use [the offline landmark check](references.md#humerus-landmark-profile). Rendering needs only the two project recipes.
 
 `tissue --still` writes five matched-pose layers to `out/layers.png`. `skin --still` writes the earlier pose-only study to `out/character.png`. `--preview` writes a twelve-frame PNG contact sheet, replacing only the sheet. Review it before encoding. The MP4 command refuses to overwrite a previous cut. Archive that file first. The exact font rendering depends on the local browser and fonts.
 

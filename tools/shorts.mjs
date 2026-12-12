@@ -11,14 +11,15 @@ import { importMap } from './modules.mjs';
 
 const [story, ...options] = process.argv.slice(2);
 const preview = options.includes('--preview');
-const still = ['skin', 'tissue'].includes(story) && options.includes('--still');
+const still = ['skin', 'tissue', 'landmarks'].includes(story) && options.includes('--still');
 const path = options.find(option => option !== '--preview');
 const source = story === 'snapshot' && options[1] ? pathToFileURL(resolve(options[1]) + '/') : new URL('../', import.meta.url);
-const active = ['tissue', 'anchors', 'calibration', 'kick', 'target', 'handoff', 'export'].includes(story);
-const recipe = JSON.parse(await readFile(new URL(active ? 'examples/muscle.json' : 'examples/lift.json', source), 'utf8'));
+const active = ['tissue', 'anchors', 'calibration', 'kick', 'target', 'handoff', 'export', 'landmarks'].includes(story);
+const example = story === 'landmarks' ? 'landmarks' : active ? 'muscle' : 'lift';
+const recipe = JSON.parse(await readFile(new URL(`examples/${example}.json`, source), 'utf8'));
 const names = { arm: '01-arm', elbow: '02-elbow', body: '03-body', passive: '04-passive', skin: '05-skin', tissue: '06-tissue',
   anchors: '07-anchors', calibration: '08-calibration', kick: '09-kick', target: '10-target', handoff: '11-handoff', export: '12-export',
-  gap: '13-gap' };
+  gap: '13-gap', landmarks: '14-landmarks' };
 if (story === 'kick' || story === 'target') recipe.workbench.take = story;
 if (story === 'handoff' || story === 'export') recipe.workbench.take = 'target';
 const fps = 30, seconds = 12;
@@ -35,12 +36,19 @@ if (story === 'snapshot' && path) {
   const output = `out/clips/${names[story]}`;
   if (!preview && !still && existsSync(`${output}.mp4`)) throw new Error(`Archive ${output}.mp4 before rendering again`);
   let before = story === 'elbow' ? JSON.parse(await readFile(path, 'utf8')) : null;
+  if (story === 'landmarks') {
+    before = JSON.parse(await readFile(new URL('examples/muscle.json', source), 'utf8'));
+    execFileSync(process.execPath, ['tools/humerus.mjs'], { stdio: 'inherit' });
+  }
   if (story === 'export') {
     execFileSync(process.execPath, ['tools/animate.mjs', '--target', '--check'], { stdio: 'inherit' });
     before = (await readFile('out/animated-target.glb')).toString('base64');
   }
   if (story === 'passive') execFileSync(process.execPath, ['tools/passive.mjs'], { stdio: 'inherit' });
-  if (active) execFileSync(process.execPath, story === 'calibration' ? ['tools/tissue.mjs', '--sweep'] : ['tools/tissue.mjs'], { stdio: 'inherit' });
+  if (active) {
+    const checks = story === 'landmarks' ? ['--landmarks', '--sweep'] : story === 'calibration' ? ['--sweep'] : [];
+    execFileSync(process.execPath, ['tools/tissue.mjs', ...checks], { stdio: 'inherit' });
+  }
   if (story === 'anchors') execFileSync(process.execPath, ['tools/enclosure.mjs', '--sweep', '--panels'], { stdio: 'inherit' });
   if (story === 'kick') execFileSync(process.execPath, ['tools/legs.mjs'], { stdio: 'inherit' });
   if (story === 'target') execFileSync(process.execPath, ['tools/target.mjs'], { stdio: 'inherit' });
@@ -62,7 +70,7 @@ if (story === 'snapshot' && path) {
     }, { recipe, before, story, still });
     if (still) {
       const render = await page.evaluate(() => window.drawFrame().toDataURL());
-      const sheet = story === 'tissue' ? 'out/layers.png' : 'out/character.png';
+      const sheet = story === 'landmarks' ? 'out/landmarks.png' : story === 'tissue' ? 'out/layers.png' : 'out/character.png';
       await writeFile(sheet, Buffer.from(render.split(',')[1], 'base64'));
       console.log(sheet);
     } else if (preview) {
@@ -87,7 +95,7 @@ if (story === 'snapshot' && path) {
   }
 } else {
   const stories = Object.keys(names).filter(name => name !== 'elbow').join('|');
-  throw new Error(`Usage: node tools/shorts.mjs snapshot <new.json> [trusted-checkout] | elbow <before.json> [--preview] | ${stories} [--preview] | skin|tissue --still`);
+  throw new Error(`Usage: node tools/shorts.mjs snapshot <new.json> [trusted-checkout] | elbow <before.json> [--preview] | ${stories} [--preview] | skin|tissue|landmarks --still`);
 }
 
 function audio() {
