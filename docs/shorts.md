@@ -2,12 +2,13 @@
 
 Capture a visible change while the earlier state is still reproducible. Make the point understandable on mute. Render the actual project assets, not a reconstruction of what a future system might do. Keep previews, video and baseline geometry in ignored `out/`. No command here posts anything.
 
-## First two cuts
+## Cuts
 
 | File in `out/clips/` | What it shows | What it does not claim |
 | --- | --- | --- |
 | `01-arm.mp4` | Three long bones, eight carpals, five metacarpals and fourteen phalanges assemble. Bend and turn use separate axes. | The assembly is an exploded view. Fingers are not independently actuated. |
 | `02-elbow.mp4` | A matched-pose wipe between `a869c19` and `e3c38f0` at 145° bend and 125° turn. Red highlights whole humeral triangles pierced by the forearm surfaces, including hidden faces. | The count is for the [5° grid](workbench.md#checking-for-intersections) of the three long bones with default dimensions and yaw. It is not a continuous clearance guarantee. |
+| `03-body.mp4` | The 30-bone arm expands to the `e95fb46` rig. Twelve rib meshes mirror into 24 ribs. A knee close-up shows the patella following half the bend angle. The final stride uses the workbench's motion function. | The assembly is exploded for illustration. The 206 bones share 120 meshes. The stride has no ground contact or balance simulation. |
 
 Both are 12 seconds, portrait 1080 × 1920, 30 fps. The MP4s use H.264 with 4:2:0 color and AAC audio. Captions are part of the picture. The quiet tone cues are synthesized locally without music or recorded samples.
 
@@ -18,6 +19,9 @@ Run from the root. Snapshots need only Node. Rendering uses an **optional** loca
 ```sh
 node tools/shorts.mjs arm --preview
 node tools/shorts.mjs arm
+node tools/body.mjs --sweep
+node tools/shorts.mjs body --preview
+node tools/shorts.mjs body
 ```
 
 `--preview` writes a twelve-frame PNG contact sheet, replacing only the sheet. Review it before encoding. The MP4 command refuses to overwrite a previous cut. Archive that file first. The exact font rendering depends on the local browser and fonts.

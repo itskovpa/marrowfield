@@ -14,7 +14,7 @@ const preview = options.includes('--preview');
 const path = options.find(option => option !== '--preview');
 const source = story === 'snapshot' && options[1] ? pathToFileURL(resolve(options[1]) + '/') : new URL('../', import.meta.url);
 const recipe = JSON.parse(await readFile(new URL('examples/lift.json', source), 'utf8'));
-const names = { arm: '01-arm', elbow: '02-elbow' };
+const names = { arm: '01-arm', elbow: '02-elbow', body: '03-body' };
 const fps = 30, seconds = 12;
 
 if (story === 'snapshot' && path) {
@@ -24,7 +24,7 @@ if (story === 'snapshot' && path) {
   const data = JSON.stringify(arm, (_, value) => ArrayBuffer.isView(value) ? Array.from(value) : value);
   await writeFile(path, data, { flag: 'wx' });
   console.log(`Saved the current elbow to ${path}`);
-} else if (story === 'arm' || (story === 'elbow' && path)) {
+} else if (story === 'arm' || story === 'body' || (story === 'elbow' && path)) {
   await mkdir('out/clips', { recursive: true });
   const output = `out/clips/${names[story]}`;
   if (!preview && existsSync(`${output}.mp4`)) throw new Error(`Archive ${output}.mp4 before rendering again`);
@@ -42,7 +42,7 @@ if (story === 'snapshot' && path) {
     await page.evaluate(async inputs => {
       const { createStory } = await import('tools/shorts/stories.mjs');
       window.drawFrame = createStory(inputs);
-    }, { recipe, before });
+    }, { recipe, before, story });
     if (preview) {
       const proof = await page.evaluate(() => {
         const canvas = document.createElement('canvas');
@@ -64,13 +64,15 @@ if (story === 'snapshot' && path) {
     await browser.close();
   }
 } else {
-  throw new Error('Usage: node tools/shorts.mjs snapshot <new.json> [trusted-checkout] | arm [--preview] | elbow <before.json> [--preview]');
+  throw new Error('Usage: node tools/shorts.mjs snapshot <new.json> [trusted-checkout] | arm [--preview] | body [--preview] | elbow <before.json> [--preview]');
 }
 
 function audio() {
   const rate = 48000;
   const samples = new Float32Array(rate * seconds);
-  const cues = story === 'arm' ? [[0, 220], [2, 294], [2.4, 370], [2.8, 440], [5, 330], [5.45, 440],
+  const cues = story === 'body' ? [[0, 220], [0.65, 330], [1.25, 440], [1.85, 554], [2.35, 660], [3, 294],
+    [3.55, 370], [4.1, 440], [4.65, 554], [6, 247], [7, 370], [8, 494], [9, 330], [9.6, 440], [10.2, 554], [10.8, 660]] :
+    story === 'arm' ? [[0, 220], [2, 294], [2.4, 370], [2.8, 440], [5, 330], [5.45, 440],
     [5.9, 554], [6.15, 660], [6.4, 880], [8, 294], [10, 440]] : [[0, 220], [1.5, 165], [3, 165],
     [3.18, 147], [5, 220], [6, 330], [7, 440], [9, 330], [9.18, 440], [9.36, 660]];
   for (const [start, frequency] of cues) {

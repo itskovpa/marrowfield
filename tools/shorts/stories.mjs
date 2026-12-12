@@ -1,4 +1,6 @@
 import { readSession, radians } from '../../examples/arm.mjs';
+import { stride } from '../../examples/pose.mjs';
+import { poseRig } from '../../src/anatomy/pose.mjs';
 import { poseArm, shaftIds } from '../../src/anatomy/arm.mjs';
 import { compose, rotate, transform } from '../../src/geometry/frame.mjs';
 import { crossingPairs, inspectSurface, surfacesCross } from '../../src/geometry/crossings.mjs';
@@ -7,8 +9,9 @@ import { createStudio, ease, amber, mint, coral, paper, bone, orange, green } fr
 const colors = { radius: orange, ulna: green, humerus: bone };
 const pose = (arm, bend, turn) => poseArm(arm, 'left', bend * radians, turn * radians);
 
-export function createStory({ recipe, before }) {
-  const { arm } = readSession(recipe);
+export function createStory({ recipe, before, story }) {
+  const { arm, rig } = readSession(recipe);
+  if (story === 'body') return bodyStory(rig);
   arm.origin = [0, 0, 0];
   const studio = createStudio();
   if (arm.parts.length !== 30) throw new Error('The arm count changed; review the captions');
@@ -25,6 +28,71 @@ export function createStory({ recipe, before }) {
   const pairs = crossingPairs(before.parts, pose(before, 145, 125));
   if (pairs.length !== 2 || !pairs.every(pair => pair.includes('humerus'))) throw new Error('Expected the original elbow crossings');
   return time => elbow(studio, before, arm, time);
+}
+
+function bodyStory(rig) {
+  const studio = createStudio();
+  const firstArm = part => part.side === 'left' && ['arm', 'hand'].includes(part.area);
+  const ribs = rig.parts.filter(part => part.bone.startsWith('rib-'));
+  if (new Set(rig.parts.map(part => part.id)).size !== 206 || rig.parts.filter(firstArm).length !== 30 ||
+      ribs.length !== 24 || new Set(ribs.map(part => part.positions)).size !== 12 || rig.templates.length !== 120) {
+    throw new Error('Update the body captions');
+  }
+  const rest = poseRig(rig);
+  return time => {
+    studio.begin();
+    if (time < 3) {
+      const zoom = ease(time, 0.1, 1.95);
+      const view = studio.view([0.25 * (1 - zoom), 1.06 - zoom * 0.18, 0], 1020 - 552 * zoom, -30 + time * 18);
+      for (const part of rig.parts) {
+        const height = transform(rest[part.frame], part.landmarks[0].point)[1];
+        const start = 0.59 + (1.76 - height) * 0.71;
+        if (firstArm(part)) view.draw(part, rest[part.frame], orange);
+        else if (time >= start) {
+          const spread = 1 - ease(time, start, start + 0.58);
+          view.draw(part, rest[part.frame], bone, [spread * (part.side === 'right' ? -0.43 : part.side ? 0.43 : 0), -0.17 * spread, 0]);
+        }
+      }
+      view.paint();
+      return studio.finish(time, '03', 'From 30 to 206.', ['We started with one arm.', 'Now the whole skeleton moves.']);
+    }
+    if (time < 6) {
+      const view = studio.view([0, 1.32, 0], 1670 + 300 * ease(time, 4.1, 5.8), -28 + 26 * (time - 3), 0, 10);
+      for (const part of rig.parts) {
+        if (part.area !== 'trunk') continue;
+        const frame = rest[part.frame];
+        if (!part.bone.startsWith('rib-')) view.draw(part, frame, bone);
+        else {
+          const start = 3 + Number(part.bone.slice(4)) * 0.11;
+          const spread = 1 - ease(time, start, start + 0.65);
+          const left = part.side === 'left';
+          view.draw(part, frame, left ? orange : green, [(left ? 1 : -1) * 0.15 * spread, 0, 0]);
+        }
+      }
+      view.paint();
+      return studio.finish(time, '03', 'Build one side.', ['Generate 12 rib shapes.', 'Mirror them to make 24.'], mint);
+    }
+    if (time < 9) {
+      const bend = 85 * ease(time, 6, 7.55) - 65 * ease(time, 7.7, 9);
+      const frames = poseRig(rig, { left: { knee: bend * radians } });
+      const view = studio.view(rig.body.knee, 3450, 55 + (time - 6) * 15, 0, 4);
+      for (const part of rig.parts) {
+        if (part.side === 'left' && part.area === 'leg') {
+          view.draw(part, frames[part.frame], part.bone === 'patella' ? orange : part.bone === 'tibia' ? green : bone);
+        }
+      }
+      view.paint();
+      const point = transform(frames['left:patella'], [0.094, 0.488, 0.041]);
+      studio.label('Patella', view.point(point), 920, 680, amber);
+      studio.text(`${Math.round(bend)}°`, 90, 557, 80, mint);
+      return studio.finish(time, '03', 'Bend the knee.', ['The kneecap follows half', 'the bend angle in this rig.']);
+    }
+    const frames = poseRig(rig, stride(time - 9));
+    const view = studio.view([0, 0.88, 0], 472, 82 - 21 * (time - 9), 0, 3);
+    for (const part of rig.parts) view.draw(part, frames[part.frame], part.side === 'left' && part.area === 'leg' ? orange : bone);
+    view.paint();
+    return studio.finish(time, '03', 'First stride.', ['206 bones. 120 meshes.', 'No ground contact yet.'], mint);
+  };
 }
 
 function assembly(studio, arm, time) {
