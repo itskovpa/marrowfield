@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anatomy workbench · Marrowfield</title>
+  <style>WORKBENCH_STYLES</style>
+  <script type="importmap">WORKBENCH_MODULES</script>
+  <script type="application/json" id="defaults">DEFAULT_RECIPE</script>
+  <script type="module">import 'workbench/main.mjs';</script>
+</head>
+<body>
+  <header>
+    <svg class="brand" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 25V8l7 6 6-10 6 10 7-6v17l-7-5-6 8-6-8zM10 14v6m12-6v6M3 8l13 11L29 8M16 19v9"/></svg>
+    <strong>Marrowfield</strong><h1>Anatomy workbench</h1>
+    <div class="actions">
+      <button id="reset" title="Reset to the default recipe" aria-label="Reset recipe" data-icon="reset"></button>
+      <button id="open" data-icon="folder" aria-label="Open recipe"><span>Open</span></button>
+      <input id="file" type="file" hidden accept=".json,application/json">
+      <button class="primary" id="save" data-icon="save">Save recipe</button>
+    </div>
+  </header>
+  <aside class="library">
+    <section>
+      <h2>Skeleton</h2>
+      <div class="switch" id="sides" role="group" aria-label="Active side">
+        <button data-side="left" aria-pressed="true">Left arm</button><button data-side="right" aria-pressed="false">Right arm</button>
+      </div>
+    </section>
+    <nav id="bones" aria-label="Bone selection"></nav>
+    <section class="layers">
+      <h3>Overlays</h3>
+      <label data-icon="pin">Landmarks<input type="checkbox" id="marks" checked></label>
+      <label data-icon="axis">Joint axes<input type="checkbox" id="axes"></label>
+      <label data-icon="ghost">Reference pose<input type="checkbox" id="compare"></label>
+    </section>
+  </aside>
+  <main>
+    <div class="viewbar">
+      <select aria-label="View framing" id="scope"><option value="arm">Arm only</option><option value="body">Full skeleton</option></select>
+      <button id="isolate" data-icon="isolate" aria-pressed="false">Isolate</button>
+      <select aria-label="Camera angle" id="angle"><option value="orbit">Oblique</option><option value="front">Front</option><option value="side">Side</option><option value="top">Top</option><option value="free" hidden>Free orbit</option></select>
+    </div>
+    <div id="viewport">
+      <canvas id="scene" tabindex="0" aria-label="Arm model. Drag or use arrow keys to orbit, scroll or use plus and minus to zoom. Click a bone to select. F fits the view."></canvas>
+      <canvas id="guides" aria-hidden="true"></canvas>
+    </div>
+    <div class="viewtools">
+      <div class="zoom"><button id="minus" data-icon="minus" aria-label="Zoom out" title="Zoom out"></button><span id="magnification">100%</span><button id="plus" data-icon="plus" aria-label="Zoom in" title="Zoom in"></button></div>
+      <button id="fit" data-icon="fit" title="Fit view (F)" aria-label="Fit view"></button>
+      <small>Drag to orbit · Shift + drag to pan</small>
+    </div>
+    <div id="message" role="status" hidden></div>
+    <div id="limit" hidden>Deep flexion · Proxy bones may overlap</div>
+  </main>
+  <aside class="inspector">
+    <section class="part-title">
+      <h2 id="name"></h2><p id="path"></p>
+      <div class="switch" role="group" aria-label="Inspector panel">
+        <button id="shape" aria-pressed="true">Shape</button><button id="points" aria-pressed="false">Attachments</button>
+      </div>
+    </section>
+    <section id="dimensions">
+      <h3>Paired dimensions</h3>
+      <div id="measurements"></div>
+    </section>
+    <section id="attachments" hidden>
+      <h3>Attachment offset</h3>
+      <select id="anchor" aria-label="Landmark for attachment"></select>
+      <div id="coordinates"></div>
+      <p class="hint">Offsets are relative to the bone at rest. The joint pivot stays fixed.</p>
+      <button id="clear" data-icon="reset">Clear offset</button>
+    </section>
+    <section><h3>Joint pose</h3><div id="pose"></div></section>
+    <section><h3>Interaction</h3><div id="force"></div><p id="window" class="hint"></p></section>
+  </aside>
+  <footer>
+    <div class="transport">
+      <button id="restart" data-icon="restart" aria-label="Go to start" title="Go to start"></button>
+      <button id="play" class="primary" aria-label="Play" title="Play (Space)" data-icon="play"></button>
+      <output id="time" aria-live="off"></output>
+    </div>
+    <div id="timeline">
+      <div id="track"><div id="active"></div><div id="elapsed"></div></div>
+      <input type="range" id="scrub" min="0" max="360" aria-label="Lift time">
+      <div class="ticks"><span>0s</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6s</span></div>
+    </div>
+    <div class="take"><strong>Forearm lift</strong><span id="phase"></span></div>
+  </footer>
+  <dialog id="confirm"><form method="dialog"><h2>Reset this recipe?</h2><p>Unsaved edits will be lost.</p><div class="actions"><button value="cancel" autofocus>Cancel</button><button value="reset" class="primary">Reset recipe</button></div></form></dialog>
+</body>
+</html>

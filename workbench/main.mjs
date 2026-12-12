@@ -1,0 +1,286 @@
+import { buildArm } from '../src/anatomy/arm.mjs';
+import { recordLift, recovery } from '../examples/lift.mjs';
+import { poseAngle, radians, readSession } from '../examples/arm.mjs';
+import { createViewport } from './viewport.mjs';
+import { icon, makeTree, slider } from './controls.mjs';
+
+const element = id => document.getElementById(id);
+const defaults = () => readSession(JSON.parse(element('defaults').textContent));
+let session = defaults();
+let isolated = false, playing = false, preview = true, animation, notice;
+const editor = () => session.recipe.workbench;
+const selected = () => session.arm.parts.find(part => part.id === editor().selected);
+const anchor = element('anchor');
+const key = () => `${editor().selected}:${anchor.selectedIndex}`;
+const sides = document.querySelectorAll('[data-side]');
+const marks = element('marks'), axes = element('axes'), compare = element('compare');
+const scope = element('scope'), angle = element('angle');
+const scrub = element('scrub'), play = element('play');
+for (const item of document.querySelectorAll('[data-icon]')) item.prepend(icon(item.dataset.icon));
+const highlight = makeTree(element('bones'), session.arm.parts, selectBone);
+const viewport = createViewport(element('scene'), element('guides'), selectBone, (zoom, preset) => {
+  element('magnification').textContent = `${Math.round(zoom * 100)}%`;
+  if (preset) angle.value = preset;
+});
+
+function render(refit = false) {
+  viewport.update(session, {
+    body: scope.value === 'body', isolate: isolated, marks: marks.checked, axes: axes.checked,
+    compare: compare.checked, marker: element('attachments').hidden ? -1 : anchor.selectedIndex,
+    animate: playing,
+  }, refit);
+}
+
+function showMessage(text) {
+  const message = element('message');
+  message.textContent = text;
+  message.hidden = false;
+  clearTimeout(notice);
+  notice = setTimeout(() => { message.hidden = true; }, 4000);
+}
+
+const dimensions = [
+  ['upperArmM', 'Upper arm', 260, 390], ['forearmM', 'Forearm', 210, 330], ['handM', 'Hand', 140, 220],
+].map(([id, name, min, max]) => {
+  const set = slider(element('measurements'), id, name, 'mm', 1, value => {
+    const scale = session.lift.body.scale;
+    const length = Math.max(min / 1000 * scale, Math.min(max / 1000 * scale, value / 1000));
+    session.recipe.body[id] = length;
+    session.lift = recordLift(session.recipe);
+    session.arm = buildArm(session.lift.body, editor().widths);
+    updateShape();
+    updateMotion(true);
+  });
+  return scale => set(session.recipe.body[id] * 1000, Math.ceil(min * scale), Math.floor(max * scale));
+});
+const width = slider(element('measurements'), 'width', 'Bone width', '%', 1, value => {
+  const { widths, selected } = editor();
+  if (value === 100) delete widths[selected];
+  else widths[selected] = value / 100;
+  session.arm = buildArm(session.lift.body, widths);
+  updateShape();
+  render(true);
+});
+
+function updateShape() {
+  for (const set of dimensions) set(session.lift.body.scale);
+  width((editor().widths[editor().selected] ?? 1) * 100, 85, 115);
+}
+
+const coordinates = ['X', 'Y', 'Z'].map((axis, index) =>
+  slider(element('coordinates'), `offset${axis}`, `${axis} offset`, 'mm', 0.1, value => {
+    const offset = editor().offsets[key()] ??= [0, 0, 0];
+    offset[index] = value;
+    updateOffset();
+  }));
+
+function updateOffset() {
+  marks.checked = true;
+  const delta = editor().offsets[key()] ?? [0, 0, 0];
+  coordinates.forEach((set, index) => set(delta[index], -8, 8));
+  render();
+}
+
+function showAttachments(visible) {
+  element('shape').setAttribute('aria-pressed', !visible);
+  element('points').setAttribute('aria-pressed', visible);
+  element('dimensions').hidden = visible;
+  element('attachments').hidden = !visible;
+  if (visible) updateOffset();
+  else render();
+}
+
+function selectBone(id) {
+  editor().selected = id;
+  const part = selected();
+  const region = part.group ? `hand · ${part.group}` : id === 'humerus' ? 'upper arm' : 'forearm';
+  element('name').textContent = part.name;
+  element('path').textContent = `${editor().side === 'left' ? 'Left' : 'Right'} ${region}`;
+  highlight(part);
+  anchor.replaceChildren(...part.landmarks.map(({ name }) => new Option(name)));
+  updateShape();
+  if (!element('attachments').hidden) updateOffset();
+  if (isolated) viewport.fit();
+  render();
+}
+
+for (const button of sides) button.onclick = () => {
+  editor().side = button.dataset.side;
+  for (const option of sides) option.setAttribute('aria-pressed', option === button);
+  selectBone(editor().selected);
+};
+element('shape').onclick = () => showAttachments(false);
+element('points').onclick = () => showAttachments(true);
+anchor.onchange = updateOffset;
+element('clear').onclick = () => { delete editor().offsets[key()]; updateOffset(); };
+element('minus').onclick = () => viewport.magnify(0.8);
+element('plus').onclick = () => viewport.magnify(1.25);
+element('fit').onclick = viewport.fit;
+angle.onchange = () => viewport.orient(angle.value);
+for (const toggle of [marks, axes, compare]) toggle.onchange = () => render();
+function isolate(value) {
+  isolated = value;
+  element('isolate').setAttribute('aria-pressed', value);
+  render();
+}
+element('isolate').onclick = () => isolate(!isolated);
+scope.onchange = () => isolate(false);
+
+const bend = slider(element('pose'), 'bend', 'Elbow flexion', '°', 1, value => {
+  stop();
+  editor().manualDeg = value;
+  updateMotion(true);
+});
+const turn = slider(element('pose'), 'turn', 'Forearm turn', '°', 1, value => {
+  editor().turnDeg = value;
+  turn(value);
+  render(true);
+});
+const yaw = slider(element('pose'), 'yaw', 'Axis yaw', '°', 0.1, value => {
+  editor().yawDeg = value;
+  axes.checked = true;
+  yaw(value);
+  render(true);
+});
+const load = slider(element('force'), 'load', 'Downward load', 'N', 1, value => {
+  session.recipe.field.downN = value;
+  session.lift = recordLift(session.recipe);
+  editor().manualDeg = null;
+  updateField();
+  updateMotion(true);
+});
+
+function updateField() {
+  const { startS, endS, downN } = session.recipe.field;
+  const duration = session.lift.times.at(-1);
+  const active = element('active');
+  active.hidden = !session.lift.steps;
+  active.style.left = `${100 * startS / duration}%`;
+  active.style.width = `${100 * (endS - startS) / duration}%`;
+  load(downN, 0, 100);
+  element('window').textContent = !downN ? 'No load. Playing the reference motion.' : !session.lift.steps
+    ? 'Inactive. The actor is outside the field or does not match.' : `Applied at the palm from ${startS} to ${endS} s.`;
+}
+
+function updateMotion(refit) {
+  const { frame, manualDeg } = editor();
+  const { lift, recipe } = session;
+  const time = lift.times[frame];
+  const { startS, endS } = recipe.field;
+  const dynamic = lift.steps > 0 && time >= startS && time < endS + recovery;
+  element('phase').textContent = manualDeg !== null ? 'Manual pose' : !dynamic ? 'Playback' : time < endS ? 'Under load' : 'Recovery';
+  element('time').textContent = `${time.toFixed(2)} s`;
+  element('elapsed').style.width = `${100 * frame / (lift.times.length - 1)}%`;
+  scrub.value = frame;
+  scrub.setAttribute('aria-valuetext', `${time.toFixed(2)} seconds`);
+  const degrees = poseAngle(session) / radians;
+  element('limit').hidden = degrees <= 105;
+  bend(degrees, 0, 145);
+  render(refit);
+}
+
+function setPlaying(value) {
+  playing = value;
+  const action = playing ? 'Pause' : 'Play';
+  play.replaceChildren(icon(playing ? 'pause' : 'play'));
+  play.setAttribute('aria-label', action);
+  play.title = `${action} (Space)`;
+}
+
+function stop() {
+  cancelAnimationFrame(animation);
+  setPlaying(false);
+}
+
+function seek(frame) {
+  stop();
+  preview = false;
+  editor().frame = frame;
+  editor().manualDeg = null;
+  updateMotion(true);
+}
+
+function togglePlay() {
+  const state = editor();
+  if (playing) return seek(state.frame);
+  const last = session.lift.times.length - 1;
+  const rate = last / session.lift.times[last];
+  const from = preview || state.frame === last ? 0 : state.frame;
+  const start = performance.now();
+  preview = false;
+  state.manualDeg = null;
+  setPlaying(true);
+  function tick(now) {
+    const frame = Math.min(last, from + Math.round(Math.max(0, now - start) * rate / 1000));
+    if (frame === state.frame && now !== start) {
+      animation = requestAnimationFrame(tick);
+      return;
+    }
+    state.frame = frame;
+    if (state.frame === last) stop();
+    else animation = requestAnimationFrame(tick);
+    updateMotion(false);
+  }
+  tick(start);
+}
+
+scrub.oninput = () => seek(scrub.valueAsNumber);
+element('restart').onclick = () => seek(0);
+play.onclick = togglePlay;
+document.addEventListener('keydown', event => {
+  if (event.code !== 'Space' || event.target.closest('button,input,select,summary,dialog')) return;
+  event.preventDefault();
+  if (!event.repeat) togglePlay();
+});
+
+function openSession(next, initial = false) {
+  stop();
+  preview = initial;
+  session = next;
+  marks.checked = true;
+  compare.checked = axes.checked = false;
+  scope.value = 'arm';
+  angle.value = 'orbit';
+  viewport.orient(angle.value);
+  isolate(false);
+  showAttachments(false);
+  for (const button of sides) button.setAttribute('aria-pressed', button.dataset.side === editor().side);
+  selectBone(editor().selected);
+  turn(editor().turnDeg, 0, 125);
+  yaw(editor().yawDeg, -8, 8);
+  scrub.max = session.lift.times.length - 1;
+  updateField();
+  updateMotion(true);
+}
+
+const file = element('file');
+element('open').onclick = () => file.click();
+file.onchange = async () => {
+  const input = file.files[0];
+  if (!input) return;
+  file.value = '';
+  try {
+    if (input.size > 256 * 1024) throw new RangeError('File exceeds 256 KiB');
+    const recipe = JSON.parse((await input.text()).replace(/^\uFEFF/, ''));
+    openSession(readSession(recipe));
+    showMessage('Recipe opened');
+  } catch (error) {
+    showMessage(`Could not open recipe. ${error instanceof RangeError ? error.message : 'Check the JSON and bone settings.'}`);
+  }
+};
+element('save').onclick = () => {
+  const data = new Blob([JSON.stringify(session.recipe, null, 2)], { type: 'application/json' });
+  const link = document.createElement('a');
+  link.download = 'marrowfield-arm.json';
+  link.href = URL.createObjectURL(data);
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+};
+const dialog = element('confirm');
+element('reset').onclick = () => {
+  if (playing) seek(editor().frame);
+  dialog.returnValue = 'cancel';
+  dialog.showModal();
+};
+dialog.onclose = () => { if (dialog.returnValue === 'reset') openSession(defaults(), true); };
+openSession(session, true);

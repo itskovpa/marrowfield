@@ -4,9 +4,17 @@ A physics-first toolkit for procedural characters and interactive 3D worlds. The
 
 **Design rule:** record motion when the outcome is known; spend simulation time where the player can change it. A character has one body definition, not separate animation and physics versions.
 
-## Try the elbow study
+## Open the anatomy workbench
 
 Run with Node.js 22 or later. No package install, build system, server or network connection is required.
+
+```sh
+node tools/workbench.mjs
+```
+
+Open `out/workbench.html` in a recent browser. Select any of 30 bones on either side, adjust paired dimensions, inspect landmarks, or pose the elbow and forearm independently. Turn on **Reference pose** to see how a load changes the lift. **Save recipe** downloads a JSON file that **Open** can restore. See [controls, coordinate frames and known limitations](docs/workbench.md).
+
+## Bake the elbow study
 
 ```sh
 node tools/bake.mjs
@@ -24,6 +32,6 @@ To make a variation, copy [the recipe](examples/lift.json) to `out/variant.json`
 - [Working modes](AGENTS.md) — how to request autonomous, interactive, or steering work.
 - [Project memory](learning/README.md) — the current principles, why they exist, and what would change them.
 
-**Current scope:** gate 0, the motion experiment. Next: editable humerus, radius and ulna landmarks with explicit joint axes. Ligament mechanics, muscle actuation, fascia, skin and automatic fidelity selection are planned, not simulated yet.
+**Current scope:** gate 1 in progress. The arm is editable, but its joint surfaces still intersect at deep flexion. Ligament mechanics, muscle actuation, fascia, skin and automatic fidelity selection are planned, not simulated yet.
 
 This is a game-development project, not a medical model. Body proportions and mechanical properties start as explicit, editable approximations. The plan distinguishes those approximations from anatomy still to be researched and validated.

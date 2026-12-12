@@ -11,6 +11,8 @@ The example in [lift.json](../examples/lift.json) uses metres and seconds. `scal
 | `body.heightM` | 1.4–2.2 |
 | `body.shoulderWidthM` | 0.32–0.50 times `scale` |
 | `body.forearmM` | 0.21–0.33 times `scale` |
+| `body.upperArmM` | Optional shoulder-to-elbow distance. 0.26–0.39 times `scale`; defaults to `hypot(0.074, 0.312) × scale`. |
+| `body.handM` | Optional hand length. 0.14–0.22 times `scale`; defaults to `0.176 × scale`. Changes the palm lever and estimated mass. |
 | `actor.id`, `field.actorId` | Nonempty strings; only an exact match is affected. |
 | `actor.positionM`, `field.centerM`, `field.radiusM` | Two 3D positions and a positive radius. The stationary actor root is eligible on or inside the sphere. The exported skeleton stays in character-local coordinates. |
 | `field.startS`, `field.endS` | From 0 through 5.4, at least one solver tick apart. Force applies on ticks in `[startS, endS)`. Leave 0.6 s for recovery. |
@@ -38,7 +40,7 @@ After release, keep integrating while fading the displacement from the clip with
 - [Body](../src/anatomy/body.mjs) derives geometry landmarks and mass properties. [Skeleton](../src/anatomy/skeleton.mjs) generates meshes independently of motion.
 - [Hinge](../src/physics/hinge.mjs) advances caller-owned state from torque. [Field](../src/physics/field.mjs) selects eligibility and timed force. Neither knows about rendering.
 - [Clip](../src/motion/clip.mjs) samples sorted `[time, angle]` keys and blends recovery. [Lift](../examples/lift.mjs) composes the modules into the six-second scenario.
-- [GLB](../src/io/glb.mjs) writes rigid parts and rotation takes in Node. [Bake](../tools/bake.mjs) is the only file-writing entry point.
+- [GLB](../src/io/glb.mjs) writes rigid parts and rotation takes in Node. [Bake](../tools/bake.mjs) uses the simpler study meshes, not the [workbench](workbench.md) display settings.
 
 From the project root, run `node --input-type=module` with the following code on standard input to compare 240 and 480 Hz. The default scene should produce 564 dynamic steps, about 68.85° at three seconds and less than 0.5° maximum difference between time steps. This measures numerical sensitivity, not anatomical accuracy.
 

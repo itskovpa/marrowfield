@@ -7,7 +7,7 @@ const keys = [[0, 12], [0.5, 12], [2, 102], [3.8, 102], [5.5, 12], [6, 12]]
   .map(([time, degrees]) => [time, degrees * Math.PI / 180]);
 const duration = keys.at(-1)[0];
 const samplesPerSecond = 60;
-const recovery = 0.6;
+export const recovery = 0.6;
 const gravity = 9.81;
 
 function makeTrack(count) {
