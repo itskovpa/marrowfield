@@ -1,4 +1,5 @@
-import { buildArm } from '../src/anatomy/arm.mjs';
+import { buildArm, poseArm } from '../src/anatomy/arm.mjs';
+import { crossingPairs } from '../src/geometry/crossings.mjs';
 import { recordLift, recovery } from '../examples/lift.mjs';
 import { poseAngle, radians, readSession } from '../examples/arm.mjs';
 import { createViewport } from './viewport.mjs';
@@ -16,6 +17,7 @@ const sides = document.querySelectorAll('[data-side]');
 const marks = element('marks'), axes = element('axes'), compare = element('compare');
 const scope = element('scope'), angle = element('angle');
 const scrub = element('scrub'), play = element('play');
+const report = element('crossings');
 for (const item of document.querySelectorAll('[data-icon]')) item.prepend(icon(item.dataset.icon));
 const highlight = makeTree(element('bones'), session.arm.parts, selectBone);
 const viewport = createViewport(element('scene'), element('guides'), selectBone, (zoom, preset) => {
@@ -24,6 +26,7 @@ const viewport = createViewport(element('scene'), element('guides'), selectBone,
 });
 
 function render(refit = false) {
+  if (report.textContent) report.textContent = '';
   viewport.update(session, {
     body: scope.value === 'body', isolate: isolated, marks: marks.checked, axes: axes.checked,
     compare: compare.checked, marker: element('attachments').hidden ? -1 : anchor.selectedIndex,
@@ -142,6 +145,14 @@ const yaw = slider(element('pose'), 'yaw', 'Axis yaw', '°', 0.1, value => {
   yaw(value);
   render(true);
 });
+element('check').onclick = () => {
+  stop();
+  const { side, turnDeg, yawDeg } = editor();
+  const frames = poseArm(session.arm, side, poseAngle(session), turnDeg * radians, yawDeg * radians);
+  const pairs = crossingPairs(session.arm.parts, frames);
+  report.textContent = pairs.length ? `${pairs.length} crossing ${pairs.length === 1 ? 'pair' : 'pairs'}: ` +
+    pairs.map(pair => pair.join(' / ')).join(', ') : 'No crossings detected in this arm pose.';
+};
 const load = slider(element('force'), 'load', 'Downward load', 'N', 1, value => {
   session.recipe.field.downN = value;
   session.lift = recordLift(session.recipe);
@@ -174,7 +185,6 @@ function updateMotion(refit) {
   scrub.value = frame;
   scrub.setAttribute('aria-valuetext', `${time.toFixed(2)} seconds`);
   const degrees = poseAngle(session) / radians;
-  element('limit').hidden = degrees <= 105;
   bend(degrees, 0, 145);
   render(refit);
 }

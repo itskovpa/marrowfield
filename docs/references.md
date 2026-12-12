@@ -1,6 +1,6 @@
 # External reference decisions · arm and motion
 
-Reviewed 2026-12-12. **Use measurements to challenge our model, not to replace it.** The renderer, procedural geometry, animation and solver still run with no third-party packages, network or external data files. No third-party meshes, recorded performances, biomechanics parameters or source code have been imported. The only external dataset exercised here was the atlas's two identifier tables.
+Reviewed 2026-12-12. **Use measurements to challenge our model, not to replace it.** The renderer, procedural geometry, animation and solver still run with no third-party packages, network or external data files. Two identifier tables and six atlas meshes were inspected offline. No external geometry, recorded performance, biomechanics parameters or source code ship with the game.
 
 ## Use now
 
@@ -12,7 +12,11 @@ Use the [BodyParts3D 4.0 IS-A release](https://dbarchive.biosciencedbc.jp/en/bod
 2. Run `node tools/atlas.mjs out/atlas`. It prints JSON, never fetches anything, and rejects unreviewed content because `LATEST` can move. The [tool](../tools/atlas.mjs) pins SHA-256 for both tables. If the hashes change, compare the release notes, attribution, names and columns before accepting new bytes.
 3. Expect 30 local IDs × two sides, 60 distinct concepts and, for this revision, 60 distinct element IDs. The atlas calls the triquetrum *triquetral*. A concept, a representation and an element are different identifiers. This check establishes correspondence only, not mesh availability, scale or anatomical accuracy.
 
-**Next calibration:** verify scale, handedness and element-to-file mapping in `isa_BP3D_4.0_obj_99.zip` before using its geometry. Treat this heavily reduced single atlas as a common rest pose, not cartilage geometry or population variation. Register one arm using shaft directions, segment lengths and joint centres. Fit low-dimensional shaft profiles; hold out epicondyles and styloids. Compare held-out landmark errors in mm, axis errors in degrees and the [crossing report](workbench.md#checking-for-intersections) against the current proxy. Do not fit and score the same landmarks. A static atlas cannot determine a moving joint path.
+**Optional profile check.** From `isa_BP3D_4.0_obj_99.zip`, put the unmodified `FJ3262.obj`, `FJ3368.obj`, `FJ3277.obj`, `FJ3349.obj`, `FJ3286.obj` and `FJ3391.obj` beside the indexes. Run `node tools/atlas.mjs out/atlas --profiles`. It verifies each SHA-256, concept, representation and side. The [coordinate diagram](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/coordinate_system.png) and file headers give mm. Convert atlas `(X,Y,Z)` to `(X,Z,−Y)` for +X left, +Y up, +Z anterior. The tool measures vertical extent and lateral and anterior spans of vertices within the elbow-end 10% of that extent. It compares with the default proxy in mm. Reflection does not change spans.
+
+These are projected bounds in two different rest poses, **not** registered lengths, joint gaps or an accuracy score. The proxy has greater vertical spans than this atlas. Its distal humeral width is similar, but the proximal ulna is particularly shallow in this window. A shift in which vertices fall inside the band can change that result. Treat this heavily reduced single adult male atlas as a coarse comparison, not cartilage geometry or population variation. Do not commit the files or report as a fixture.
+
+**Next calibration:** register one arm using shaft directions, segment lengths and joint centres. Fit low-dimensional shaft profiles; hold out epicondyles and styloids. Compare held-out landmark errors in mm, axis errors in degrees and the [crossing report](workbench.md#checking-for-intersections) against the current proxy. Do not fit and score the same landmarks. A static atlas cannot determine a moving joint path.
 
 ### Solver and interchange: borrow questions, not implementations
 

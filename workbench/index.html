@@ -51,7 +51,6 @@
       <small>Drag to orbit · Shift + drag to pan</small>
     </div>
     <div id="message" role="status" hidden></div>
-    <div id="limit" hidden>Deep flexion · Proxy bones may overlap</div>
   </main>
   <aside class="inspector">
     <section class="part-title">
@@ -71,7 +70,11 @@
       <p class="hint">Offsets are relative to the bone at rest. The joint pivot stays fixed.</p>
       <button id="clear" data-icon="reset">Clear offset</button>
     </section>
-    <section><h3>Joint pose</h3><div id="pose"></div></section>
+    <section>
+      <h3>Joint pose</h3><div id="pose"></div>
+      <button id="check" title="Pause and test all bones of the active arm">Check for crossings</button>
+      <p class="hint" id="crossings" role="status"></p>
+    </section>
     <section><h3>Interaction</h3><div id="force"></div><p id="window" class="hint"></p></section>
   </aside>
   <footer>

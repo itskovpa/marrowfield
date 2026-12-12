@@ -33,6 +33,6 @@ To make a variation, copy [the recipe](examples/lift.json) to `out/variant.json`
 - [Working modes](AGENTS.md) — how to request autonomous, interactive, or steering work.
 - [Project memory](learning/README.md) — the current principles, why they exist, and what would change them.
 
-**Current scope:** gate 1 in progress. The arm is editable, but its joint surfaces still intersect at deep flexion. Ligament mechanics, muscle actuation, fascia, skin and automatic fidelity selection are planned, not simulated yet.
+**Current scope:** gate 1 in progress. Use **Check for crossings** in the workbench, or `node tools/clearance.mjs --sweep` to sample both elbows. The default meshes pass the sampled poses, including deep flexion. This is not a contact solver. Ligament mechanics, muscle actuation, fascia, skin and automatic fidelity selection are planned, not simulated yet.
 
 This is a game-development project, not a medical model. Body proportions and mechanical properties start as explicit, editable approximations. The plan distinguishes those approximations from anatomy still to be researched and validated.

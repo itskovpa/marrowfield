@@ -86,7 +86,8 @@ input[type=checkbox]:checked::before { transform: translateX(12px); background: 
 #path { margin-top: 4px; font-size: 13px; }
 .hint { margin-top: 8px; font-size: 12px; line-height: 1.6; }
 #anchor { max-width: 100%; width: 100%; margin-top: 12px; }
-#clear { margin-top: 12px; }
+#clear, #check { margin-top: 12px; }
+#crossings:empty { margin: 0; }
 .control { display: grid; grid-template-columns: 1fr auto; align-items: center; margin-top: 13px; gap: 3px; }
 .control label { font-size: 13px; }
 .number { display: flex; align-items: baseline; gap: 4px; border-radius: 5px; border: 1px solid var(--line); padding: 2px 6px; background: var(--well); color: var(--subtle); font-size: 12px; }
@@ -131,7 +132,6 @@ dialog, #message { color: var(--text); border: 1px solid var(--rim); border-radi
 dialog p { padding: 10px 0 20px; }
 dialog::backdrop { background: #050909aa; }
 #message { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); background: var(--well); padding: 10px 14px; max-width: 90%; width: max-content; font-size: 13px; }
-#limit { position: absolute; bottom: 55px; left: 16px; padding: 4px 8px; color: var(--amber); font-size: 12px; background: var(--well); border-radius: 4px; pointer-events: none; }
 @media (max-height: 970px) and (min-width: 901px) {
   .inspector section { padding-block: 15px; }
   .control { margin-top: 9px; gap: 1px; }

@@ -1,22 +1,62 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { buildArm } from '../src/anatomy/arm.mjs';
+import { buildArm, shaftIds } from '../src/anatomy/arm.mjs';
 import { buildBody } from '../src/anatomy/body.mjs';
 
 const directory = process.argv[2];
-if (!directory) throw new Error('Usage: node tools/atlas.mjs <directory containing both BodyParts3D IS-A text indexes>');
+if (!directory) throw new Error('Usage: node tools/atlas.mjs <BodyParts3D IS-A directory> [--profiles]');
+const profiles = process.argv.includes('--profiles');
 const hashes = {
   'isa_parts_list_e.txt': 'ab7796deedd49205e77f3609a1cb8c53e2bbee14ecb5c9a6ca05227469780513',
   'isa_element_parts.txt': 'a3de74423f943b0d724ae8f59b3a817f87c423a544f8db98113b1980817cbeaf',
 };
+if (profiles) Object.assign(hashes, {
+  'FJ3262.obj': '531b1494af8a64b4ba651544fc2f61af71150c0f88f1210b266f2f758ae0880c',
+  'FJ3368.obj': '7cb62a309c0b5adf510513e1e3c32bcee0c1e8a91446e5ed729f16c195288e32',
+  'FJ3277.obj': '953d12e4add2557ea32b762f84ce14a386de9e31b01851dead5fe3613efdd946',
+  'FJ3349.obj': 'd3458b34bb7a3160dab00283885bb2371ce1500ac33e9d0a0ea0dad2e1e2b65b',
+  'FJ3286.obj': '53c8bf73fc78c6c780722a33c2101892a550704648956e897add4e141ff3536c',
+  'FJ3391.obj': '9bb74a6d35da93b4fc7a7ebb21b228290348d318bbf8772c74a196d84c8e439d',
+});
 
-async function indexLines(file) {
+async function verifiedLines(file) {
   const bytes = await readFile(join(directory, file));
   if (createHash('sha256').update(bytes).digest('hex') !== hashes[file]) {
     throw new Error(`${file} has changed. Check the original bytes, release, attribution and schema before updating the hash.`);
   }
-  return bytes.toString('utf8').trimEnd().split(/\r?\n/).slice(1);
+  return bytes.toString('utf8').trimEnd().split(/\r?\n/);
+}
+
+function profileMm(points, id) {
+  const heights = points.map(point => point[1]);
+  const low = Math.min(...heights), high = Math.max(...heights);
+  const nearElbow = points.filter(([, height]) =>
+    (id === 'humerus' ? height - low : high - height) <= 0.1 * (high - low));
+  const round = value => Math.round(value * 10) / 10;
+  function span(axis) {
+    const values = nearElbow.map(point => point[axis]);
+    return round(Math.max(...values) - Math.min(...values));
+  }
+  return { vertical: round(high - low), elbowWidth: span(0), elbowDepth: span(2) };
+}
+
+async function compareProfile(bone, part) {
+  const file = `${bone.elements[0]}.obj`;
+  const lines = await verifiedLines(file);
+  if (!lines.includes(`# Concept ID : ${bone.concept}`) || !lines.includes(`# Representation ID : ${bone.representation}`)) {
+    throw new Error(`Unexpected atlas record in ${file}`);
+  }
+  const atlas = lines.filter(line => line.startsWith('v ')).map(line => {
+    const [, across, posterior, up] = line.split(/\s+/).map(Number);
+    if ((bone.side === 'left' ? across : -across) <= 0) throw new Error(`Unexpected side in ${file}`);
+    return [across, up, -posterior];
+  });
+  const proxy = [];
+  for (let offset = 0; offset < part.positions.length; offset += 3) {
+    proxy.push(Array.from(part.positions.subarray(offset, offset + 3), value => value * 1000));
+  }
+  return { atlas: profileMm(atlas, bone.id), proxy: profileMm(proxy, bone.id) };
 }
 
 const ordinal = { Thumb: 'first', Index: 'second', Middle: 'third', Ring: 'fourth', Little: 'fifth' };
@@ -38,7 +78,7 @@ for (const part of parts) {
   }
 }
 const concepts = new Map();
-for (const line of await indexLines('isa_parts_list_e.txt')) {
+for (const line of (await verifiedLines('isa_parts_list_e.txt')).slice(1)) {
   const [concept, representation, name] = line.split('\t');
   const bone = requested.get(name);
   if (!bone) continue;
@@ -46,18 +86,22 @@ for (const line of await indexLines('isa_parts_list_e.txt')) {
   Object.assign(bone, { concept, representation, elements: [] });
   concepts.set(concept, bone);
 }
-for (const line of await indexLines('isa_element_parts.txt')) {
+for (const line of (await verifiedLines('isa_element_parts.txt')).slice(1)) {
   const [concept, , element] = line.split('\t');
   concepts.get(concept)?.elements.push(element);
 }
 for (const [name, bone] of requested) {
   if (!bone.elements?.length) throw new Error(`Missing atlas mapping: ${name}`);
+  if (profiles && shaftIds.includes(bone.id)) {
+    bone.profileMm = await compareProfile(bone, parts.find(part => part.id === bone.id));
+  }
 }
 console.log(JSON.stringify({
   source: 'https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html',
   attribution: 'BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International',
   license: 'https://creativecommons.org/licenses/by/4.0/',
-  changes: 'Selected and joined upper-limb identifiers from the IS-A tables with Marrowfield bone IDs and sides.',
+  changes: 'Selected and joined upper-limb identifiers from the IS-A tables with Marrowfield bone IDs and sides.' +
+    (profiles ? ' Mapped OBJ vertices to (X,Z,-Y) mm; measured vertical span and width/depth within the elbow-end 10% of vertical span.' : ''),
   sha256: hashes,
   bones: [...requested.values()],
 }, null, 2));

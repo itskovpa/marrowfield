@@ -69,3 +69,14 @@ export function surfacesCross(first, second) {
   }
   return false;
 }
+
+export function crossingPairs(parts, frames) {
+  const surfaces = parts.map(part => inspectSurface(part, frames[part.frame]));
+  const pairs = [];
+  for (let first = 0; first < parts.length; first++) {
+    for (let second = first + 1; second < parts.length; second++) {
+      if (surfacesCross(surfaces[first], surfaces[second])) pairs.push([parts[first].id, parts[second].id]);
+    }
+  }
+  return pairs;
+}
