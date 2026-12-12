@@ -1,0 +1,87 @@
+# External reference decisions · arm and motion
+
+Reviewed 2026-12-12. **Use measurements to challenge our model, not to replace it.** The renderer, procedural geometry, animation and solver still run with no third-party packages, network or external data files. No third-party meshes, recorded performances, biomechanics parameters or source code have been imported. The only external dataset exercised here was the atlas's two identifier tables.
+
+## Use now
+
+### BodyParts3D: identify bones before fitting them
+
+Use the [BodyParts3D 4.0 IS-A release](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html) to match the character's bone IDs to the atlas. **BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International** ([database notice](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html), [license](https://creativecommons.org/licenses/by/4.0/)). The lookup selects upper-limb identifiers and joins them to Marrowfield IDs and sides. Keep the attribution, source, license and description of changes with any shared output.
+
+1. Put the original [English concept list](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/isa_parts_list_e.txt) and [element list](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/isa_element_parts.txt) in `out/atlas/`. Save the original bytes, not a browser-rendered copy. No OBJ archive is required.
+2. Run `node tools/atlas.mjs out/atlas`. It prints JSON, never fetches anything, and rejects unreviewed content because `LATEST` can move. The [tool](../tools/atlas.mjs) pins SHA-256 for both tables. If the hashes change, compare the release notes, attribution, names and columns before accepting new bytes.
+3. Expect 30 local IDs × two sides, 60 distinct concepts and, for this revision, 60 distinct element IDs. The atlas calls the triquetrum *triquetral*. A concept, a representation and an element are different identifiers. This check establishes correspondence only, not mesh availability, scale or anatomical accuracy.
+
+**Next calibration:** verify scale, handedness and element-to-file mapping in `isa_BP3D_4.0_obj_99.zip` before using its geometry. Treat this heavily reduced single atlas as a common rest pose, not cartilage geometry or population variation. Register one arm using shaft directions, segment lengths and joint centres. Fit low-dimensional shaft profiles; hold out epicondyles and styloids. Compare held-out landmark errors in mm, axis errors in degrees and the [crossing report](workbench.md#checking-for-intersections) against the current proxy. Do not fit and score the same landmarks. A static atlas cannot determine a moving joint path.
+
+### Solver and interchange: borrow questions, not implementations
+
+Use the setup of [Jolt v5.3.0's hinge spring](https://github.com/jrouwe/JoltPhysics/blob/v5.3.0/UnitTests/Physics/HingeConstraintTests.cpp) ([MIT](https://github.com/jrouwe/JoltPhysics/blob/v5.3.0/LICENSE)) to challenge our [semi-implicit hinge](../src/physics/hinge.mjs). No Jolt code, binary or harness is needed. Compare against the continuous solution, **not** Jolt's integrator tolerance. With no gravity, torque is `−I(ω²θ + 2a θ̇)`, where `ω = 2πf`, `a = ζω` and damped frequency `b = √(ω² − a²)`. For zero initial speed the solution is `θ₀ exp(−at) [cos(bt) + a sin(bt)/b]`.
+
+Run with `node --input-type=module` on standard input from the project root. Compare the same 120 observation times. Inertia cancels from this torque law; this checks integration, not the estimated arm mass.
+
+```js
+import { stepHinge } from './src/physics/hinge.mjs';
+const hinge = { inertiaKgM2: 1, minRad: -Math.PI, maxRad: Math.PI };
+const radians = Math.PI / 180, initial = 100 * radians;
+const omega = 2 * Math.PI * 2, decay = 0.1 * omega;
+const damped = Math.sqrt(omega ** 2 - decay ** 2);
+for (const rate of [120, 240, 480, 960]) {
+  const state = { angle: initial, speed: 0 };
+  let peakDeg = 0, peakRadS = 0;
+  for (let tick = 1; tick <= 2 * rate; tick++) {
+    const torque = -hinge.inertiaKgM2 * (omega ** 2 * state.angle + 2 * decay * state.speed);
+    stepHinge(state, hinge, torque, 1 / rate);
+    if (tick % (rate / 60)) continue;
+    const time = tick / rate, envelope = initial * Math.exp(-decay * time);
+    const sine = Math.sin(damped * time);
+    const angle = envelope * (Math.cos(damped * time) + decay * sine / damped);
+    const speed = -envelope * omega ** 2 * sine / damped;
+    peakDeg = Math.max(peakDeg, Math.abs(state.angle - angle) / radians);
+    peakRadS = Math.max(peakRadS, Math.abs(state.speed - speed));
+  }
+  console.log(rate, peakDeg, peakRadS);
+}
+```
+
+| Hz | Peak angle error (°) | Peak speed error (rad/s) |
+| ---: | ---: | ---: |
+| 120 | 5.221 | 0.460 |
+| 240 | 2.589 | 0.220 |
+| 480 | 1.290 | 0.107 |
+| 960 | 0.644 | 0.053 |
+
+Error roughly halves with each halving of the step. The [lift's 0.5° refinement guard](study.md#reuse-and-reproduce) is scene-specific, not a universal accuracy claim. Keep the [Khronos validator](https://github.com/KhronosGroup/glTF-Validator) as optional external QA for baked GLB, never a player dependency.
+
+## Selected for offline comparisons, not yet imported
+
+| Priority and source | What it saves | Boundary and acceptance check |
+| --- | --- | --- |
+| 1 · Humerus variability — [Henninger v1.11](https://zenodo.org/records/19077748), CC BY 4.0 | Start with the CSV landmarks and radii for the 125 complete humeri, not manual segmentation. | Mixed healthy/pathological convenience sample. Confirm units against the README; keep paired specimens together when splitting fit and evaluation. Compare held-out width and landmark error against uniform scaling. No demographic rows in the game. |
+| 2 · Playback — [HLM-MOCAP v1](https://doi.org/10.17632/6nwppg5syn.1), CC BY 4.0, [methods](https://doi.org/10.1016/j.dib.2026.112849) | Start with one near-planar reach from the trial CSVs, not time-normalized group averages. The release covers 40 participants sampled at 200 Hz. | Check file terms and marker units, convert mm to m and frames to seconds. Compute bend from shoulder→elbow and elbow→wrist directions. Compare peak-speed timing, wrist-path error and out-of-plane residual to a duration-matched clip. Measure position and velocity at both handoffs. Markers do not establish force or full forearm twist. |
+| 3 · Active tissue — [OpenSim Arm26, pinned XML](https://github.com/opensim-org/opensim-models/blob/d9b05d470b1a481c222372c85b75772faf8f7792/Models/Arm26/arm26.osim), CC BY 3.0 in model credits | Six muscle paths and force/length parameters give an independent reference for flexors and extensors. | Credit the OpenSim Development Team and Holzbaur source if adapting. Exclude referenced meshes. Hold shoulder fixed, sweep 10–120° flexion; check signed moment arm `−dL/dθ` in m/rad against geometric moment arm at two step sizes. Compare torque signs under positive tension. This model fixes forearm rotation; it cannot validate twist. |
+| 4 · Carpal motion — [Mayo wrist Data v2](https://doi.org/10.5281/zenodo.18353473), CC BY 4.0 | Once the wrist articulates, compare native carpal motion with bone-to-radius transforms, not a new scan pipeline. | Small, task-specific right-hand sample. Verify axis order, translation units, STL scale and time base. Do not use the [separate Models release](https://doi.org/10.5281/zenodo.18354296), CC BY-NC 4.0. |
+
+## Keep as engineering references
+
+- **Contact:** [FCL 0.7.0 capsule cases](https://github.com/flexible-collision-library/fcl/blob/0.7.0/test/test_fcl_capsule_capsule.cpp) (BSD notice in file). Independently derive signed capsule gaps. Include parallel, zero-length and swapped endpoints. A 50 mm normal separation minus radii of 20 and 10 mm leaves 20 mm. Capsules cannot certify triangle clearance.
+- **Ligaments:** [PositionBasedDynamics distance projection](https://github.com/InteractiveComputerGraphics/PositionBasedDynamics/blob/10a70bc146a97873dc3c8fef372f5217e010542e/PositionBasedDynamics/XPBD.cpp) ([MIT](https://github.com/InteractiveComputerGraphics/PositionBasedDynamics/blob/10a70bc146a97873dc3c8fef372f5217e010542e/LICENSE)). Check compliance divided by squared time step and accumulated multiplier against the [XPBD paper](https://doi.org/10.1145/2994258.2994272). A bilateral distance constraint alone is not a tension-only ligament. No vendor library or bundled dependencies.
+- **Animation:** [Khronos cubic rotation fixture](https://github.com/KhronosGroup/glTF-Asset-Generator/blob/3d99767e9a67fbfe109f0d298c1e8d909bcac9db/Output/Positive/Animation_Node/Animation_Node_05.gltf) ([MIT](https://github.com/KhronosGroup/glTF-Asset-Generator/blob/3d99767e9a67fbfe109f0d298c1e8d909bcac9db/LICENSE)). Use channel layout as a reference. Generate original unevenly spaced keys with nonzero derivatives to catch tangent time-scaling errors. No bundled textures or viewer.
+
+## Hold or exclude
+
+| Decision | Reason to keep out of the project |
+| --- | --- |
+| Defer [Rajagopal 2016](https://github.com/opensim-org/opensim-models/blob/d9b05d470b1a481c222372c85b75772faf8f7792/Models/Rajagopal/Rajagopal2016.osim) | Useful two-axis convention check, not an upper-limb muscle dataset. Confirm the [release](https://simtk.org/projects/full_body) grant against the exact Git revision and assets before extracting values. |
+| Defer [CMU](https://mocap.cs.cmu.edu/) and the [functional hand collection](https://doi.org/10.6084/m9.figshare.c.7720187.v1) | CMU is useful for future whole-body clips, but not for detailed fingers or standalone resale. The hand collection includes clinical and participant attributes. Revisit only the minimum nonclinical kinematics after file-level review. |
+| Hold [DAS3](https://simtk.org/frs/?group_id=322), [subject-specific elbow models](https://github.com/VaibhavThkr/Elbow-Ligaments-model/tree/42aa6e62834a77f70e5b51a5b3dfd3f0acb54f7a) and [OpenSkeleton](https://zenodo.org/records/22833546) | Mixed release/upstream terms, subject-level data or uncertain coverage of derived geometry. Do not infer clearance from software notices. Check [NMDID restrictions](https://nmdid.unm.edu/resources/data-use) before considering any derived scans. |
+| Exclude [MoBL-ARMS](https://simtk.org/frs/?group_id=657) and hold [MyoArm](https://github.com/MyoHub/myo_sim/blob/5cd36ee4d823bced6cbd7c02424458ed0fefb2b2/myo_sim/models/arm/README.md) | MoBL requires separate commercial permission. MyoArm identifies MoBL as a source; do not rely on the downstream repository license alone. |
+| Exclude [LaFAN1](https://github.com/ubisoft/ubisoft-laforge-animation-dataset), [InterHand2.6M](https://github.com/facebookresearch/InterHand2.6M) and [GRAB](https://grab.is.tue.mpg.de/license.html) | Noncommercial or redistribution restrictions conflict with a reusable commercial-capable toolkit. |
+| Skip [raw upper-limb CT](https://doi.org/10.7910/DVN/TJTSCM) | Segmentation, coverage checks and privacy review cost more than starting from released landmarks for this gate. |
+
+## Before a reference can ship
+
+1. Pin the exact file, upstream lineage, version, checksum, authors, data and code terms separately. Record intended use, attribution, changes and redistribution conditions. Public access alone is insufficient. Stop if uncertain, including for derived fits.
+2. Keep inputs local and out of Git. Avoid participant metadata. Document units, axis mapping, handedness, scaling, sampling, joint zero, population, uncertainty and exclusions. Never build a runtime downloader.
+3. Choose a measurable baseline, hold out independent observations and report errors and costs on equivalent workloads. Reject new complexity without demonstrated benefit. A second simulator is not experimental evidence.
+4. Require a separate review before publishing even a derived fixture. Ship only justified, traceable parameters or original algorithms. Rebuild the editor and bake without the reference folder, external packages or network access.

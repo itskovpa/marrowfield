@@ -38,6 +38,8 @@ Keep the dependencies one-way. The body describes structure, not the playback po
 
 These are gates, not calendar estimates. Do not call proxy geometry anatomically accurate. Before detailed anatomy, record the source, units, coordinate transforms, population assumptions, uncertainty and redistribution terms of every external measurement. Prefer derived parameters or original assets; do not put unlicensed scans or identifiable data in this repository.
 
+**Gate 1 now:** the [workbench](workbench.md) exposes both arms and a headless surface probe. The [reference review](references.md) selects the atlas and held-out measurements for calibrating the elbow. Resolve the deep-flexion crossings before treating these surfaces as joint constraints.
+
 ## Runtime fidelity is a budget, not a camera-distance switch
 
 Choose simulation authority **per connected region**; choose mesh and shading detail independently. A distant hand holding a gameplay object may need a physics solve. A close-up idle face may only need a detailed visual surface.
