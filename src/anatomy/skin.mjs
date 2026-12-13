@@ -8,11 +8,16 @@ const shade = (color, factor) => color.map(value => value * factor);
 const bell = value => Math.exp(-value * value);
 const clamp = value => Math.min(1, Math.max(0, value));
 
-function trunk(mesh, span) {
+function trunk(mesh, span, shoulders) {
+  const neck = [
+    [1610, 51, 64, 2], [1592, 52, 64, 3], [1575, 51, 62, 3], [1558, 49, 62, 0],
+    [1544, 49, 63, -4], [1532, 52, 66, -8], [1523, 58, 69, -11], [1516, 69, 72, -12],
+    [1509, 88, 76, -12], [1503, span * 0.62, 83, -11], [1499, span * 0.76, 91, -9],
+  ];
+  const shoulderTop = neck.length, underarm = shoulderTop + 8;
   const rows = [
-    [1610, 52, 59, -14], [1570, 55, 69, -14], [1530, 55, 71, -13], [1518, 63, 72, -12],
-    [1508, 92, 78, -9], [1505, span * 0.67, 86, -7], [1503, span * 0.82, 95, -6],
-    [1464, span * 0.89, 98, -6], [1440, span * 0.93, 105, -4], [1418, span * 0.94, 112, -1],
+    ...neck, [1497, span * 0.85, 100, -7],
+    [1464, span * 0.91, 103, -6], [1440, span * 0.95, 109, -4], [1418, span * 0.98, 115, -1],
     [1390, span * 0.95, 119, 1], [1360, span * 0.96, 123, 2], [1335, span * 0.96, 125, 3],
     [1315, span * 0.93, 123, 4], [1300, span * 0.9, 122, 5], [1285, span * 0.89, 120, 6],
     [1260, 74 + span * 0.48, 119, 7], [1246, 86 + span * 0.4, 118, 7], [1232, 94 + span * 0.35, 117, 7],
@@ -27,37 +32,47 @@ function trunk(mesh, span) {
   ];
   const rings = [];
   for (const [index, [height, width, depth, center, fabric]] of rows.entries()) {
-    if (height >= 1518) mesh.bind('C5', 'chest', 'head', clamp((height - 1500) / 83));
+    if (height >= 1558) mesh.bind('C5', 'C3', 'head', clamp((height - 1558) / 34));
+    else if (height >= 1523) mesh.bind('C5', 'C5', 'C3', (height - 1523) / 35);
+    else if (index < shoulderTop) mesh.bind('C5', 'chest', 'C5', (height - 1497) / 26);
     else if (height > 1170) mesh.bind('sternum', 'chest');
-    else mesh.bind('L4', 'pelvis', 'chest', clamp((height - 1010) / 160));
+    else if (height > 1100) mesh.bind('L4', 'L3', 'chest', (height - 1100) / 70);
+    else mesh.bind('L4', 'pelvis', 'L3', clamp((height - 1020) / 80));
     const loop = mesh.loop(64, (cosine, sine, angle) => {
       const column = Math.round(angle * 32 / Math.PI);
-      if (index > 6 && index < 14 && (column + 7) % 32 < 15) return -1;
+      if (index > shoulderTop && index < underarm && (column + 7) % 32 < 15) return -1;
       const ribs = 10 * bell((height - 1175) / 82);
       const lateral = (width + ribs) * cosine, distance = Math.abs(lateral);
-      const pec = bell((distance - 87) / 68) * bell((height - 1361) / 59);
-      const sternum = bell(lateral / 13) * bell((height - 1340) / 110);
+      const pec = bell((distance - 86) / 72) * bell((height - 1361 - 0.09 * distance) / 66);
+      const sternum = bell(lateral / 16) * bell((height - 1340) / 94);
       const abs = bell((distance - 36) / 29) * bell((height - 1195) / 104);
       const groove = bell((height - 1078) / 9) * bell(lateral / 8);
-      const chest = 23 * pec - 6 * sternum + abs * (7 + 4 * Math.cos((height - 1150) * Math.PI / 26)) - 5 * groove
-        + 13 * bell((height - 1290) / 76) * bell(lateral / 46) + 9 * bell((height - 1220) / 74);
-      const collar = 16 * bell((height - 1452 - distance * 0.15) / 26) * bell((distance - 113) / 72);
+      const chest = 25 * pec - 4 * sternum + abs * (4 + 1.6 * Math.cos((height - 1150) * Math.PI / 27)) - 4 * groove
+        + 13 * bell((height - 1290) / 76) * bell(lateral / 46) + 8 * bell((height - 1220) / 74);
+      const clavicle = bell((height - 1491 + 0.08 * distance) / 11) * bell((distance - 82) / 57);
+      const collar = 12 * bell((height - 1466 - 0.13 * distance) / 32) * bell((distance - 96) / 69) + 9 * clavicle;
       const back = 9 * bell((distance - 83) / 65) - 4 * bell(lateral / 18)
         + 14 * bell((height - 1157) / 197) * bell(lateral / 61)
         + 19 * bell((height - 1424) / 73) * bell((distance - 120) / 49)
         + 12 * bell((height - 1300) / 62) * bell((distance - 88) / 50);
-      const arch = 3 * bell((height - 1486) / 52) * cosine ** 6;
+      const throat = bell((height - 1502) / 39) * Math.max(0, sine) ** 2;
+      const arch = 39 * throat + 20 * bell((height - 1498) / 48) * Math.min(0, sine) ** 2;
+      const tendon = 5 * bell((distance - 20 - 0.41 * (height - 1510)) / 9) * bell((height - 1540) / 39);
+      const nape = 6 * bell((height - 1515) / 42) * bell((distance - 34) / 27);
       const pleat = 15 * bell((height - 840) / 42) * bell((distance - 109) / 50);
-      const posZ = center + sine * (depth + (sine > 0 ? chest + collar + pleat : back));
-      const shadow = 0.13 * sternum + 0.3 * groove + 0.13 * bell((height - 1305) / 15) * bell((distance - 90) / 60);
-      const underChin = 0.19 * bell((height - 1560) / 39) * Math.max(0, sine);
+      const posZ = center + sine * (depth + (sine > 0 ? chest + collar + pleat + tendon : back + nape));
+      const shadow = 0.08 * sternum - 0.05 * clavicle + 0.27 * groove
+        + 0.12 * bell((height - 1305 - distance * 0.09) / 16) * bell((distance - 90) / 60);
+      const underChin = 0.22 * bell((height - 1560) / 43) * Math.max(0, sine);
       const color = fabric ?? shade(skin, 1 - Math.max(0, sine) * shadow - underChin);
-      return mesh.vertex([lateral, height - arch, posZ], color);
+      const trapezius = 12 * bell((distance - span * 0.77) / 76) * bell((height - 1500) / 55);
+      return mesh.vertex([lateral, height - arch + trapezius, posZ], color);
     });
     if (index === 0) mesh.cap(loop, [0, height, center], true);
-    else mesh.stitch(rings.at(-1), loop, false, column => index > 6 && index <= 14 && (column + 8) % 32 < 16);
+    else mesh.stitch(rings.at(-1), loop, false, column => index > shoulderTop && index <= underarm && (column + 8) % 32 < 16);
     rings.push(loop);
   }
+  shoulders.push(rings.slice(0, underarm + 4));
   const bridge = Array.from({ length: 15 }, (_, index) => {
     const distance = (index - 7) / 8;
     return mesh.vertex([0, 803 + 45 * distance ** 2, -8 - 106 * distance], cloth);
@@ -66,8 +81,8 @@ function trunk(mesh, span) {
     const point = (row, column) => rings[row][(64 + (sign > 0 ? column : 32 - column)) % 64];
     const edge = (row, column, down, across, count) => Array.from({ length: count }, (_, index) =>
       point(row + index * down, column + index * across));
-    const shoulder = [...edge(6, 0, 0, 1, 8), ...edge(6, 8, 1, 0, 8), ...edge(14, 8, 0, -1, 16),
-      ...edge(14, -8, -1, 0, 8), ...edge(6, -8, 0, 1, 8)];
+    const shoulder = [...edge(shoulderTop, 0, 0, 1, 8), ...edge(shoulderTop, 8, 1, 0, 8), ...edge(underarm, 8, 0, -1, 16),
+      ...edge(underarm, -8, -1, 0, 8), ...edge(shoulderTop, -8, 0, 1, 8)];
     const hip = [...edge(rings.length - 1, -16, 0, 1, 33), ...bridge];
     return { shoulder, hip: hip.slice(16).concat(hip.slice(0, 16)) };
   };
@@ -99,7 +114,7 @@ function foldElbow(loops, upper, lower, lengthM) {
   };
 }
 
-function armSurface(mesh, rig, side, sign, previous, unit) {
+function armSurface(mesh, rig, side, sign, previous, unit, shoulders) {
   const { body, arm } = rig;
   const span = body.shoulder[0] / unit, elbow = body.elbow[1] / unit, reach = body.elbow[0] / unit;
   const length = body.forearmM / unit, wrist = elbow - length, stretch = body.handM / (176 * unit);
@@ -112,14 +127,17 @@ function armSurface(mesh, rig, side, sign, previous, unit) {
   };
   const upper = `${side}:humerus`, lower = `${side}:ulna`, twist = `${side}:radius`, hand = `${side}:hand`;
   const stretchY = height => height + Math.min(0, height - 1435) * ((1435 - elbow) / 312 - 1);
+  const deltoid = [previous];
   for (const [outer, inner, high, low, depth, weight] of [
-    [2, -16, 1501, 1316, 87, 0.18], [32, -12, 1491, 1323, 85, 0.42], [59, -8, 1459, 1320, 77, 0.7],
+    [2, -16, 1509, 1316, 93, 0.18], [32, -12, 1500, 1323, 88, 0.42], [59, -8, 1466, 1320, 79, 0.7],
     [74, -6, 1412, 1311, 71, 0.9], [81, -4, 1360, 1294, 65, 1],
   ]) {
     mesh.bind(upper, `${side}:chest`, upper, weight);
     segment(span + (outer + inner) / 2, (stretchY(high) + stretchY(low)) / 2, 0, (outer - inner) / 2,
       depth, (stretchY(high) - stretchY(low)) / 2);
+    deltoid.push(previous);
   }
+  shoulders.push(deltoid);
   mesh.bind(upper, upper);
   const folds = [];
   for (const [fraction, width, depth, forward] of [[0.56, 51, 64, 3], [0.46, 50, 64, 4], [0.36, 48, 59, 3],
@@ -227,14 +245,17 @@ export function buildSkin(rig) {
   const mesh = new Envelope(rig.parts);
   mesh.color = skin;
   const unit = rig.body.scale / 1000;
-  const loops = trunk(mesh, rig.body.shoulder[0] / unit);
+  const shoulders = [];
+  const loops = trunk(mesh, rig.body.shoulder[0] / unit, shoulders);
   const folds = [];
   for (const side of ['left', 'right']) {
     const sign = side === 'left' ? 1 : -1;
     const { shoulder, hip } = loops(sign);
-    folds.push(armSurface(mesh, rig, side, sign, shoulder, unit));
+    folds.push(armSurface(mesh, rig, side, sign, shoulder, unit, shoulders));
     legSurface(mesh, rig, side, sign, hip, unit);
   }
+  mesh.relaxLoops(shoulders, 6, (across, height) =>
+    0.62 * clamp((height - 1280) / 60) * clamp((1550 - height) / 45) * (0.25 + 0.75 * clamp(Math.abs(across) / 100)));
   const shellEnd = sculptHead(mesh, skin);
   const binding = mesh.compileSkin(poseRig(rig), unit);
   function deform(frames, displacement) {

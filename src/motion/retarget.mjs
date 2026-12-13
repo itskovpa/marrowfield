@@ -1,4 +1,6 @@
 import { compose, identity, rotate, transform } from '../geometry/frame.mjs';
+import { blend, dualQuaternion } from '../geometry/binding.mjs';
+import { spinePivot } from '../anatomy/spine.mjs';
 
 const zero = [0, 0, 0];
 const reflection = [-1, ...identity.slice(1)];
@@ -13,13 +15,48 @@ function anchor(frame, local, world) {
   return result;
 }
 
-export function retargetCmu({ body }, { bones, pose }) {
+function axialMapper(scale, pitch) {
+  const joints = [];
+  const scratch = new Float64Array(8);
+  const orientation = new Float64Array(12);
+  const channels = ['root', 'lowerback', 'upperback', 'thorax', 'lowerneck', 'upperneck', 'head'];
+  const samples = channels.map(() => new Float64Array(8));
+  const correction = pitch ? rotate([1, 0, 0], pitch) : null;
+  function chain(region, start, count) {
+    for (let index = 1; index <= count; index++) {
+      const position = start + 3 * index / count;
+      const number = count + 1 - index;
+      joints.push({ key: region + number, pivot: spinePivot(region, number, scale / 1000),
+        first: samples[Math.floor(position)], second: samples[Math.ceil(position)], weight: position % 1 });
+    }
+  }
+  chain('L', 0, 5);
+  chain('C', 3, 7);
+  return (source, frames) => {
+    for (let index = 0; index < channels.length; index++) {
+      const { frame } = source[channels[index]];
+      dualQuaternion(correction && index > 3 ? compose(frame, correction) : frame, samples[index]);
+    }
+    let parent = frames.pelvis;
+    for (const { key, pivot, first, second, weight } of joints) {
+      blend(first, second, weight, scratch, orientation);
+      parent = anchor(orientation, pivot, transform(parent, pivot));
+      frames[key] = parent;
+    }
+    frames.chest = frames.L1;
+    frames.neck = frames.C5;
+    frames.head = frames.jaw = frames.C1;
+  };
+}
+
+export function retargetCmu({ body }, { bones, pose, headPitchRad = 0 }) {
   const { shoulder, elbow, forearmM, hip, knee, ankle, scale } = body;
   const pelvis = [0, hip[1], 0], wrist = [0, -forearmM, 0];
   const upper = difference(shoulder, elbow);
   const origin = center(pose(0));
   origin[1] = 0;
   const ratio = (hip[1] - ankle[1]) / (bones.get('lfemur').length + bones.get('ltibia').length);
+  const mapSpine = axialMapper(scale, headPitchRad);
   const sides = ['left', 'right'].map(side => {
     const prefix = side[0], sign = side === 'left' ? 1 : -1;
     const mirror = sign === 1 ? identity : reflection;
@@ -35,20 +72,7 @@ export function retargetCmu({ body }, { bones, pose }) {
   return source => {
     const target = difference(center(source), origin).map(value => value * ratio);
     const frames = { pelvis: anchor(source.root.frame, pelvis, target) };
-    let parent = frames.pelvis;
-    for (const [region, chain] of [['L', ['lowerback', 'lowerback', 'upperback', 'upperback', 'thorax']],
-      ['C', ['lowerneck', 'lowerneck', 'lowerneck', 'upperneck', 'upperneck', 'head', 'head']]]) {
-      for (const [index, bone] of chain.entries()) {
-        const number = chain.length - index;
-        const pivot = (region === 'L' ? [0, 1196 - number * 33, -30] : [0, 1589 - number * 15, -34])
-          .map(value => value * scale / 1000);
-        parent = anchor(source[bone].frame, pivot, transform(parent, pivot));
-        frames[region + number] = parent;
-      }
-    }
-    frames.chest = frames.L1;
-    frames.neck = frames.C5;
-    frames.head = frames.jaw = frames.C1;
+    mapSpine(source, frames);
     for (const side of sides) {
       const key = side.side + ':';
       const orient = (bone, basis) => compose(source[side.prefix + bone].frame, basis);

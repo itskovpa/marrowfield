@@ -53,6 +53,24 @@ function checkRest(rig, skin) {
   closedEdges(rest);
 }
 
+function checkSpineBinding(rig, skin) {
+  for (const [joint, owner] of [['L3', 'L4'], ['C5', 'C5'], ['C3', 'C5']]) {
+    const pose = poseRig(rig);
+    pose[joint] = rotate([0, 1, 0], 0.1);
+    const { positions, owners } = skin.deform(pose);
+    let moved = 0;
+    for (const [vertex, id] of owners.entries()) {
+      const offset = 3 * vertex;
+      const distance = Math.hypot(positions[offset] - skin.source.positions[offset],
+        positions[offset + 2] - skin.source.positions[offset + 2]);
+      if (distance < 1e-6) continue;
+      assert.equal(rig.parts[id - 1].id, owner, `Unexpected displacement by ${joint}`);
+      moved++;
+    }
+    assert(moved >= 64, `${joint} must drive at least one full skin ring`);
+  }
+}
+
 function mirroredCenters(rig, skin, limb) {
   const { positions, owners } = skin.deform(poseRig(rig, { left: limb, right: limb }));
   const totals = new Map();
@@ -73,6 +91,7 @@ function mirroredCenters(rig, skin, limb) {
 
 if (args.includes('--sweep')) {
   checkRest(rig, skin);
+  checkSpineBinding(rig, skin);
   for (let index = 0; index < 72; index++) {
     inspect(skin.deform(poseRig(rig, stride(index / 60))), rig.parts.length);
   }
@@ -103,7 +122,7 @@ if (args.includes('--sweep')) {
     checkRest(variant, surface);
     inspect(surface.deform(poseRig(variant, pose)), variant.parts.length);
   }
-  console.log('Closed edges, rest recovery, 72 stride frames, mirrored centers, three half-turns and two sizing limits passed');
+  console.log('Closed edges, rest recovery, spine binding, 72 stride frames, mirrored centers, three half-turns and two sizing limits passed');
 }
 
 const mesh = session.contraction

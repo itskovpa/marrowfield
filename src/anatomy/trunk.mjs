@@ -1,3 +1,5 @@
+import { cervicalDepthMm } from './spine.mjs';
+
 function vertebrae(region, section, prefix, count, top, pitch, radius, depth) {
   for (let index = 0; index < count; index++) {
     const name = `${prefix}${index + 1}`;
@@ -23,7 +25,7 @@ function vertebrae(region, section, prefix, count, top, pitch, radius, depth) {
 const thoracicDepth = index => -42 - 23 * Math.sin(Math.PI * index / 12);
 
 export function trunkBones(region, halfSpan) {
-  vertebrae(region, 'Cervical spine', 'C', 7, 1581, 15, 11, index => -28 - 2 * index);
+  vertebrae(region, 'Cervical spine', 'C', 7, 1581, 15, 11, index => cervicalDepthMm(index + 1));
   vertebrae(region, 'Thoracic spine', 'T', 12, 1472, 24, 14, thoracicDepth);
   vertebrae(region, 'Lumbar spine', 'L', 5, 1180, 33, 22, index => -36 + 17 * Math.sin(Math.PI * index / 4));
   const midline = region('Pelvis', 'pelvis');

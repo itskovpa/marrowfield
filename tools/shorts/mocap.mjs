@@ -1,12 +1,63 @@
 import { buildSkin } from '../../src/anatomy/skin.mjs';
 import { identity, transform } from '../../src/geometry/frame.mjs';
 import { retargetCmu } from '../../src/motion/retarget.mjs';
-import { createStudio, mint, amber } from './studio.mjs';
+import { createStudio, mint, amber, paper } from './studio.mjs';
 import { readPerformance } from '../performance-reader.mjs';
+
+const decode = bytes => readPerformance(Uint8Array.from(atob(bytes), char => char.charCodeAt(0)));
+
+export function postureStory(clips) {
+  const studio = createStudio();
+  const [before, after] = clips.map(decode);
+  if (before.times.length !== 175 || after.times.length !== before.times.length ||
+      before.times.some((value, index) => value !== after.times[index]) ||
+      before.pose(0).positions.length !== 24950 * 3 || after.pose(0).positions.length === 24950 * 3) {
+    throw new Error('Expected the original walk-to-run export from 7ef061a and the revised take');
+  }
+  const shots = [
+    ['Head angle', 'Same recorded run.', 'A more level head.', 2.15, 0.25, 1470, 1.56, -87],
+    ['Shoulder line', 'The neck now slopes', 'into the shoulders.', 0, 0.5, 824, 1.33, 5],
+    ['Spine motion', 'The turn spreads across', 'the neck and lower back.', 1.4, 0.5, 804, 1.33, -42],
+    ['Walk to run', 'The revised model', 'at normal speed.', 0, 1, 415, 0.87, -70],
+  ];
+  return time => {
+    const shot = Math.floor(time / 3), compare = shot < 3;
+    const [title, first, second, start, rate, scale, height, angle] = shots[shot];
+    const frame = Math.min(before.times.length - 1, Math.round((start + rate * (time % 3)) * 60));
+    const original = before.pose(frame).character, revised = after.pose(frame).character;
+    const target = [0, height, 0];
+    for (let vertex = 0; vertex < 64; vertex++) {
+      target[0] += original.positions[3 * vertex] / 64;
+      target[2] += original.positions[3 * vertex + 2] / 64;
+    }
+    studio.begin();
+    const { context } = studio;
+    for (const sign of compare ? [-1, 1] : [0]) {
+      const view = studio.view(target, scale, angle);
+      context.save();
+      if (compare) {
+        context.beginPath();
+        context.rect(sign < 0 ? 0 : 540, 310, 540, 1080);
+        context.clip();
+        context.translate(sign * 264 + (shot === 0 ? 34 : 0), 0);
+      }
+      view.draw(sign < 0 ? original : revised, identity);
+      view.paint();
+      context.restore();
+    }
+    if (compare) {
+      studio.text('Before', 276, 417, 40, mint, 600, 'center');
+      studio.text(`${rate}×`, 540, 417, 32, paper, 500, 'center');
+      studio.text('After', 804, 417, 40, amber, 600, 'center');
+    }
+    studio.text('Motion: CMU 02_01 + 02_03   /   NSF EIA-0196217', 86, 1610, 29, mint);
+    return studio.finish(time, '18', title, [first, second]);
+  };
+}
 
 export function transitionStory(clips) {
   const studio = createStudio();
-  const players = clips.map(bytes => readPerformance(Uint8Array.from(atob(bytes), char => char.charCodeAt(0))));
+  const players = clips.map(decode);
   return time => {
     const compare = time >= 3 && time < 9;
     const seconds = compare ? 1.15 + (time - 3) / 4 : time % 3;
@@ -36,7 +87,7 @@ export function transitionStory(clips) {
 
 export function collectionStory(clips) {
   const studio = createStudio();
-  const players = clips.map(({ bytes }) => readPerformance(Uint8Array.from(atob(bytes), char => char.charCodeAt(0))));
+  const players = clips.map(({ bytes }) => decode(bytes));
   const shots = [
     ['Crouch walk', 120, 450, -25, 0.1, 0.8, -0.1, 1.1, 0],
     ['Jump', 12, 326, 35, 0.1, 1.12, 0.2, 0, 0],
@@ -61,7 +112,8 @@ export function collectionStory(clips) {
 export function captureStory(rig, clips) {
   const studio = createStudio(), skin = buildSkin(rig);
   const { context, text } = studio;
-  const maps = clips.map(({ bones, samples }) => retargetCmu(rig, { bones: new Map(bones), pose: index => samples[index] }));
+  const maps = clips.map(({ bones, samples, headPitchRad }) =>
+    retargetCmu(rig, { bones: new Map(bones), pose: index => samples[index], headPitchRad }));
   return time => {
     const frame = Math.round(time * 30);
     const index = frame < 86 ? 0 : frame < 130 ? 1 : 2;

@@ -8,6 +8,7 @@ export function strideTransition(first, second, start, finish, entry, exit) {
   if (![start, finish, entry, exit].every(Number.isSafeInteger) || start < 0 || start >= finish || finish >= first.count ||
       entry < 0 || entry >= exit || exit >= second.count) throw new RangeError('Invalid stride bounds');
   if (JSON.stringify([...first.bones]) !== JSON.stringify([...second.bones])) throw new Error('Expected the same capture skeleton');
+  if ((first.headPitchRad ?? 0) !== (second.headPitchRad ?? 0)) throw new Error('Mismatched capture calibration');
   const outgoing = finish - start, incoming = exit - entry;
   const duration = Math.round((outgoing + incoming) / 2);
   const end = start + duration;
@@ -65,5 +66,5 @@ export function strideTransition(first, second, start, finish, entry, exit) {
     }
     return world;
   }
-  return { bones: first.bones, count: end + second.count - exit, start, end, pose };
+  return { bones: first.bones, headPitchRad: first.headPitchRad, count: end + second.count - exit, start, end, pose };
 }

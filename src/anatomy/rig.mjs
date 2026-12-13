@@ -3,8 +3,13 @@ import { buildArm } from './arm.mjs';
 import { skullBones } from './skull.mjs';
 import { trunkBones } from './trunk.mjs';
 import { legBones } from './leg.mjs';
+import { skullForwardMm } from './spine.mjs';
 
 function finish({ mesh, landmarks, ...part }, unit, width = 1) {
+  if (part.frame === 'head' || part.frame === 'jaw') {
+    for (let index = 2; index < mesh.positions.length; index += 3) mesh.positions[index] += skullForwardMm;
+    for (const [, point] of landmarks) point[2] += skullForwardMm;
+  }
   if (width !== 1) {
     for (const axis of [0, 2]) {
       let low = Infinity, high = -Infinity;

@@ -1,5 +1,6 @@
 import { identity, compose, rotate } from '../geometry/frame.mjs';
 import { poseArm } from './arm.mjs';
+import { skullForwardMm, spinePivot } from './spine.mjs';
 
 const across = [1, 0, 0], vertical = [0, 1, 0], forward = [0, 0, 1];
 const mirror = [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
@@ -23,21 +24,21 @@ export function poseRig({ body, arm }, pose = {}) {
   let spine = root;
   const reduced = pose.reduced && axialPivots(body.scale);
   for (let index = 5; index >= 1; index--) {
-    const pivot = [0, (1196 - index * 33) * unit, -30 * unit];
+    const pivot = spinePivot('L', index, unit);
     if (!reduced) spine = joint(spine, pivot, lean / 5, twist / 5);
     else if (index === 3) spine = joint(spine, reduced.lean, lean);
     frames[`L${index}`] = spine;
   }
   frames.chest = spine;
   for (let index = 7; index >= 1; index--) {
-    const pivot = [0, (1589 - index * 15) * unit, -34 * unit];
+    const pivot = spinePivot('C', index, unit);
     if (!reduced) spine = joint(spine, pivot, nod / 7, look / 7);
     else if (index === 4) spine = joint(spine, reduced.nod, nod);
     frames[`C${index}`] = spine;
   }
   frames.neck = frames.C5;
   frames.head = spine;
-  frames.jaw = joint(spine, [0, 1611 * unit, 5 * unit], jaw);
+  frames.jaw = joint(spine, [0, 1611 * unit, (5 + skullForwardMm) * unit], jaw);
   for (const side of ['left', 'right']) {
     const { raise = 0, reach = 0, bend = 0, turn = 0, yaw = 0, wrist = 0, hip = 0, spread = 0,
       knee = 0, ankle = 0 } = pose[side] ?? {};

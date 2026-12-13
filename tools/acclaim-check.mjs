@@ -53,6 +53,8 @@ const track = (origin, speed, angle) => readCmu(skeleton, ':FULLY-SPECIFIED\n:DE
   Array.from({ length: 10 }, (_, index) => `${index + 1}\nroot 0 0 ${origin + speed * index} 0 0 0\nlink ${angle}`).join('\n'));
 const slow = track(0, 1, 170), fast = track(-300, 2, -170);
 const transition = strideTransition(slow, fast, 1, 7, 2, 6);
+assert.throws(() => strideTransition({ ...slow, headPitchRad: 0.2 }, fast, 1, 7, 2, 6), /calibration/);
+assert.equal(strideTransition({ ...slow, headPitchRad: 0.2 }, { ...fast, headPitchRad: 0.2 }, 1, 7, 2, 6).headPitchRad, 0.2);
 assert.equal(transition.count, 10);
 assert.throws(() => strideTransition(slow, fast, 7, 1, 2, 6));
 for (let index = 1; index < transition.count; index++) {

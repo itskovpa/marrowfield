@@ -87,6 +87,42 @@ export class Envelope extends Surface {
     });
   }
 
+  relaxLoops(bands, passes, strength) {
+    const graph = new Map();
+    function connect(first, second) {
+      if (first < 0 || second < 0) return;
+      if (!graph.has(first)) graph.set(first, new Set());
+      if (!graph.has(second)) graph.set(second, new Set());
+      graph.get(first).add(second);
+      graph.get(second).add(first);
+    }
+    for (const band of bands) {
+      for (const [row, loop] of band.entries()) {
+        for (const [column, vertex] of loop.entries()) {
+          connect(vertex, loop[(column + 1) % loop.length]);
+          if (row) connect(vertex, band[row - 1][column]);
+        }
+      }
+    }
+    const points = this.positions, active = [];
+    for (const [vertex, neighbors] of graph) {
+      const index = 3 * vertex;
+      const weight = strength(points[index], points[index + 1], points[index + 2]);
+      if (weight && neighbors.size >= 4) active.push({ index, weight, neighbors });
+    }
+    const next = new Float64Array(active.length);
+    for (let pass = 0; pass < passes; pass++) {
+      for (let axis = 0; axis < 3; axis++) {
+        for (const [slot, { index, weight, neighbors }] of active.entries()) {
+          let sum = 0;
+          for (const neighbor of neighbors) sum += points[3 * neighbor + axis];
+          next[slot] = points[index + axis] * (1 - weight) + weight * sum / neighbors.size;
+        }
+        for (const [slot, { index }] of active.entries()) points[index + axis] = next[slot];
+      }
+    }
+  }
+
   stitch(top, bottom, mirrored = false, skip) {
     if (top.length !== bottom.length) throw new Error('Unmatched skin loops');
     for (let index = 0; index < top.length; index++) {

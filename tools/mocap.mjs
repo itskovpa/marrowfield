@@ -3,7 +3,8 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { buildBody } from '../src/anatomy/body.mjs';
 import { buildRig } from '../src/anatomy/rig.mjs';
 import { buildSkin } from '../src/anatomy/skin.mjs';
-import { transform } from '../src/geometry/frame.mjs';
+import { spinePivot } from '../src/anatomy/spine.mjs';
+import { compose, rotate, transform } from '../src/geometry/frame.mjs';
 import { bakePerformance, encodePerformance } from '../src/io/performance.mjs';
 import { retargetCmu } from '../src/motion/retarget.mjs';
 import { capture, collection } from './captures.mjs';
@@ -16,6 +17,24 @@ const delta = (first, second) => first.map((value, axis) => value - second[axis]
 const unit = vector => vector.map(value => value / Math.hypot(...vector));
 const credits = 'The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.';
 
+function checkSpine(source, frames, correction) {
+  let parent = frames.pelvis;
+  for (const [region, count] of [['L', 5], ['C', 7]]) {
+    for (let number = count; number > 0; number--) {
+      const joint = region + number, child = frames[joint];
+      const pivot = spinePivot(region, number, body.scale / 1000);
+      assert(Math.hypot(...delta(transform(parent, pivot), transform(child, pivot))) < 1e-9, `${joint} detached`);
+      parent = child;
+    }
+  }
+  const head = compose(source.head.frame, correction);
+  for (const [actual, expected] of [[frames.chest, source.thorax.frame], [frames.head, head]]) {
+    for (let index = 0; index < 12; index++) {
+      if (index % 4 !== 3) assert(Math.abs(actual[index] - expected[index]) < 1e-9, 'Axial orientation mismatch');
+    }
+  }
+}
+
 const selected = process.argv.slice(2).filter(arg => arg !== '--download');
 if (selected.some(item => !collection.some(([name]) => name === item))) throw new Error('Unknown motion name');
 for (const [name, id] of collection) {
@@ -23,10 +42,13 @@ for (const [name, id] of collection) {
   const clip = await capture(id, process.argv.includes('--download'));
   const last = clip.count - 1;
   const map = retargetCmu(rig, clip);
+  const correction = rotate([1, 0, 0], clip.headPitchRad), pitches = [];
   const poses = [], errors = { wrist: [], ankle: [] };
   let worst = 0;
   for (let index = 0; index <= last; index++) {
     const source = clip.pose(index), frames = map(source);
+    checkSpine(source, frames, correction);
+    pitches.push(-Math.asin(Math.max(-1, Math.min(1, frames.head[6]))) * 180 / Math.PI);
     if (index % 2 === 0 || index === last) poses.push(frames);
     for (const side of ['left', 'right']) {
       const joint = (name, point) => transform(frames[`${side}:${name}`], point);
@@ -47,6 +69,11 @@ for (const [name, id] of collection) {
   }
   console.log(`${name} ${id}: ${last + 1} source frames, peak segment angle error ${worst.toFixed(5)} degrees`);
   assert(worst < 0.01);
+  if (name === 'walk' || name === 'run') {
+    const median = pitches.sort((first, second) => first - second)[Math.floor(pitches.length / 2)];
+    console.log(`Median head pitch ${median.toFixed(1)} degrees (positive down)`);
+    assert(Math.abs(median) < 8, 'Locomotion head pitch outside the neutral preview range');
+  }
   for (const [key, values] of Object.entries(errors)) {
     const rms = Math.sqrt(values.reduce((sum, value) => sum + value ** 2, 0) / values.length);
     console.log(`Hip-relative ${key} RMS ${rms.toFixed(1)} mm, max ${Math.max(...values).toFixed(1)} mm`);
