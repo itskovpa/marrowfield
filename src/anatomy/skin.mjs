@@ -1,8 +1,11 @@
 import { Envelope } from '../geometry/binding.mjs';
+import { bridge, opening, soften, webbing } from '../geometry/junction.mjs';
 import { Surface } from '../geometry/surface.mjs';
 import { poseRig, reducedPose } from './pose.mjs';
 import { sculptHead } from './portrait.mjs';
 import { regionalOffsets } from './regional.mjs';
+import { buildChains } from './chains.mjs';
+import { fitCover } from './cover.mjs';
 
 const skin = [226, 151, 110], cloth = [33, 75, 84], trim = [244, 166, 78], seam = [19, 40, 50];
 const shade = (color, factor) => color.map(value => value * factor);
@@ -64,13 +67,13 @@ function trunk(mesh, span, shoulders) {
       const posZ = center + sine * (depth + (sine > 0 ? chest + collar + pleat + tendon : back + nape));
       const shadow = 0.08 * sternum - 0.05 * clavicle + 0.27 * groove
         + 0.12 * bell((height - 1305 - distance * 0.09) / 16) * bell((distance - 90) / 60);
-      const underChin = 0.22 * bell((height - 1560) / 43) * Math.max(0, sine);
+      const underChin = 0.1 * clamp(1 - index / 8) * Math.max(0, sine);
       const color = fabric ?? shade(skin, 1 - Math.max(0, sine) * shadow - underChin);
       const trapezius = 12 * bell((distance - span * 0.77) / 76) * bell((height - 1500) / 55);
-      return mesh.vertex([lateral, height - arch + trapezius, posZ], color);
+      const level = index < 6 ? 1523 + (1 - index / 6) * (23 - 13 * sine + 24 * Math.min(0, sine) ** 2) : height;
+      return mesh.vertex([lateral, level - arch + trapezius, posZ], color);
     });
-    if (index === 0) mesh.cap(loop, [0, height, center], true);
-    else mesh.stitch(rings.at(-1), loop, false, column => index > shoulderTop && index <= underarm && (column + 8) % 32 < 16);
+    if (index) mesh.stitch(rings.at(-1), loop, false, column => index > shoulderTop && index <= underarm && (column + 8) % 32 < 16);
     rings.push(loop);
   }
   shoulders.push(rings.slice(0, underarm + 4));
@@ -85,7 +88,7 @@ function trunk(mesh, span, shoulders) {
     const shoulder = [...edge(shoulderTop, 0, 0, 1, 8), ...edge(shoulderTop, 8, 1, 0, 8), ...edge(underarm, 8, 0, -1, 16),
       ...edge(underarm, -8, -1, 0, 8), ...edge(shoulderTop, -8, 0, 1, 8)];
     const hip = [...edge(rings.length - 1, -16, 0, 1, 33), ...bridge];
-    return { shoulder, hip: hip.slice(16).concat(hip.slice(0, 16)) };
+    return { shoulder, hip: hip.slice(16).concat(hip.slice(0, 16)), neck: rings.slice(0, 7) };
   };
 }
 
@@ -115,8 +118,8 @@ function foldElbow(loops, upper, lower, lengthM) {
   };
 }
 
-function digitSurface(mesh, path, joints, base, radius, thumb) {
-  const rings = [path[0]], widths = [0.65], owners = [0], weights = [0];
+function digitSurface(mesh, path, joints, base, radius, thumb, mirrored) {
+  const rings = [], widths = [], owners = [], weights = [];
   function ring(segment, fraction, width, weight = 1) {
     const start = path[segment], end = path[segment + 1];
     rings.push(start.map((value, axis) => value + (end[axis] - value) * fraction));
@@ -124,9 +127,10 @@ function digitSurface(mesh, path, joints, base, radius, thumb) {
     owners.push(segment);
     weights.push(weight);
   }
-  ring(0, 0.18, thumb ? 1.65 : 1.15, 0.14);
-  ring(0, 0.36, thumb ? 1.52 : 1.13, 0.7);
-  ring(0, 0.64, thumb ? 1.27 : 1.04);
+  if (!thumb) {
+    ring(0, 0.36, 0.96, 0.7);
+    ring(0, 0.64, 0.99);
+  }
   ring(0, 0.86, 1.02);
   ring(1, 0, 1.045, 0.5);
   ring(1, 0.22, 0.978);
@@ -138,32 +142,35 @@ function digitSurface(mesh, path, joints, base, radius, thumb) {
   ring(2, 0.85, 0.84);
   const length = Math.hypot(...path[3].map((value, axis) => value - path[2][axis]));
   for (const angle of [0, 0.48, 0.92, 1.31]) ring(2, 1 + 0.77 * radius * Math.sin(angle) / length, 0.8 * Math.cos(angle));
-  const start = mesh.colors.length + 3, sides = 16;
-  mesh.bind(joints[0], base);
-  mesh.sweep(rings, widths.map(value => value * radius), sides, row => {
+  const sides = 16, start = mesh.colors.length;
+  const root = mesh.branch(rings, widths.map(value => value * radius), sides, mirrored, row => {
     const index = owners[row], current = joints[index];
     if (weights[row] === 1) mesh.bind(current, current);
     else mesh.bind(current, joints[index - 1] ?? base, current, weights[row]);
   });
-  for (let row = 10; row <= 14; row++) {
+  for (let row = rings.length - 7; row <= rings.length - 3; row++) {
     for (let column = 0; column < sides; column++) {
       const offset = start + 3 * (sides * row + column);
       const depth = (mesh.positions[offset + 2] - rings[row][2]) / radius;
-      if (depth < (row === 10 || row === 14 ? -0.61 : -0.46)) {
+      if (depth < (row === rings.length - 7 || row === rings.length - 3 ? -0.61 : -0.46)) {
         mesh.colors[offset] = 241;
         mesh.colors[offset + 1] = 178;
         mesh.colors[offset + 2] = 151;
       }
     }
   }
+  return root;
 }
 
 function armSurface(mesh, rig, side, sign, previous, unit, shoulders) {
   const { body, arm } = rig;
   const span = body.shoulder[0] / unit, elbow = body.elbow[1] / unit, reach = body.elbow[0] / unit;
   const length = body.forearmM / unit, wrist = elbow - length, stretch = body.handM / (176 * unit);
-  const segment = (across, height, depth, width, radius, slope = 0, color = skin, palm = 0) => {
-    const loop = mesh.loop(previous.length, (cosine, sine) => {
+  const palmRows = [];
+  const segment = (across, height, depth, width, radius, slope = 0, color = skin, palm = 0, socket = false) => {
+    const loop = mesh.loop(previous.length, (cosine, sine, angle) => {
+      const column = Math.round(angle * previous.length / (2 * Math.PI));
+      if (socket && (column + 1) % previous.length < 11) return -1;
       if (palm) {
         const outer = clamp((-cosine - 0.05) * 1.15);
         const joint = outer > 0.62 ? 'little-0' : 'ring-0';
@@ -172,7 +179,7 @@ function armSurface(mesh, rig, side, sign, previous, unit, shoulders) {
       }
       return mesh.vertex([sign * (across + cosine * width), height + slope * cosine, depth + sine * radius], color);
     });
-    mesh.stitch(previous, loop, sign < 0);
+    mesh.stitch(previous, loop, sign < 0, column => palmRows.length && (column + 2) % previous.length < 12);
     previous = loop;
   };
   const upper = `${side}:humerus`, lower = `${side}:ulna`, twist = `${side}:radius`, hand = `${side}:hand`;
@@ -208,27 +215,58 @@ function armSurface(mesh, rig, side, sign, previous, unit, shoulders) {
     if (fraction <= 0.46) folds.push(previous);
   }
   for (const [down, width, depth, weight] of [[-11, 34, 22, 0.14], [0, 34, 22, 0.52], [10, 33, 22, 0.88],
-    [26, 33, 20, 1], [45, 37, 20, 1], [65, 40, 17, 1], [80, 40, 15, 1], [90, 35, 12, 1], [95, 27, 7, 1]]) {
+    [26, 35, 20, 1], [45, 38, 19, 1], [61, 40, 17, 1]]) {
     mesh.bind(down < 0 ? twist : `${side}:capitate`, twist, hand, weight);
-    segment(reach + 2, wrist - down * stretch, down < 10 ? 2 : 5, width, depth, 0, skin, clamp((down - 30) / 50));
+    segment(reach + 2, wrist - down * stretch, down < 10 ? 2 : 5, width, depth, 0, skin, clamp((down - 30) / 50), down === 26 || down === 45);
+    if (down >= 10) palmRows.push(previous);
   }
-  mesh.cap(previous, [sign * (reach + 2), wrist - 96 * stretch, 5], sign < 0);
+  const fingers = [], blend = [];
   for (const [index, digit] of ['thumb', 'index', 'middle', 'ring', 'little'].entries()) {
     const parts = arm.parts.filter(part => part.id.startsWith(`${digit}-`));
     const positions = parts.map(part => part.landmarks[1].point);
     if (!index) positions.unshift(parts[0].landmarks[0].point);
-    const path = positions.map(([across, height, depth]) => [sign * (reach + across / unit), elbow + height / unit, depth / unit]);
-    if (!index) path[0] = [sign * (reach + 12), wrist - 24 * stretch, 6];
+    const path = positions.map(([across, height, depth]) => [reach + across / unit, elbow + height / unit, depth / unit]);
+    if (!index) path[0] = [reach + 12, wrist - 24 * stretch, 6];
     else {
-      path[0][0] = 0.84 * path[0][0] + 0.16 * sign * reach;
+      path[0][0] = 0.84 * path[0][0] + 0.16 * reach;
       path[0][1] += 12 * stretch;
     }
     const radius = [11, 9.2, 9.4, 8.8, 7.8][index];
     const joints = rig.digits[index].slice(index ? 1 : 0).map(({ id }) => `${side}:${id}`);
     const base = index ? `${side}:${digit}-0` : hand;
     mesh.color = skin;
-    digitSurface(mesh, path, joints, base, radius, !index);
+    const root = digitSurface(mesh, path, joints, base, radius, !index, sign < 0);
+    if (!index) {
+      const socket = opening(palmRows, -2, 12);
+      blend.push(...socket, ...root);
+      mesh.bind(`${side}:capitate`, hand, joints[0], 0.46);
+      bridge(mesh, socket, root, sign < 0, (first, second) => {
+        const vertex = mesh.midpoint(first, second);
+        blend.push(vertex);
+        return vertex;
+      });
+    } else {
+      blend.push(...root);
+      fingers.unshift({ root, base, knuckle: positions[0] });
+    }
   }
+  const webStart = mesh.owners.length;
+  const edges = Array.from({ length: fingers.length + 1 }, (_, index) => {
+    const left = fingers[Math.max(0, index - 1)].knuckle, right = fingers[Math.min(3, index)].knuckle;
+    return left.map((value, axis) => (value + right[axis]) / (2 * unit));
+  });
+  webbing(mesh, previous, fingers.map(finger => finger.root), sign < 0, (column, row) => {
+    const offset = Math.min(3, Math.floor(column)), fraction = column - offset;
+    const { base } = fingers[offset];
+    const low = edges[offset], high = edges[offset + 1];
+    const [across, height, depth] = low.map((value, axis) => value + fraction * (high[axis] - value));
+    const outer = Math.max(0, Math.abs(column - 2) - 1);
+    mesh.bind(`${side}:capitate`, base);
+    return mesh.vertex([sign * (reach + across + (column < 2 ? -1 : 1) * outer * (11 - 4 * row ** 2)),
+      elbow + height + (2 + 5 * row ** 2) * stretch, depth + row * (14 - 5 * outer ** 2)]);
+  });
+  for (let vertex = webStart; vertex < mesh.owners.length; vertex++) blend.push(vertex);
+  soften(mesh, blend, 3);
   return foldElbow(folds, upper, lower, 0.46 * (1435 - elbow + length) * unit);
 }
 
@@ -265,32 +303,51 @@ function legSurface(mesh, { body, templates }, side, sign, previous, unit) {
     [0.28, 98, 39, 42, -7], [0.16, 99, 35, 37, -6], [0.09, 99, 34, 36, -6]]) {
     segment(across, 76 + (knee - 76) * fraction, center, width, depth);
   }
+  const toeRows = [];
   for (const [height, width, depth, center, weight] of [[95, 36, 39, -6, 0.1], [78, 37, 44, -6, 0.45],
     [65, 38, 62, 5, 0.75], [53, 41, 89, 29, 0.95], [42, 45, 101, 40, 1], [33, 48, 114, 51, 1],
     [20, 50, 122, 56, 1], [9, 50, 121, 54, 1], [2, 44, 116, 51, 1]]) {
     mesh.bind(`${side}:talus`, shin, foot, weight);
-    const loop = mesh.loop(previous.length, (cosine, sine) => mesh.vertex([
-      sign * (98 + width * cosine * (1 + 0.33 * sine) - 9 * bell((height - 50) / 13) * Math.max(0, sine)),
-      height, (center + depth * sine) * stretch,
-    ], skin));
-    mesh.stitch(previous, loop, sign < 0);
+    const loop = mesh.loop(previous.length, (cosine, sine, angle) => {
+      const column = Math.round(angle * previous.length / (2 * Math.PI));
+      if (height < 53 && height > 2 && column > 4 && column < 20) return -1;
+      return mesh.vertex([
+        sign * (98 + width * cosine * (1 + 0.33 * sine) - 9 * bell((height - 50) / 13) * Math.max(0, sine)),
+        height, (center + depth * sine) * stretch - (height === 2 ? 39 * stretch * Math.max(0, sine) ** 3 : 0),
+      ], skin);
+    });
+    mesh.stitch(previous, loop, sign < 0, column => height < 53 && column >= 4 && column < 20);
+    if (height <= 53) toeRows.push(loop);
     previous = loop;
   }
   mesh.cap(previous, [sign * 98, 0, 50 * stretch], sign < 0);
   mesh.color = skin;
-  for (const [index, width] of [13, 10, 9.8, 9.4, 9].entries()) {
+  const toes = [];
+  for (const [index, width] of [12, 10, 9.8, 9.4, 9].entries()) {
     const bones = templates.filter(part => part.id.startsWith(`toe-${index + 1}-`));
     const path = bones.map(part => {
       const [across, height, depth] = part.landmarks[1].point;
-      return [sign * across / unit, height / unit, depth / unit];
+      return [across / unit, height / unit, depth / unit];
     });
-    const tip = path.at(-1);
-    const [across, height, depth] = path[0];
-    path.unshift([across, height + 3, depth - 22 * stretch]);
     mesh.bind(`${side}:toe-${index + 1}-3`, foot);
-    mesh.sweep(path, path.map((_, step) => width * (1.14 - 0.32 * step / (path.length - 1))), 14);
-    mesh.oval(tip, width * 0.86, Math.min(9.8, width * 0.85), width, 14);
+    path[0][2] += 10 * stretch;
+    const tip = path.at(-1), radii = path.map((_, step) => width * (0.94 - 0.09 * step / (path.length - 1)));
+    for (const angle of [0.42, 0.87, 1.32]) {
+      path.push([tip[0], tip[1], tip[2] + width * Math.sin(angle)]);
+      radii.push(width * 0.85 * Math.cos(angle));
+    }
+    toes.push(mesh.branch(path, radii, 16, sign < 0));
   }
+  mesh.bind(`${side}:talus`, foot);
+  const webStart = mesh.owners.length;
+  webbing(mesh, opening(toeRows, 4, 16), toes, sign < 0, (column, row) => {
+    const index = Math.min(4, Math.floor(column));
+    const interpolate = values => values[index] + (column - index) * (values[index + 1] - values[index]);
+    const outer = Math.max(0, Math.abs(column - 2.5) - 1.5);
+    return mesh.vertex([sign * (interpolate([43, 68, 89, 110, 131, 153]) + (column < 2 ? 1 : -1) * 4 * outer * row ** 2),
+      16 + row * (15 - 5 * outer), stretch * (interpolate([142, 147, 145, 139, 131, 122]) - 5 * row ** 2)]);
+  });
+  soften(mesh, [...toes.flat(), ...Array.from({ length: mesh.owners.length - webStart }, (_, index) => webStart + index)], 2);
 }
 
 export function regionIndices({ source, owners }, parts, include) {
@@ -305,7 +362,7 @@ export function regionIndices({ source, owners }, parts, include) {
   return new source.indices.constructor(indices);
 }
 
-export function buildSkin(rig) {
+export function buildSkin(rig, chains = buildChains(rig, { slackMm: 2, stiffnessNPerMm: 9 })) {
   const mesh = new Envelope(rig.parts);
   mesh.color = skin;
   const unit = rig.body.scale / 1000;
@@ -320,8 +377,9 @@ export function buildSkin(rig) {
   }
   mesh.relaxLoops(shoulders, 6, (across, height) =>
     0.62 * clamp((height - 1280) / 60) * clamp((1550 - height) / 45) * (0.25 + 0.75 * clamp(Math.abs(across) / 100)));
-  const shellEnd = sculptHead(mesh, skin);
-  const binding = mesh.compileSkin(poseRig(rig), unit);
+  const shellEnd = sculptHead(mesh, skin, loops(1).neck);
+  const rest = poseRig(rig), binding = mesh.compileSkin(rest, unit);
+  fitCover(binding, rig, chains, rest);
   const detail = regionalOffsets(rig, binding);
   function deform(frames, displacement) {
     const offsets = displacement ?? (frames[reducedPose] ? undefined : detail(frames));

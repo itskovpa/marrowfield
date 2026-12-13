@@ -7,7 +7,7 @@ import { createStudio, ease, amber, mint } from './studio.mjs';
 
 export function exportStory(session, encoded) {
   const studio = createStudio();
-  const skin = buildSkin(session.rig);
+  const skin = buildSkin(session.rig, session.contraction.chains);
   const tissue = buildTissue(session.rig, session.contraction.chains, skin);
   const bytes = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
   const { times, pose, props } = readPerformance(bytes);

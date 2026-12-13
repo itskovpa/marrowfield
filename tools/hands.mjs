@@ -3,10 +3,11 @@ import { readFile } from 'node:fs/promises';
 import { readSession } from '../examples/arm.mjs';
 import { controls, framesAt, handStudy, readPose } from '../examples/pose.mjs';
 import { poseRig } from '../src/anatomy/pose.mjs';
-import { buildSkin } from '../src/anatomy/skin.mjs';
+import { buildSkin, regionIndices } from '../src/anatomy/skin.mjs';
 import { regionalOffsets } from '../src/anatomy/regional.mjs';
-import { columnDot, transform } from '../src/geometry/frame.mjs';
-import { crossingPairs } from '../src/geometry/crossings.mjs';
+import { columnDot, identity, transform } from '../src/geometry/frame.mjs';
+import { crossingPairs, inspectSurface, surfacesCross } from '../src/geometry/crossings.mjs';
+import { surfaceGap } from '../src/geometry/proximity.mjs';
 import { gesture } from '../src/motion/gesture.mjs';
 
 const input = JSON.parse(await readFile(new URL('../examples/lift.json', import.meta.url), 'utf8'));
@@ -20,6 +21,38 @@ for (const chain of rig.digits) for (const joint of chain) {
   for (const [name] of joint.controls) targets.set(name, joint.id);
 }
 assert.equal(targets.size, 25);
+
+function digitSurface(model, envelope, side, group) {
+  const faces = regionIndices(envelope, model.parts, part => part.side === side && part.group === group);
+  const start = Math.min(...faces), end = Math.max(...faces) + 1;
+  const indices = faces.map(vertex => vertex - start);
+  return mesh => inspectSurface({ positions: mesh.positions.subarray(3 * start, 3 * end), indices }, identity);
+}
+
+function checkFist(model, envelope, side) {
+  const groups = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'];
+  const surfaces = groups.map(group => digitSurface(model, envelope, side, group));
+  return (frames, time) => {
+    const mesh = envelope.deform(frames);
+    const [thumb, ...fingers] = surfaces.map(inspect => inspect(mesh));
+    for (const [index, finger] of fingers.entries()) {
+      assert(!surfacesCross(thumb, finger), `${side} thumb crosses ${groups[index + 1]} at ${time} s`);
+    }
+    if (time !== 2.25) return;
+    const palm = frames[side + ':hand'];
+    const joint = id => transform(frames[side + ':' + id], model.digits.flat().find(part => part.id === id).pivot);
+    const tip = transform(frames[side + ':thumb-3'], model.parts.find(part => part.id === side + ':thumb-3').landmarks[1].point);
+    const along = (point, origin, axis) => point.reduce((sum, value, row) => sum + (value - origin[row]) * palm[row * 4 + axis], 0);
+    assert(along(tip, joint('index-3'), 0) < 0 && along(tip, joint('ring-3'), 0) > 0);
+    for (const [index, name] of ['index', 'middle'].entries()) {
+      const gap = surfaceGap(thumb, fingers[index]);
+      assert(gap.distance < 0.003 * model.body.scale, `${side} thumb floats above ${name}`);
+      assert(along(index ? tip : joint('thumb-3'), joint(name + '-3'), 2) > 0.012 * model.body.scale,
+        `${side} thumb must fold outside ${name}`);
+    }
+  };
+}
+
 for (const side of ['left', 'right']) {
   const prefix = side + ':', opposite = side === 'left' ? 'right:' : 'left:';
   const bones = rig.parts.filter(part => part.side === side && ['arm', 'hand'].includes(part.area));
@@ -47,8 +80,10 @@ for (const side of ['left', 'right']) {
       assert(Math.abs(pitch - ratio * angle) < 1e-10);
     }
   }
+  const check = checkFist(rig, skin, side);
   for (const time of lift.times) {
-    const frames = poseRig(rig, { [side]: handStudy(time) });
+    const frames = poseRig(rig, { [side]: handStudy(time, rig.body) });
+    check(frames, time);
     assert.deepEqual(crossingPairs(bones, frames), [], `${side} at ${time} s`);
     const pivot = transform(frames[prefix + 'radius'], wrist);
     for (const key of ['hand', 'scaphoid', 'lunate']) assert(distance(pivot, transform(frames[prefix + key], wrist)) < 1e-9);
@@ -60,6 +95,13 @@ for (const side of ['left', 'right']) {
         parent = child;
       }
     }
+  }
+}
+for (const handM of [0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22]) {
+  const { rig: sized } = readSession({ ...input, body: { ...input.body, handM } });
+  const check = checkFist(sized, buildSkin(sized), 'left');
+  for (const time of [1.5, 1.7, 1.85, 2.25, 2.8, 3.1, 4.9]) {
+    check(poseRig(sized, { left: handStudy(time, sized.body) }), time);
   }
 }
 assert.throws(() => readPose({ left: { indexPip: 101 } }));
@@ -87,4 +129,4 @@ for (const sign of [-1, 1]) {
   assert(peak({ [arm]: { raise: 1.5 } }, sign, 'sternum', -1) > 0.001);
   assert(peak({ [arm]: handStudy(2.2) }, sign, 'ulna', 1) > 0.001);
 }
-console.log('25 controls per side, wrist ratios, bilateral grip sweep, joint continuity and regional responses passed');
+console.log('25 controls per side, wrist ratios, bilateral fist clearance, thumb placement, joint continuity and regional responses passed');

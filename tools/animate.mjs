@@ -30,7 +30,7 @@ if (options.length) input.workbench = { ...input.workbench, take: options[0].sli
 const session = readSession(input);
 const { rig, contraction, lift, recipe } = session;
 const { take } = recipe.workbench;
-const skin = buildSkin(rig);
+const skin = buildSkin(rig, contraction?.chains);
 const tissue = contraction && buildTissue(rig, contraction.chains, skin);
 const sample = frame => tissue ? tissue.deform(framesAt(session, frame), frame) : skin.deform(framesAt(session, frame));
 const performance = bakePerformance(skin, lift.times, sample);

@@ -80,6 +80,23 @@ export class Envelope extends Surface {
     return super.vertex(point);
   }
 
+  midpoint(first, second) {
+    const average = values => [0, 1, 2].map(axis => (values[3 * first + axis] + values[3 * second + axis]) * 0.5);
+    return this.vertex(average(this.positions), average(this.colors));
+  }
+
+  branch(points, radii, sides, mirrored, bindRing) {
+    const start = this.indices.length;
+    const root = this.sweep(points, radii, sides, bindRing, true);
+    if (mirrored) {
+      for (let offset = root[0] * 3; offset < this.positions.length; offset += 3) this.positions[offset] *= -1;
+      for (let index = start; index < this.indices.length; index += 3) {
+        [this.indices[index], this.indices[index + 1]] = [this.indices[index + 1], this.indices[index]];
+      }
+    }
+    return root;
+  }
+
   loop(count, sample) {
     return Array.from({ length: count }, (_, index) => {
       const angle = 2 * Math.PI * index / count;

@@ -64,19 +64,21 @@ export function stride(time) {
   return { lean: 4 * radians, twist: swing * 6 * radians, look: -swing * 6 * radians, left: limb(1), right: limb(-1) };
 }
 
-export function handStudy(time) {
+export function handStudy(time, body) {
   const ramp = (start, end) => {
     const phase = Math.max(0, Math.min(1, (time - start) / (end - start)));
     return phase * phase * (3 - 2 * phase);
   };
-  const close = ramp(0.65, 2.1) - ramp(4.35, 5.7);
-  const point = ramp(2.6, 3.45) - ramp(4.15, 5.15);
-  const hand = handShape(0.035 + 0.79 * close, 0.88 * (1 - close));
+  const close = ramp(0.45, 2.1) - ramp(4.35, 5.85);
+  const release = ramp(2.6, 3.05);
+  const point = ramp(3.05, 3.65) - ramp(4.15, 5.15);
+  const stretch = body ? body.handM / (0.176 * body.scale) : 1;
+  const hand = handShape(0.035 + 0.965 * close, 0.88 * (1 - close), 0, { release, stretch });
   for (const key of ['indexMcp', 'indexPip', 'indexDip']) hand[key] *= 1 - point;
-  hand.thumbOppose -= 0.33 * point;
   hand.wrist = (-9 + 23 * close - 17 * point) * radians;
   hand.deviation = (9 - 18 * close + 6 * point) * radians;
   hand.turn = (5 + 32 * close) * radians;
+  hand.raise = 4 * radians;
   return hand;
 }
 
@@ -96,7 +98,7 @@ export function framesAt(session, frame = session.recipe.workbench.frame, refere
   const { lift, rig, recipe } = session;
   const { side, turnDeg, yawDeg, pose, take } = recipe.workbench;
   if (take === 'stride') return poseRig(rig, reference ? {} : stride(lift.times[frame]));
-  if (take === 'hands') return poseRig(rig, reference ? {} : { [side]: handStudy(lift.times[frame]) });
+  if (take === 'hands') return poseRig(rig, reference ? {} : { [side]: handStudy(lift.times[frame], rig.body) });
   if (session.contraction) {
     const pose = contractionPose(session.contraction, frame);
     if (reference) pose[recipe.workbench.loadSide].bend = referenceAngle(session, frame);

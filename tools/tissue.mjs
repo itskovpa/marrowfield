@@ -148,7 +148,22 @@ else assert(ligamentEffect > 1);
 console.log(`Hold: unloaded ${(unloaded.contraction.focus.angle[frame] / radians).toFixed(2)}°, 32 N ${(focus.angle[frame] / radians).toFixed(2)}°, drive off ${(noDrive.contraction.focus.angle[frame] / radians).toFixed(2)}°`);
 console.log(`Removing ligament torque changes flexion by up to ${ligamentEffect.toFixed(3)}°. Peak 960/1920 Hz difference: ${error.toFixed(3)}°`);
 
-const skin = buildSkin(rig), tissue = buildTissue(rig, chains, skin);
+const skin = buildSkin(rig, chains), tissue = buildTissue(rig, chains, skin);
+const enlarged = fresh();
+const upper = enlarged.find(chain => chain.side === focus.side && chain.key === 'bend');
+upper.muscles[0].radiusM *= 1.5;
+const fitted = buildSkin(rig, enlarged);
+assert.deepEqual(fitted.source.indices, skin.source.indices);
+const fitChange = difference(fitted.source.positions, skin.source.positions);
+assert(fitChange > 0.0001, 'Rest cover must respond to muscle radius');
+for (const [vertex, owner] of skin.owners.entries()) {
+  const side = rig.parts[owner - 1].side;
+  if (side && side !== focus.side) {
+    const offset = 3 * vertex;
+    for (let axis = offset; axis < offset + 3; axis++) assert(Math.abs(fitted.source.positions[axis] - skin.source.positions[axis]) < 1e-8);
+  }
+}
+console.log(`Rest cover, one biceps radius +50%: ${(fitChange * 1000).toFixed(3)} mm max coordinate shift`);
 assert(tissue.bindings.every(binding => binding.anchors.length));
 const pose = framesAt(session);
 const coupled = tissue.deform(pose, frame).positions.slice();

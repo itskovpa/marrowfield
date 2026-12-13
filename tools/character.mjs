@@ -7,7 +7,8 @@ import { buildRig } from '../src/anatomy/rig.mjs';
 import { poseRig } from '../src/anatomy/pose.mjs';
 import { buildSkin } from '../src/anatomy/skin.mjs';
 import { buildTissue } from '../src/anatomy/tissue.mjs';
-import { rotate, transform } from '../src/geometry/frame.mjs';
+import { identity, rotate, transform } from '../src/geometry/frame.mjs';
+import { facesCross, inspectSurface } from '../src/geometry/crossings.mjs';
 import { encodeGlb } from '../src/io/glb.mjs';
 import { modelCredits } from './credits.mjs';
 
@@ -15,7 +16,7 @@ const args = process.argv.slice(2);
 const path = args.find(arg => arg !== '--sweep') ?? new URL('../examples/muscle.json', import.meta.url);
 const session = readSession(JSON.parse((await readFile(path, 'utf8')).replace(/^\uFEFF/, '')));
 const { rig } = session;
-const skin = buildSkin(rig);
+const skin = buildSkin(rig, session.contraction?.chains);
 
 function inspect({ positions, normals, owners, colors }, count) {
   assert.equal(positions.length, normals.length);
@@ -30,8 +31,8 @@ function inspect({ positions, normals, owners, colors }, count) {
   }
 }
 
-function closedEdges({ indices, positions }) {
-  const edges = new Set();
+function closedEdges({ indices, positions }, shellEnd) {
+  const edges = new Map();
   const size = positions.length / 3;
   for (let index = 0; index < indices.length; index += 3) {
     for (let corner = 0; corner < 3; corner++) {
@@ -39,10 +40,37 @@ function closedEdges({ indices, positions }) {
       assert(start < size && end < size && start !== end, 'Invalid edge');
       const key = start * size + end;
       assert(!edges.has(key), 'Repeated directed edge');
-      edges.add(key);
+      edges.set(key, index);
     }
   }
-  for (const key of edges) assert(edges.has((key % size) * size + Math.floor(key / size)), 'Open seam');
+  for (const key of edges.keys()) assert(edges.has((key % size) * size + Math.floor(key / size)), 'Open seam');
+  const reached = new Set([0]), vertices = new Set();
+  for (const index of reached) {
+    for (let corner = 0; corner < 3; corner++) {
+      const start = indices[index + corner], end = indices[index + (corner + 1) % 3];
+      vertices.add(start);
+      const adjacent = edges.get(end * size + start);
+      assert(adjacent < shellEnd, 'Skin depends on cosmetic faces to close');
+      reached.add(adjacent);
+    }
+  }
+  assert.equal(3 * reached.size, shellEnd, 'Disconnected skin shells');
+  assert.equal(vertices.size - reached.size / 2, 2, 'Unexpected skin topology');
+}
+
+function checkRestCrossings({ source, shellEnd }) {
+  const { faces } = inspectSurface({ positions: source.positions, indices: source.indices.subarray(0, shellEnd) }, identity);
+  faces.sort((first, second) => first.low[1] - second.low[1]);
+  for (const [index, face] of faces.entries()) {
+    for (let next = index + 1; next < faces.length && faces[next].low[1] <= face.high[1]; next++) {
+      const other = faces[next];
+      if (other.low[0] > face.high[0] || other.high[0] < face.low[0] ||
+          other.low[2] > face.high[2] || other.high[2] < face.low[2]) continue;
+      if (face.points.some(point => other.points.includes(point))) continue;
+      const witness = [];
+      if (facesCross(face, other, witness)) assert.fail(`Skin crosses itself at rest: ${witness.join(', ')} m`);
+    }
+  }
 }
 
 function checkRest(rig, skin) {
@@ -50,7 +78,7 @@ function checkRest(rig, skin) {
   inspect(rest, rig.parts.length);
   assert.deepEqual(rest.positions, skin.source.positions);
   assert.deepEqual(rest.normals, skin.source.normals);
-  closedEdges(rest);
+  closedEdges(rest, skin.shellEnd);
 }
 
 function checkSpineBinding(rig, skin) {
@@ -91,6 +119,7 @@ function mirroredCenters(rig, skin, limb) {
 
 if (args.includes('--sweep')) {
   checkRest(rig, skin);
+  checkRestCrossings(skin);
   checkSpineBinding(rig, skin);
   for (let index = 0; index < 72; index++) {
     inspect(skin.deform(poseRig(rig, stride(index / 60))), rig.parts.length);
@@ -122,14 +151,14 @@ if (args.includes('--sweep')) {
     checkRest(variant, surface);
     inspect(surface.deform(poseRig(variant, pose)), variant.parts.length);
   }
-  console.log('Closed edges, rest recovery, spine binding, 72 stride frames, mirrored centers, three half-turns and two sizing limits passed');
+  console.log('One connected skin, closed edges, rest crossings, spine binding, 72 stride frames, mirrored centers, three half-turns and two sizing limits passed');
 }
 
 const mesh = session.contraction
   ? buildTissue(rig, session.contraction.chains, skin).deform(framesAt(session), session.recipe.workbench.frame)
   : skin.deform(framesAt(session));
 inspect(mesh, rig.parts.length);
-const bytes = encodeGlb([mesh], undefined, [], undefined, modelCredits(rig.body, !!session.contraction));
+const bytes = encodeGlb([mesh], undefined, [], undefined, modelCredits(rig.body));
 const file = rig.body.humerus ? 'character-landmarks.glb' : 'character.glb';
 const output = new URL('../out/', import.meta.url);
 await mkdir(output, { recursive: true });

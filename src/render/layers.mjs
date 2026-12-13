@@ -9,7 +9,7 @@ export function anatomyLayers(rig, contraction) {
   const { chains } = contraction;
   const ids = new Map(rig.parts.map((part, index) => [part.id, index + 1]));
   const drawChain = chainRenderer(rig.body.scale);
-  const skin = buildSkin(rig);
+  const skin = buildSkin(rig, chains);
   const tissue = buildTissue(rig, chains, skin);
   let lastRegion, lastIndices, filtered, cached;
   function surface(frames, frame, layer) {

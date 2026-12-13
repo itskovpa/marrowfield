@@ -29,7 +29,7 @@ function factor(residuals, toleranceM, { offsets, active }) {
     residuals[frame].set(row);
   }
   const shapes = [], curves = [];
-  while (shapes.length < 24) {
+  while (shapes.length < 32) {
     let largest = toleranceM, pivot, channel;
     for (const residual of residuals) {
       for (let index = 0; index < residual.length; index++) {

@@ -2,19 +2,29 @@ import { fingers } from '../anatomy/digits.mjs';
 
 const clamp = value => Math.max(0, Math.min(1, value));
 const ease = value => clamp(value) ** 2 * (3 - 2 * clamp(value));
+const mix = (start, end, amount) => start + (end - start) * amount;
 
-export function handShape(curl, fan = 0, thumb = 0) {
+export function handShape(curl, fan = 0, thumb = 0, { release = 0, stretch = 1 } = {}) {
   const grip = clamp(curl);
+  const shorter = Math.max(0, 1 - stretch), longer = Math.max(0, stretch - 1);
+  const clear = ease((grip - 0.53) / 0.23);
+  const tuck = ease((grip - 0.7) / 0.17);
+  const wrap = ease((grip - 0.84) / 0.16) * (1 - clamp(release));
+  const arc = (rest, lifted, folded) => mix(mix(rest, lifted, clear), folded, wrap);
   const shape = {
     ringCup: grip * 0.075, littleCup: grip * 0.16,
-    thumbOppose: 0.18 + 0.72 * grip + 0.14 * thumb, thumbBase: 0.13 * grip,
-    thumbSpread: 0.21 * fan - 0.11 * grip, thumbMcp: 0.33 * grip, thumbIp: 0.38 * grip,
+    thumbOppose: arc(0.18 + 0.72 * grip + 0.14 * thumb, 0.2, 0.47),
+    thumbBase: arc(0.13 * grip, 0.57, 0.56 + 0.08 * shorter + 0.14 * longer),
+    thumbSpread: arc(0.21 * fan - 0.11 * grip, 0.42, 0.33 + 0.5 * shorter + 0.28 * longer),
+    thumbMcp: arc(0.33 * grip, 0.13, 0.63 + 0.6 * shorter - 0.15 * longer),
+    thumbIp: arc(0.38 * grip, 0.18, 0.78 + 5.2 * shorter ** 2 - 0.2 * longer),
   };
   for (const [index, name] of fingers.entries()) {
     const bend = grip * (0.82 + 0.06 * index);
-    shape[name + 'Mcp'] = 1.05 * bend;
-    shape[name + 'Pip'] = 1.32 * bend;
-    shape[name + 'Dip'] = 0.78 * bend * (0.6 + 0.4 * bend);
+    const indexFit = index === 0 ? 4 * shorter ** 2 : 0;
+    shape[name + 'Mcp'] = mix(1.05 * bend, 1.34 + 0.02 * index - 0.5 * shorter + 0.28 * longer + indexFit, tuck);
+    shape[name + 'Pip'] = mix(1.32 * bend, 1.62 - 0.54 * shorter + 0.32 * longer, tuck);
+    shape[name + 'Dip'] = mix(0.78 * bend * (0.6 + 0.4 * bend), 0.95 + 0.54 * shorter, tuck);
     shape[name + 'Spread'] = (1 - grip) * (1.3 - index) * fan * 0.09;
   }
   return shape;

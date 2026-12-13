@@ -1,4 +1,5 @@
 import { skullForwardMm } from './spine.mjs';
+import { bridge, soften } from '../geometry/junction.mjs';
 
 const hair = [48, 34, 33];
 const bell = value => Math.exp(-value * value);
@@ -94,18 +95,21 @@ function hairline(mesh) {
   mesh.cap(previous, [0, 1666, -10]);
 }
 
-export function sculptHead(mesh, skin) {
+export function sculptHead(mesh, skin, neck) {
   const start = mesh.positions.length;
   let previous;
   const heights = Array.from({ length: 81 }, (_, index) => 1765 - index * 227 / 80);
   heights.splice(64, 2, 1584, 1582.8, 1581.2, 1580);
-  for (const height of heights) {
-    const row = section(height);
-    const [, width, front, back] = row;
-    const jaw = clamp((1592 - height) / 27);
-    const opening = height > 1582 ? 0 : 0.8 + 0.2 * clamp((1581 - height) / 16);
+  for (const level of heights) {
     let activeWeight;
     const loop = mesh.loop(100, (cosine, sine) => {
+      const base = 1555 - 16 * sine + 33 * Math.min(0, sine) ** 2;
+      const top = 1590 + 51 * clamp(1 - sine);
+      const height = level + (base - 1538) * clamp((top - level) / (top - 1538));
+      const row = section(height);
+      const [, width, front, back] = row;
+      const jaw = clamp((1592 - height) / 27) * clamp(1 + sine);
+      const opening = height > 1582 ? 0 : 0.8 + 0.2 * clamp((1581 - height) / 16);
       const across = width * cosine, distance = Math.abs(across);
       const lip = sine > 0 ? clamp((32 - distance) / 14) : 0;
       const weight = Math.round(100 * (jaw + lip * (opening - jaw))) / 100;
@@ -115,30 +119,36 @@ export function sculptHead(mesh, skin) {
       const beard = clamp((1575 + 40 * (distance / 73) ** 2 - height) / 15) * clamp((depth + 16) / 30);
       const blush = bell((distance - 43) / 25) * bell((height - 1620) / 16) * Math.max(0, sine);
       const mouth = bell((height - 1582) / 6) * bell((distance / 24) ** 3) * Math.max(0, sine);
-      const tone = mix(mix(skin, hair, beard * 0.28), [181, 78, 66], 0.23 * blush + 0.76 * mouth);
+      const tone = mix(mix(skin, hair, beard * 0.15), [181, 78, 66], 0.23 * blush + 0.76 * mouth);
       const line = Math.abs(height - 1582) < 1 ? lip : 0;
       const curl = 1.6 * bell((distance - 21) / 6) * bell((height - 1582) / 5) * Math.max(0, sine);
-      return mesh.vertex([across, height + curl, depth - line], mix(tone, [63, 26, 29], line));
+      const ear = Math.hypot((height - 1634) / 29, (depth + 2) / 15);
+      const helix = 10 * bell(ear ** 2) + 6 * bell((ear - 0.72) / 0.25);
+      const color = mix(tone, [189, 110, 82], bell(ear * 1.7));
+      const chin = clamp((1580 - height) / 28);
+      return mesh.vertex([across + cosine * (helix + 5 * chin), height + curl - 5 * chin, depth - line], mix(color, [63, 26, 29], line));
     });
     if (previous) mesh.stitch(previous, loop);
     else mesh.cap(loop, [0, 1767, -10], true);
     previous = loop;
   }
-  mesh.cap(previous, [0, 1536, 66]);
+  for (let index = start + 2; index < mesh.positions.length; index += 3) mesh.positions[index] += skullForwardMm;
+  const join = [...neck.flat(), ...Array.from({ length: 600 }, (_, index) => mesh.owners.length - index - 1)];
+  bridge(mesh, previous, neck[0], false, (first, second) => {
+    const jaw = clamp((mesh.positions[3 * first + 2] - 25) / 60);
+    mesh.bind('mandible', 'head', 'jaw', Math.round(8 * jaw) / 16);
+    const vertex = mesh.midpoint(first, second);
+    join.push(vertex);
+    return vertex;
+  });
+  soften(mesh, join, 12);
   const shellEnd = mesh.indices.length;
+  const detail = mesh.positions.length;
   for (const sign of [-1, 1]) {
-    mesh.bind(`${sign > 0 ? 'left' : 'right'}:temporal`, 'head');
-    mesh.color = skin;
-    mesh.oval([sign * 76, 1633, -2], 12, 29, 15, 20);
-    mesh.color = [189, 110, 82];
-    mesh.oval([sign * 82, 1636, 2], 6.5, 19, 10, 16);
-    mesh.color = skin;
-    mesh.sweep([[85, 1624, 3], [87, 1634, -1], [86, 1643, -1], [84, 1646, 4]]
-      .map(([across, height, depth]) => [sign * across, height, depth]), [1.4, 2.8, 2.6, 1.3]);
     mesh.bind('frontal', 'head');
     eye(mesh, sign);
   }
   hairline(mesh);
-  for (let index = start + 2; index < mesh.positions.length; index += 3) mesh.positions[index] += skullForwardMm;
+  for (let index = detail + 2; index < mesh.positions.length; index += 3) mesh.positions[index] += skullForwardMm;
   return shellEnd;
 }

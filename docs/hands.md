@@ -13,7 +13,9 @@ The [27 bones](../src/anatomy/hand.mjs) on each side share geometry but not pose
 | Thumb | `thumbOppose`, `thumbSpread`, `thumbBase`, `thumbMcp`, `thumbIp` | 5 |
 | Index, middle, ring, little | `Spread` and `Mcp` at the knuckle, `Pip` at the middle joint and `Dip` at the tip, e.g. `indexPip` | 16 |
 
-For example, `poseRig(rig, { right: { wrist: 0.12, thumbOppose: 0.6, indexPip: 0.8 } })` produces transforms without a renderer. Digit skins blend neighboring frames around the joints. The roots overlap the palm; this is not a continuous web of tissue. Arbitrary combinations of slider extremes can intersect. There is no tendon, fingertip pressure, friction or object contact solve.
+For example, `poseRig(rig, { right: { wrist: 0.12, thumbOppose: 0.6, indexPip: 0.8 } })` produces transforms without a renderer. Each finger grows from a shared web at the knuckles. The thumb branches through an opening in the palm with a transition row weighted between hand and first metacarpal. The hand view includes forearm skin beyond the wrist.
+
+At 2.1–2.6 s the study holds a fist. The thumb clears the closing fingers, folds across the outside of the index and middle fingers, then lifts before the index points. The end angles adapt to hand length. This is an authored sequence, not a tendon or contact solve. In deep curl the inner finger folds can intersect themselves and fingertips can penetrate the palm. The separate thumb check does not rule those out.
 
 For carpal pitch, approximate the capitate by the hand. The scaphoid and lunate follow 73% and 46% of flexion, 99% and 68% of extension, respectively, from a [CT study of ten adults](https://doi.org/10.1053/jhsu.2000.9423). Using a common pivot, keeping deviation with the hand, grouping triquetrum and pisiform with the lunate and moving the distal row together are model choices, not measured 3D trajectories.
 
@@ -42,7 +44,7 @@ These are comparison sources, not imported tracks. Check the [specific data file
 
 ## Checks
 
-- `node tools/hands.mjs` checks isolated controls on both sides, mirrored regional cues, wrist ratios, pivot continuity and arm/hand bone crossings during each hand's study.
+- `node tools/hands.mjs` checks isolated controls on both sides, mirrored regional cues, wrist ratios, pivot continuity, arm/hand bone crossings and thumb versus free finger triangles at every study key. At 2.25 s it checks thumb order in the palm frame and a gap below 3 mm to both fingers at reference scale. It samples seven poses at nine additional hand lengths from 140 to 220 mm.
 - `node tools/enclosure.mjs --hands --full` checks both arms and hands at rest and all 361 keys of the default left-hand study. All 23,883,312 sampled bone points were inside the surface. This does not rule out skin self-intersection or establish anatomical accuracy.
 - `node tools/animate.mjs --hands --check` decodes the baked full-body `out/animated-hands.glb` and checks every skin vertex at every key. [Export metrics](animation.md#check-the-result) measure playback fidelity, not agreement with a person.
 - With the [CMU recordings](mocap.md) cached, `node tools/transition.mjs` checks a single finger override and that elbow loading carries the hand without changing its local articulation. `node tools/mocap.mjs` checks all 19 takes.

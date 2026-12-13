@@ -119,7 +119,7 @@ const replay = createReplay(action);
 assert.throws(() => createReplay({ ...action, version: 2 }), RangeError);
 assert.throws(() => createReplay({ ...action, samples: action.samples.subarray(2) }), RangeError);
 assert.throws(() => createReplay({ ...action, tracks: ['__proto__'] }), RangeError);
-const skin = buildSkin(rig), tissue = buildTissue(rig, chains);
+const skin = buildSkin(rig, chains), tissue = buildTissue(rig, chains);
 const cache = bakeDeformation(skin.source, tissue, frames, action.rateHz);
 const displace = deformationPlayer(skin.source, cache);
 assert.throws(() => deformationPlayer(skin.source, { ...cache, shape: cache.shape + 1 }), RangeError);

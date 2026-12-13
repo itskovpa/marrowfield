@@ -2,13 +2,14 @@ import { compose, identity, rotate, transform } from '../geometry/frame.mjs';
 import { Surface } from '../geometry/surface.mjs';
 import { fiberTorque } from '../physics/fiber.mjs';
 import { bellyLength, bellyRadius } from '../physics/muscle.mjs';
+import { bellyProfile, strandRadius } from '../anatomy/cover.mjs';
 
 const tendon = [242, 219, 171], slack = [96, 182, 180], taut = [255, 177, 64];
 
 function spindle(rows, sides, taper) {
   const shape = new Surface();
   const points = Array.from({ length: rows + 1 }, (_, index) => [0, index / rows, 0]);
-  shape.sweep(points, points.map(([, fraction]) => taper ? 0.12 + 0.88 * Math.sin(Math.PI * fraction) : 1), sides);
+  shape.sweep(points, points.map(([, fraction]) => taper ? bellyProfile(fraction) : 1), sides);
   const source = shape.compile();
   const mesh = { ...source, name: taper ? 'Belly' : 'Strand', positions: source.positions.slice(), normals: source.normals.slice() };
   return (draw, parent, start, end, radius, color, id) => {
@@ -41,7 +42,7 @@ export function chainRenderer(scale) {
     const rotation = rotate(hinge.axis, angle, hinge.pivot);
     fiberTorque(fibers, angle, chain.speed[frame]);
     for (const fiber of fibers) {
-      strand(draw, parent, fiber.fixed, transform(rotation, fiber.moving), 0.0038 * scale,
+      strand(draw, parent, fiber.fixed, transform(rotation, fiber.moving), strandRadius(scale),
         fiber.tensionN > 0 ? taut : slack, id);
     }
     if (layer === 'ligaments') return;

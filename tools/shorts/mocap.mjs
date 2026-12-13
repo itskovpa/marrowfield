@@ -2,11 +2,74 @@ import { buildSkin, regionIndices } from '../../src/anatomy/skin.mjs';
 import { poseRig } from '../../src/anatomy/pose.mjs';
 import { handStudy } from '../../examples/pose.mjs';
 import { identity, transform } from '../../src/geometry/frame.mjs';
+import { Surface } from '../../src/geometry/surface.mjs';
 import { retargetCmu } from '../../src/motion/retarget.mjs';
 import { createStudio, mint, amber, paper } from './studio.mjs';
 import { readPerformance } from '../performance-reader.mjs';
 
 const decode = bytes => readPerformance(Uint8Array.from(atob(bytes), char => char.charCodeAt(0)));
+
+function previousHand(clip, key) {
+  const { positions, character } = clip.pose(0);
+  if (clip.times[135] !== 2.25 || positions.length !== 26738 * 3) throw new Error('Expected the previous hand study');
+  const indices = [];
+  for (let offset = 0; offset < character.indices.length; offset += 3) {
+    const face = character.indices.subarray(offset, offset + 3);
+    if (face.every(vertex => positions[3 * vertex] > 0.2 && positions[3 * vertex + 1] > 0.55)) indices.push(...face);
+  }
+  const mesh = Surface.updateNormals(clip.pose(key).character);
+  return { ...mesh, indices: Uint16Array.from(indices) };
+}
+
+export function wrapStory(rig, baseline) {
+  const studio = createStudio(), skin = buildSkin(rig), clip = decode(baseline);
+  const before = previousHand(clip, 0);
+  const indices = regionIndices(skin, rig.parts, part => part.side === 'left' && ['arm', 'hand'].includes(part.area));
+  const captions = [
+    ['Before', 'Each finger had its own shell.', 'Look at the thumb base.'],
+    ['One surface', 'The palm now flows into', 'the thumb and fingers.'],
+    ['Under the jaw', 'The head and neck share', 'one moving surface.'],
+    ['Down to the toes', 'The same webbing connects', 'each toe to the foot.'],
+  ];
+  return time => {
+    studio.begin();
+    const shot = Math.floor(time / 3), phase = time % 3;
+    const frames = poseRig(rig, { left: { ...handStudy(0, rig.body), raise: 0 }, look: shot === 2 ? 0.5 * Math.cos(phase) : 0 });
+    const center = transform(frames['left:hand'], [0.012, -rig.body.forearmM - 0.078, 0.012]);
+    const view = shot < 2 ? studio.view(center, 4250, -43 + 22 * phase, 175, 2) :
+      shot === 2 ? studio.view([0, 1.565, 0], 2360, -60 + 28 * phase, 0, -9) :
+        studio.view([0.098, 0.03, 0.124], 4400, 22 - phase * 14, 0, 52);
+    const surface = skin.deform(frames);
+    view.draw(shot === 0 ? before : shot === 1 ? { ...surface, indices } : surface, identity);
+    view.paint();
+    const [title, ...caption] = captions[shot];
+    return studio.finish(time, '21', title, caption, shot ? mint : amber);
+  };
+}
+
+export function fistStory(rig, baseline) {
+  const studio = createStudio(), skin = buildSkin(rig), clip = decode(baseline);
+  const before = previousHand(clip, 135);
+  const left = part => part.side === 'left';
+  const bones = rig.parts.filter(part => left(part) && part.area === 'hand');
+  const indices = regionIndices(skin, rig.parts, part => left(part) && ['arm', 'hand'].includes(part.area));
+  return time => {
+    studio.begin();
+    const phase = time % 3, comparison = time < 6;
+    const sample = comparison ? 2.25 : 0.9 + phase * 0.53;
+    const frames = poseRig(rig, { left: { ...handStudy(sample, rig.body), raise: 0 } });
+    const center = transform(frames['left:hand'], [0.004, -rig.body.forearmM - 0.073, 0.031]);
+    const view = studio.view(center, comparison ? 5600 : 4650, comparison ? 6 + 25 * phase : 12 + 11 * phase, 165, 18);
+    if (time >= 6 && time < 9) {
+      for (const part of bones) view.draw(part, frames[part.frame], part.group === 'Thumb' ? [87, 206, 181] : undefined);
+    } else view.draw(time < 3 ? before : { ...skin.deform(frames), indices }, identity);
+    view.paint();
+    if (time < 3) return studio.finish(time, '20', 'Before', ['The thumb slipped inside', 'as the fingers curled.']);
+    if (time < 6) return studio.finish(time, '20', 'Thumb on top', ['Now it rests across the', 'index and middle fingers.'], mint);
+    if (time < 9) return studio.finish(time, '20', 'First, the fingers', ['Watch the thumb in green.', 'It stays clear of the curl.'], mint);
+    return studio.finish(time, '20', 'Then the thumb', ['The fingers fold in first.', 'The thumb closes last.'], mint);
+  };
+}
 
 export function handStory(rig, clips) {
   const studio = createStudio(), skin = buildSkin(rig);

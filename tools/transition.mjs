@@ -74,7 +74,7 @@ assert(displacement > 0.1 && refinement < 0.003 && speedChange < 0.15);
 const times = Float32Array.from({ length: (clip.count + 1) / 2 }, (_, index) => index / 60);
 for (const [name, poses] of [['transition', baseline], ['reaction', loaded]]) {
   const sample = index => skin.deform(poses[index * 2]);
-  const credits = `${modelCredits(body, false)} CMU 02_01 and 02_03. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.`;
+  const credits = `${modelCredits(body)} CMU 02_01 and 02_03. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.`;
   const bytes = encodePerformance(name, bakePerformance(skin, times, sample), [], credits);
   checkPerformance(bytes, times, sample);
   await writeFile(`out/mocap/${name}.glb`, bytes);

@@ -29,6 +29,7 @@ export class Surface {
       const radial = depth * Math.sin(angle);
       this.vertex(center.map((value, axis) => value + across[axis] * lateral + normal[axis] * radial));
       const next = (side + 1) % sides;
+      if (previous === undefined) continue;
       if (first === previous + 1) {
         this.indices.push(previous, first + next, first + side);
       } else {
@@ -64,8 +65,9 @@ export class Surface {
     this.close([centerX, centerY + height, centerZ], last, sides);
   }
 
-  sweep(points, radii, sides = 8, bindRing) {
-    let last = this.vertex(points[0]);
+  sweep(points, radii, sides = 8, bindRing, openStart = false) {
+    let last = openStart ? undefined : this.vertex(points[0]);
+    const first = this.positions.length / 3;
     let across;
     for (let index = 0; index < points.length; index++) {
       const previous = points[Math.max(0, index - 1)];
@@ -79,6 +81,7 @@ export class Surface {
       last = this.ring(points[index], across, normal, radius, radius, sides, last);
     }
     this.close(points.at(-1), last, sides);
+    if (openStart) return Array.from({ length: sides }, (_, index) => first + index);
   }
 
   shaft(start, end, radius, sides = 8) {

@@ -4,30 +4,25 @@ import { springSheet } from '../physics/sheet.mjs';
 import { bellyLength } from '../physics/muscle.mjs';
 import { poseRig } from './pose.mjs';
 import { buildSkin } from './skin.mjs';
+import { bellyProfile, restBelly } from './cover.mjs';
 
 function bindBelly(source, candidates, unit, rest, chain) {
   const { path } = unit;
   const route = path.belly;
-  const frame = rest[route ? route.start.frame : chain.parent];
-  const start = transform(frame, route ? route.start.point : path.fixed);
-  const tip = route ? route.end.point : path.moving;
-  const end = transform(frame, tip);
-  const delta = end.map((value, axis) => value - start[axis]);
-  const length = Math.hypot(...delta);
-  const along = delta.map(value => value / length);
-  const anchors = [], nominal = unit.bellyM ?? unit.restM;
+  const { frame, start, tip, length, along, nominal, inset } = restBelly(rest, chain, unit);
+  const anchors = [];
   const spread = unit.radiusM * (route ? 1.5 : 1);
   for (const vertex of candidates) {
     const index = 3 * vertex;
     const offset = start.map((value, axis) => source.positions[index + axis] - value);
     const axial = offset[0] * along[0] + offset[1] * along[1] + offset[2] * along[2];
-    const fraction = (axial - (route ? (length - nominal) * 0.5 : 0.06 * length)) / nominal;
+    const fraction = (axial - inset) / nominal;
     if (fraction <= 0 || fraction >= 1) continue;
     const radial = offset.map((value, axis) => value - along[axis] * axial);
     const distance = Math.hypot(...radial);
     if (!distance || distance > spread * 3.3) continue;
     const belly = Math.sin(Math.PI * fraction);
-    const gap = Math.max(0, distance - (0.12 + 0.88 * belly) * unit.radiusM);
+    const gap = Math.max(0, distance - bellyProfile(fraction) * unit.radiusM);
     const weight = belly * Math.exp(-0.5 * (gap / spread) ** 2);
     anchors.push({ index, weight, fraction, radial: radial.map(value => value / distance) });
   }
@@ -49,7 +44,7 @@ function bindBelly(source, candidates, unit, rest, chain) {
   return { unit, along, anchors, sweep, spans, nominal };
 }
 
-export function buildTissue(rig, chains, skin = buildSkin(rig)) {
+export function buildTissue(rig, chains, skin = buildSkin(rig, chains)) {
   const rest = poseRig(rig);
   const { source, owners } = skin;
   const regions = new Map(), bindings = [];

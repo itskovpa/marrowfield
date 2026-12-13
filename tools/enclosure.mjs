@@ -75,7 +75,7 @@ if (hands) input.workbench.take = 'hands';
 const session = readSession(input);
 const { rig, contraction } = session;
 const parts = new Map(rig.parts.map(part => [part.id, part]));
-const skin = buildSkin(rig), tissue = contraction && buildTissue(rig, contraction.chains, skin);
+const skin = buildSkin(rig, contraction?.chains), tissue = contraction && buildTissue(rig, contraction.chains, skin);
 const draw = chainRenderer(rig.body.scale);
 const full = process.argv.includes('--full');
 const sweep = full || process.argv.includes('--sweep');

@@ -82,7 +82,10 @@ for (const [name, id] of collection) {
   }
   const times = Float32Array.from(poses, (_, index) => Math.min(index * 2, last) / 120);
   const sample = index => skin.deform(poses[index]);
-  const bytes = encodePerformance(name, bakePerformance(skin, times, sample), [], `${modelCredits(body, false)} CMU ${id}. ${credits}`);
+  const performance = bakePerformance(skin, times, sample);
+  const { shapes, residualM } = performance.corrections;
+  console.log(`${shapes.length} shape corrections, peak local residual ${(1000 * residualM).toFixed(3)} mm`);
+  const bytes = encodePerformance(name, performance, [], `${modelCredits(body)} CMU ${id}. ${credits}`);
   checkPerformance(bytes, times, sample);
   await writeFile(`out/mocap/${name}.glb`, bytes);
 }

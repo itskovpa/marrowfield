@@ -7,11 +7,11 @@ const carpals = [
   ['Capitate', -3, 23, 0, 6, 7.8, 8], ['Hamate', -18, 24, 3, 7.6, 6.8, 7],
 ];
 
-function digitSegment(mesh, start, end, width, metacarpal, distal) {
+function digitSegment(mesh, start, end, width, segment) {
   const delta = end.map((value, axis) => value - start[axis]);
   const length = Math.hypot(...delta);
-  const inset = metacarpal ? 1.15 : width * 0.65;
-  const tip = distal ? 1.15 : width * 0.65;
+  const inset = segment === 0 ? 1.15 : width * (segment === 2 ? 0.96 : 0.7);
+  const tip = segment === 3 ? 1.15 : width * (segment === 1 ? 0.9 : 0.65);
   const points = [0, 0.045, 0.14, 0.52, 0.81, 0.91, 0.97, 1].map(fraction => {
     const along = (inset + fraction * (length - inset - tip)) / length;
     return start.map((value, axis) => value + along * delta[axis]);
@@ -59,7 +59,7 @@ export function handBones(body, widths) {
       const segment = index === 0 && bone === 2 ? 3 : bone;
       const id = `${digit.toLowerCase()}-${segment}`;
       const width = [4.2, 3.6, 3.1, 2.7][bone] * (index === 0 ? 1.12 : 1) * (widths[id] ?? 1);
-      digitSegment(mesh, start, end, width, segment === 0, segment === 3);
+      digitSegment(mesh, start, end, width, segment);
       add(mesh, id, segments[segment], digit, [['Base', start], ['Head', end]]);
     }
   }

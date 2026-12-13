@@ -20,7 +20,7 @@ const recipe = JSON.parse(await readFile(new URL(`examples/${example}.json`, sou
 const names = { arm: '01-arm', elbow: '02-elbow', body: '03-body', passive: '04-passive', skin: '05-skin', tissue: '06-tissue',
   anchors: '07-anchors', calibration: '08-calibration', kick: '09-kick', target: '10-target', handoff: '11-handoff', export: '12-export',
   gap: '13-gap', landmarks: '14-landmarks', mocap: '15-mocap', collection: '16-collection', transition: '17-transition',
-  posture: '18-posture', hands: '19-hands' };
+  posture: '18-posture', hands: '19-hands', fist: '20-fist', wrap: '21-wrap' };
 if (story === 'kick' || story === 'target') recipe.workbench.take = story;
 if (story === 'handoff' || story === 'export') recipe.workbench.take = 'target';
 const fps = 30, seconds = 12;
@@ -37,9 +37,14 @@ if (story === 'snapshot' && path) {
   const output = `out/clips/${names[story]}`;
   if (!preview && !still && existsSync(`${output}.mp4`)) throw new Error(`Archive ${output}.mp4 before rendering again`);
   let before = story === 'elbow' ? JSON.parse(await readFile(path, 'utf8')) : null;
-  if (story === 'hands') {
+  if (story === 'wrap') {
+    execFileSync(process.execPath, ['tools/character.mjs', '--sweep'], { stdio: 'inherit' });
+    before = await readFile(path ?? 'out/qa/hand-799614b.glb', 'base64');
+  }
+  if (story === 'hands' || story === 'fist') {
     execFileSync(process.execPath, ['tools/hands.mjs'], { stdio: 'inherit' });
-    before = [await readFile(path ?? 'out/qa/reach-dbb4f6c.glb', 'base64'), await readFile('out/mocap/reach.glb', 'base64')];
+    before = story === 'fist' ? await readFile(path ?? 'out/qa/hand-799614b.glb', 'base64') :
+      [await readFile(path ?? 'out/qa/reach-dbb4f6c.glb', 'base64'), await readFile('out/mocap/reach.glb', 'base64')];
   }
   if (story === 'transition' || story === 'posture') {
     const previous = story === 'posture' && await readFile(path ?? 'out/qa/transition-7ef061a.glb', 'base64');

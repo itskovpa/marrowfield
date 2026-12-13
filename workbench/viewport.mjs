@@ -179,7 +179,8 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
       if (!skins.has(session.rig)) skins.set(session.rig, buildSkin(session.rig));
       const skin = skins.get(session.rig), mesh = skin.deform(active);
       if (scope === 'hand') {
-        skin[side] ??= regionIndices(skin, session.rig.parts, part => part.area === 'hand' && part.side === side);
+        skin[side] ??= regionIndices(skin, session.rig.parts, part => part.side === side &&
+          (part.area === 'hand' || part.bone === 'ulna' || part.bone === 'radius'));
         pickParts = session.rig.parts;
         raster.draw({ ...mesh, indices: skin[side] }, identity, scale * density);
       } else raster.draw(mesh, identity, scale * density);
