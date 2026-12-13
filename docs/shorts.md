@@ -85,6 +85,8 @@ node tools/shorts.mjs posture out/qa/transition-7ef061a.glb
 
 The runner rebuilds the current transition. Cut 18 pairs matching keys at the same scale and viewing angle in profile, front and three-quarter views, then replays the revised character at normal speed. The adjustment concerns head orientation, not measured gaze. Include the CMU acknowledgment and model credits in any published cut.
 
+For `19-hands.mp4`, preserve `out/mocap/reach.glb` from `dbb4f6c` as `out/qa/reach-dbb4f6c.glb` before rebuilding the same CMU `15_06` recording with `node tools/mocap.mjs reach`. Run `node tools/shorts.mjs hands --preview` and omit `--preview` to encode. The first nine seconds show the authored [hand study](hands.md) with bones and skin. The final three compare the earlier and revised reach at matching keys. The new finger and shoulder motion is estimated. Keep the CMU acknowledgment with the cut.
+
 `tissue --still` writes five matched-pose layers to `out/layers.png`. `skin --still` writes the earlier pose-only study to `out/character.png`. `--preview` writes a twelve-frame PNG contact sheet, replacing only the sheet. Review it before encoding. The MP4 command refuses to overwrite a previous cut. Archive that file first. The exact font rendering depends on the local browser and fonts.
 
 Cut 04 uses the default arm, 18° turn, zero axis yaw, 2 mm extra slack and 9 N/mm stiffness. The renderer interpolates the 60 Hz angle and velocity tracks before evaluating the force law, not the force labels. It checks which fiber pulls first, the reversal and the slack hold before drawing. The camera moves during the final hold; the joint does not.

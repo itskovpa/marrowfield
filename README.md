@@ -12,6 +12,8 @@ With `walk` and `run` cached, run `node tools/transition.mjs` to compare [a cont
 
 ## Open the anatomy workbench
 
+Run `node tools/workbench.mjs` and open `out/hands.html` for the [articulated hand study](docs/hands.md). Compare skin and bones through a grip, point and release. Switch to **Forearm lift → Rest pose** for 25 editable angles per side. Export the study with `node tools/animate.mjs --hands --check`.
+
 Run with Node.js 22 or later. No package install, build system, server or network connection is required.
 
 ```sh
@@ -65,6 +67,6 @@ Use `node tools/verify.mjs --full` to check enclosure at rest and all 361 frames
 - [Working modes](AGENTS.md) — how to request autonomous, interactive, or steering work.
 - [Project memory](learning/README.md) — the current principles, why they exist, and what would change them.
 
-**Current scope:** gate 1 in progress, with a working reduced experiment through skin. Fourteen pitch coordinates use 52 ligament fibers and 48 contractile units. Their endpoints are attached to generated bone triangles, not measured insertion footprints. See the [shaft and leverage comparisons](docs/references.md) and [limits of the containment check](docs/tissue.md#enclosure). The [target kick](docs/target.md#regional-handoff) switches one leg automatically between recording and simulation. The model lacks coupled inertia, articular contact, balance, individual face and digit actuation and general multi-region scheduling.
+**Current scope:** gate 1 in progress, with a working reduced experiment through skin. Fourteen pitch coordinates use 52 ligament fibers and 48 contractile units. Their endpoints are attached to generated bone triangles, not measured insertion footprints. See the [shaft and leverage comparisons](docs/references.md) and [limits of the containment check](docs/tissue.md#enclosure). The [target kick](docs/target.md#regional-handoff) switches one leg automatically between recording and simulation. Fingers are articulated kinematically. The model lacks coupled inertia, articular contact, balance, muscle-driven fingers and face, and general multi-region scheduling.
 
 This is a game-development project, not a medical model. Body proportions and mechanical properties start as explicit, editable approximations. The plan distinguishes those approximations from anatomy still to be researched and validated.

@@ -1,5 +1,6 @@
 import { Surface } from '../geometry/surface.mjs';
 import { buildArm } from './arm.mjs';
+import { carpalFrames, digitChains } from './digits.mjs';
 import { skullBones } from './skull.mjs';
 import { trunkBones } from './trunk.mjs';
 import { legBones } from './leg.mjs';
@@ -45,7 +46,8 @@ export function buildRig(body, widths = {}) {
   legBones(region, body);
   const templates = surfaces.map(part => finish(part, unit, widths[part.id]));
   for (const part of arm.parts) {
-    templates.push({ ...part, group: part.group ?? 'Arm', frame: part.group ? 'hand' : part.frame,
+    const frame = part.group === 'Wrist' ? carpalFrames[part.id] ?? 'hand' : part.group ? part.id : part.frame;
+    templates.push({ ...part, group: part.group ?? 'Arm', frame,
       area: part.group ? 'hand' : 'arm', paired: true });
   }
   const parts = [];
@@ -55,5 +57,5 @@ export function buildRig(body, widths = {}) {
       parts.push({ ...part, side, bone: part.id, id: prefix + part.id, frame: prefix + part.frame });
     }
   }
-  return { body, arm, templates, parts };
+  return { body, arm, templates, parts, digits: digitChains(arm.parts) };
 }

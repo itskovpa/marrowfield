@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { buildBody } from '../src/anatomy/body.mjs';
 import { buildRig } from '../src/anatomy/rig.mjs';
 import { buildSkin } from '../src/anatomy/skin.mjs';
-import { transform } from '../src/geometry/frame.mjs';
+import { columnDot, transform } from '../src/geometry/frame.mjs';
 import { bakePerformance, encodePerformance } from '../src/io/performance.mjs';
 import { elbowResponse } from '../src/motion/elbow-response.mjs';
 import { retargetCmu } from '../src/motion/retarget.mjs';
@@ -20,6 +20,13 @@ const baseline = [], loaded = [];
 const wrist = frames => transform(frames['left:hand'], [0, -body.forearmM, 0]);
 const distance = (first, second) => Math.hypot(...first.map((value, axis) => value - second[axis]));
 const coarse = elbowResponse(rig, 'left'), fine = elbowResponse(rig, 'left');
+const handFrames = new Set(rig.parts.filter(part => part.area === 'hand' && part.side === 'left').map(part => part.frame));
+const opening = clip.pose(0), original = map(opening), edited = map(opening, { left: { indexPip: 0.8 } });
+assert(Math.abs(columnDot(edited['left:index-1'], 2, edited['left:index-2'], 1) + Math.sin(0.8)) < 1e-9);
+for (const key of Object.keys(original)) {
+  if (key === 'left:index-2' || key === 'left:index-3') assert.notDeepEqual(edited[key], original[key]);
+  else assert.deepEqual(edited[key], original[key]);
+}
 let speedChange = 0, priorSpeed, displacement = 0, refinement = 0, travelled = 0;
 for (let index = 0; index < clip.count; index++) {
   const pose = clip.pose(index), frames = map(pose);
@@ -43,7 +50,17 @@ for (let index = 0; index < clip.count; index++) {
   const response = coarse.apply(frames);
   if (index <= 174 || index >= 300) assert.equal(response, frames);
   for (const key of Object.keys(frames)) {
-    if (!['left:ulna', 'left:radius', 'left:hand'].includes(key)) assert.deepEqual(response[key], frames[key]);
+    if (handFrames.has(key)) {
+      const before = distance(wrist(frames), transform(frames[key], [0, 0, 0]));
+      const after = distance(wrist(response), transform(response[key], [0, 0, 0]));
+      assert(Math.abs(before - after) < 1e-9, key);
+      for (let axis = 0; axis < 3; axis++) {
+        const alignment = columnDot(frames['left:radius'], axis, frames[key], axis);
+        assert(Math.abs(alignment - columnDot(response['left:radius'], axis, response[key], axis)) < 1e-9, key);
+      }
+    } else if (key !== 'left:ulna' && key !== 'left:radius') {
+      assert.deepEqual(response[key], frames[key]);
+    }
   }
   const elbow = transform(frames['left:humerus'], [0, 0, 0]);
   assert(Math.abs(distance(elbow, wrist(response)) - body.forearmM) < 1e-8);

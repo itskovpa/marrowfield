@@ -40,7 +40,10 @@ function inspect(session) {
     const placed = [head, medial, lateral].map(point => transform(pose[`${side}:humerus`], point));
     const mirrored = measures(...placed, radius);
     for (const key of Object.keys(result)) assert(Math.abs(result[key] - mirrored[key]) < 1e-10);
-    if (rig.body.humerus) assert(distance(placed[0], transform(pose[`${side}:chest`], rig.body.shoulder)) < 1e-10);
+    const sternum = rig.templates.find(part => part.id === 'clavicle').landmarks[0].point;
+    const girdle = pose[`${side}:girdle`];
+    assert(distance(transform(girdle, sternum), transform(pose[`${side}:chest`], sternum)) < 1e-10);
+    if (rig.body.humerus) assert(distance(placed[0], transform(girdle, rig.body.shoulder)) < 1e-10);
   }
   return result;
 }

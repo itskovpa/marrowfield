@@ -115,9 +115,16 @@
     </section>
     <section>
       <h3>Joint pose</h3>
-      <select id="joints" aria-label="Joint region"><option value="head">Head &amp; neck</option><option value="trunk">Spine</option><option value="arm">Arm &amp; wrist</option><option value="leg">Leg &amp; ankle</option></select>
+      <select id="joints" aria-label="Joint region">
+        <option value="head">Head &amp; neck</option><option value="trunk">Spine</option><option value="arm">Arm &amp; forearm</option>
+        <optgroup label="Hand">
+          <option value="hand">Wrist &amp; palm</option><option value="thumb">Thumb</option><option value="index">Index finger</option>
+          <option value="middle">Middle finger</option><option value="ring">Ring finger</option><option value="little">Little finger</option>
+        </optgroup>
+        <option value="leg">Leg &amp; ankle</option>
+      </select>
       <div id="pose"><div id="elbow"></div></div>
-      <p class="hint" id="stride-note" hidden>Stride is a kinematic preview. Switch to Forearm lift to edit the joints.</p>
+      <p class="hint" id="stride-note" hidden>Switch to Forearm lift to edit individual joints.</p>
       <button id="rest" data-icon="reset">Rest pose</button>
       <button id="check" title="Pause, test for crossings and find the nearest bone in this region">Check bone gaps</button>
       <p class="hint" id="crossings" role="status"></p>
@@ -147,7 +154,7 @@
       <input type="range" id="scrub" min="0" max="360" aria-label="Take time">
       <div class="ticks"><span>0s</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6s</span></div>
     </div>
-    <div class="take"><select id="take" aria-label="Motion take"><option value="muscle">Muscle lift</option><option value="kick">Supported kick</option><option value="target">Target kick</option><option value="lift">Forearm lift</option><option value="passive">Passive elbow</option><option value="stride">Stride</option></select><span id="phase"></span></div>
+    <div class="take"><select id="take" aria-label="Motion take"><option value="muscle">Muscle lift</option><option value="kick">Supported kick</option><option value="target">Target kick</option><option value="lift">Forearm lift</option><option value="passive">Passive elbow</option><option value="stride">Stride</option><option value="hands">Hand study</option></select><span id="phase"></span></div>
   </footer>
   <dialog id="confirm"><form method="dialog"><h2>Reset this recipe?</h2><p>Unsaved edits will be lost.</p><div class="actions"><button value="cancel" autofocus>Cancel</button><button value="reset" class="primary">Reset recipe</button></div></form></dialog>
 </body>

@@ -64,7 +64,7 @@ export function trunkBones(region, halfSpan) {
       .sweep(points, index < 2 ? 5 : 6, 10);
   }
 
-  const shoulder = region('Shoulder girdle', 'chest', true);
+  const shoulder = region('Shoulder girdle', 'girdle', true);
   const collar = [[24, 1444, 77], [halfSpan * 0.36, 1448, 82], [halfSpan * 0.6, 1459, 62],
     [halfSpan * 0.81, 1474, 28], [halfSpan - 7, 1479, 14]];
   shoulder('clavicle', 'Clavicle', [['Sternal end', collar[0]], ['Acromial end', collar.at(-1)]])

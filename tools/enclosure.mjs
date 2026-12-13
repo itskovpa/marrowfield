@@ -70,10 +70,12 @@ const example = process.argv.includes('--landmarks') ? 'landmarks' : 'muscle';
 const input = JSON.parse(await readFile(new URL(`../examples/${example}.json`, import.meta.url), 'utf8'));
 if (process.argv.includes('--kick')) input.workbench.take = 'kick';
 if (process.argv.includes('--target')) input.workbench.take = 'target';
+const hands = process.argv.includes('--hands');
+if (hands) input.workbench.take = 'hands';
 const session = readSession(input);
 const { rig, contraction } = session;
 const parts = new Map(rig.parts.map(part => [part.id, part]));
-const skin = buildSkin(rig), tissue = buildTissue(rig, contraction.chains, skin);
+const skin = buildSkin(rig), tissue = contraction && buildTissue(rig, contraction.chains, skin);
 const draw = chainRenderer(rig.body.scale);
 const full = process.argv.includes('--full');
 const sweep = full || process.argv.includes('--sweep');
@@ -84,9 +86,9 @@ const samples = full ? Array.from(session.lift.times.keys()) :
 let failures = 0, tested = 0;
 for (const frame of [null, ...samples]) {
   const pose = frame === null ? poseRig(rig) : framesAt(session, frame);
-  const outer = frame === null ? skin.deform(pose) : tissue.deform(pose, frame);
+  const outer = frame === null || !tissue ? skin.deform(pose) : tissue.deform(pose, frame);
   const contains = solid(outer, skin.shellEnd);
-  const fascia = panels && frame !== null && inspectSurface(tissue.deform(pose, frame, 'fascia'), identity);
+  const fascia = panels && tissue && frame !== null && inspectSurface(tissue.deform(pose, frame, 'fascia'), identity);
   assert(contains([0, 1, 0]) && !contains([0, 1, 0.4]));
   let total = 0, escaped = 0;
   const report = new Map();
@@ -125,8 +127,10 @@ for (const frame of [null, ...samples]) {
       }
     }
   }
-  for (const part of rig.parts) check(part.id, part, pose[part.frame]);
-  if (frame !== null) for (const chain of contraction.chains) {
+  for (const part of rig.parts) {
+    if (!hands || part.area === 'hand' || part.area === 'arm') check(part.id, part, pose[part.frame]);
+  }
+  if (frame !== null && contraction) for (const chain of contraction.chains) {
     verifyAnchors(chain, frame, pose, parts);
     draw((mesh, matrix) => check(`${chain.side ?? 'core'}:${chain.key}/${mesh.name}`, mesh, matrix), chain, pose, frame, 'muscles');
   }
@@ -139,4 +143,4 @@ for (const frame of [null, ...samples]) {
   failures += escaped;
 }
 assert.equal(failures, 0, 'Exterior samples or panel crossings');
-console.log(`Rest and ${samples.length} frames: ${tested} samples inside. All anchor checks passed.`);
+console.log(`Rest and ${samples.length} frames: ${tested} samples inside. ${hands ? 'Arm and hand bones.' : 'All anchor checks passed.'}`);

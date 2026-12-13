@@ -3,7 +3,7 @@ import { inspectedPairs, inspectSurface } from '../src/geometry/crossings.mjs';
 import { nearestGap, surfaceGap } from '../src/geometry/proximity.mjs';
 import { recordLift, recovery } from '../examples/lift.mjs';
 import { poseAngle, radians, readSession, refreshMotion } from '../examples/arm.mjs';
-import { controls, framesAt, inView, readPose, regionParts, scopes } from '../examples/pose.mjs';
+import { controls, framesAt, inView, pairedGroups, readPose, regionParts, scopes } from '../examples/pose.mjs';
 import { createViewport } from './viewport.mjs';
 import { icon, makeTree, slider } from './controls.mjs';
 import { releasePanel } from './release.mjs';
@@ -41,7 +41,7 @@ function render(refit = false, probe = null) {
     clearance.hidden = true;
     otherBone.onchange = null;
   }
-  surface.hidden = isolated || editor().scope !== 'body' || !!session.contraction;
+  surface.hidden = isolated || !['body', 'hand'].includes(editor().scope) || !!session.contraction;
   layer.hidden = isolated || !session.contraction;
   viewport.update(session, {
     isolate: isolated, marks: marks.checked, axes: axes.checked,
@@ -138,7 +138,7 @@ function selectBone(id, side) {
   editor().selected = id;
   const part = selected();
   if (!inView(part.area, scope.value)) editor().scope = scope.value = part.area;
-  joints.value = jointGroup(part);
+  joints.value = part.area === 'hand' ? (part.group === 'Wrist' ? 'hand' : part.group.toLowerCase()) : jointGroup(part);
   updateJoints();
   element('name').textContent = part.name;
   const prefix = part.paired ? editor().side === 'left' ? 'Left' : 'Right' : 'Midline';
@@ -277,7 +277,7 @@ layer.onchange = () => {
 const jointPanels = Object.entries(controls).map(([group, entries]) => {
   const panel = document.createElement('div');
   element('pose').append(panel);
-  const angles = () => ['arm', 'leg'].includes(group) ? editor().pose[editor().side] : editor().pose;
+  const angles = () => pairedGroups.includes(group) ? editor().pose[editor().side] : editor().pose;
   const setters = entries.map(([id, name, min, max]) => {
     const set = slider(panel, id, name, '°', 1, value => {
       stop();
@@ -294,7 +294,7 @@ const jointPanels = Object.entries(controls).map(([group, entries]) => {
 });
 
 function updateJoints() {
-  const stride = editor().take === 'stride';
+  const previewTake = ['stride', 'hands'].includes(editor().take);
   const active = !!session.contraction;
   element('contraction').hidden = !active;
   element('target').hidden = !session.contraction?.shot;
@@ -311,8 +311,8 @@ function updateJoints() {
     slack(editor().release.slackMm, 0, 6);
   }
   take.value = editor().take;
-  element('stride-note').hidden = !stride;
-  element('pose').hidden = joints.hidden = stride || active;
+  element('stride-note').hidden = !previewTake;
+  element('pose').hidden = joints.hidden = previewTake || active;
   element('interaction').hidden = !active && (editor().take !== 'lift' || !['body', 'arm', 'elbow', 'hand'].includes(scope.value));
   element('elbow').hidden = joints.value !== 'arm';
   element('bend').parentElement.hidden = editor().take === 'passive';
@@ -334,6 +334,15 @@ take.onchange = () => {
     marks.checked = false;
     isolate(false);
     element('contraction').parentElement.scrollTop = 0;
+  } else if (take.value === 'hands') {
+    editor().frame = 0;
+    editor().scope = scope.value = 'hand';
+    angle.value = 'orbit';
+    marks.checked = false;
+    showSkin(true);
+    selectBone('scaphoid');
+    isolate(false);
+    orientCamera();
   } else if (session.release) {
     editor().frame = 0;
     editor().scope = scope.value = 'elbow';
@@ -423,7 +432,7 @@ function updateMotion(refit) {
   const { startS, endS } = recipe.field;
   const dynamic = lift.enabled && time >= startS && time < endS + recovery;
   element('phase').textContent = session.contraction ? (dynamic && time < endS ? 'Under load' : 'Muscle driven') :
-    session.release ? 'Passive release' : editor().take === 'stride' ? 'Kinematic preview' : manualDeg !== null ? 'Manual pose' :
+    session.release ? 'Passive release' : ['stride', 'hands'].includes(editor().take) ? 'Kinematic preview' : manualDeg !== null ? 'Manual pose' :
     !dynamic ? 'Playback' : time < endS ? 'Under load' : 'Recovery';
   element('time').textContent = `${time.toFixed(2)} s`;
   element('elapsed').style.width = `${100 * frame / (lift.times.length - 1)}%`;
@@ -514,7 +523,7 @@ function openSession(next, initial = false) {
   element('landmark-credit').hidden = !profiled;
   document.querySelector('h1').textContent = profiled ? 'Landmark fit' : 'Anatomy workbench';
   showSkin(editor().skin);
-  marks.checked = !session.release && !(editor().skin && editor().scope === 'body');
+  marks.checked = !session.release && !(editor().skin && ['body', 'hand'].includes(editor().scope));
   compare.checked = axes.checked = false;
   scope.value = editor().scope;
   angle.value = scope.value === 'foot' ? 'top' : 'orbit';

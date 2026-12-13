@@ -65,7 +65,7 @@ export function readCmu(asf, amc) {
   function pose(index) {
     const sample = samples[index], root = sample.get('root');
     const world = Object.create(null);
-    world.root = { frame: rotation(xyz, root.slice(3)), end: rootAt(index) };
+    world.root = { frame: rotation(xyz, root.slice(3)), end: rootAt(index), index };
     for (const { name, parent, dof, basis, inverse, offset } of ordered) {
       const { frame: prior, end: start } = world[parent];
       const frame = dof.length ? compose(prior, compose(basis, compose(rotation(dof, sample.get(name)), inverse))) : prior;

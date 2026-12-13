@@ -52,7 +52,9 @@ for (const [name, id] of collection) {
     if (index % 2 === 0 || index === last) poses.push(frames);
     for (const side of ['left', 'right']) {
       const joint = (name, point) => transform(frames[`${side}:${name}`], point);
-      const shoulder = joint('chest', body.shoulder), elbow = joint('humerus', [0, 0, 0]);
+      const shoulder = joint('girdle', body.shoulder), elbow = joint('humerus', [0, 0, 0]);
+      const socket = body.shoulder.map((value, axis) => value - body.elbow[axis]);
+      assert(Math.hypot(...delta(shoulder, joint('humerus', socket))) < 1e-9, 'Shoulder detached');
       const wrist = joint('hand', [0, -body.forearmM, 0]);
       const hip = joint('pelvis', body.hip), knee = joint('thigh', body.knee), ankle = joint('foot', body.ankle);
       const bone = name => source[side[0] + name];

@@ -26,7 +26,9 @@ Search matches a phrase or ID in the [CMU catalog](https://mocap.cs.cmu.edu/sear
 
 Run `node tools/acclaim-check.mjs` offline for an analytic two-link test. The export command checks spine pivot continuity, chest and calibrated head orientations, and both upper arms, forearms, thighs and shins against source directions at **every source frame** (peak limb error below 0.01°). It separately decodes every exported key and checks the skin against the retargeted mesh (worst below 1 mm). Both comparisons use the same source parser. Neither measures agreement with independent marker observations.
 
-Across the 19 takes, hip-relative wrist RMS differences range from 34.4 to 95.1 mm and ankle RMS differences from 8.7 to 83.0 mm, without normalizing body size. Different proportions, fixed shoulder anchors and simplified spine motion affect endpoint paths. Feet and hands are not locked to surfaces. Props, stairs, individual finger articulation, self-collision and tissue forces are not reconstructed. Use [the comparison shorts](shorts.md#motion-capture) to inspect motion, not to infer contact.
+Across the 19 takes, hip-relative wrist RMS differences range from 35.0 to 95.5 mm and ankle RMS differences from 8.7 to 83.0 mm, without normalizing body size. Different proportions, estimated shoulder motion and simplified spine motion affect endpoint paths. Feet and hands are not locked to surfaces. Props, stairs, self-collision and tissue forces are not reconstructed. Use [the comparison shorts](shorts.md#motion-capture) to inspect motion, not to infer contact.
+
+The wrist follows the captured hand frame. [Digit angles, girdle motion and changes in skin relief](hands.md#what-is-captured) are estimates. The grouped CMU finger channels in these takes do not describe individual joints. A partial set of finger angles can override the estimates per frame without changing the recorded wrist or the other hand.
 
 ## Upper-body posture
 

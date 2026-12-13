@@ -33,7 +33,7 @@ export function readSession(input) {
   Object.assign(recipe.body, { upperArmM, handM, kneeHeightM, footM });
   const { side = 'left', scope = input.workbench ? 'arm' : 'body', selected = scopes[scope], frame = 180,
     manualDeg = null, turnDeg = 18, yawDeg = 0, offsets = {}, widths = {}, take = 'lift' } = workbench;
-  if (typeof scope !== 'string' || !Object.hasOwn(scopes, scope) || !(usesMuscles(take) || ['lift', 'stride', 'passive'].includes(take))) throw new Error('Invalid view');
+  if (typeof scope !== 'string' || !Object.hasOwn(scopes, scope) || !(usesMuscles(take) || ['lift', 'stride', 'hands', 'passive'].includes(take))) throw new Error('Invalid view');
   const { drive = 1, layer = 'skin', loadSide = side } = workbench;
   bounded(drive, 0, 1);
   if (!['left', 'right'].includes(loadSide) || !['bones', 'ligaments', 'muscles', 'fascia', 'skin', 'cached', 'base'].includes(layer)) {

@@ -64,7 +64,7 @@ export class Surface {
     this.close([centerX, centerY + height, centerZ], last, sides);
   }
 
-  sweep(points, radii, sides = 8) {
+  sweep(points, radii, sides = 8, bindRing) {
     let last = this.vertex(points[0]);
     let across;
     for (let index = 0; index < points.length; index++) {
@@ -75,6 +75,7 @@ export class Surface {
       const normal = unit(cross(tangent, across));
       across = cross(normal, tangent);
       const radius = typeof radii === 'number' ? radii : radii[index];
+      bindRing?.(index);
       last = this.ring(points[index], across, normal, radius, radius, sides, last);
     }
     this.close(points.at(-1), last, sides);

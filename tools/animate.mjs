@@ -22,8 +22,8 @@ function laneProps(shot) {
 const args = process.argv.slice(2);
 const options = args.filter(arg => arg.startsWith('--') && arg !== '--check');
 const paths = args.filter(arg => !arg.startsWith('--'));
-if (paths.length > 1 || options.length > 1 || options.some(arg => !['--target', '--kick', '--stride'].includes(arg))) {
-  throw new Error('Usage: node tools/animate.mjs [recipe.json] [--target | --kick | --stride] [--check]');
+if (paths.length > 1 || options.length > 1 || options.some(arg => !['--target', '--kick', '--stride', '--hands'].includes(arg))) {
+  throw new Error('Usage: node tools/animate.mjs [recipe.json] [--target | --kick | --stride | --hands] [--check]');
 }
 const input = JSON.parse((await readFile(paths[0] ?? new URL('../examples/muscle.json', import.meta.url), 'utf8')).replace(/^\uFEFF/, ''));
 if (options.length) input.workbench = { ...input.workbench, take: options[0].slice(2) };

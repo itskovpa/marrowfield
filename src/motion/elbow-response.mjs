@@ -1,12 +1,14 @@
 import { compose, rotate, transform } from '../geometry/frame.mjs';
 import { stepHinge } from '../physics/hinge.mjs';
 
-export function elbowResponse({ body, arm }, side, stiffness = 32, damping = 3.2) {
+export function elbowResponse({ body, arm, digits = [] }, side, stiffness = 32, damping = 3.2) {
   if (!['left', 'right'].includes(side) || ![stiffness, damping].every(value => Number.isFinite(value) && value > 0)) {
     throw new RangeError('Expected side and positive spring and damping coefficients');
   }
   const state = { angle: 0, speed: 0 };
   const hinge = { ...body.hinge };
+  const downstream = ['ulna', 'radius', 'hand', 'scaphoid', 'lunate', ...digits.flat().map(joint => joint.id)]
+    .map(name => `${side}:${name}`);
   function advance(frames, torqueNm, dt) {
     if (!Number.isFinite(torqueNm) || !Number.isFinite(dt) || dt <= 0) throw new RangeError('Invalid torque or time step');
     if (!torqueNm && !state.angle && !state.speed) return;
@@ -24,10 +26,7 @@ export function elbowResponse({ body, arm }, side, stiffness = 32, damping = 3.2
     const axis = transform(upper, arm.flexion.axis, 0);
     const rotation = rotate(axis, side === 'left' ? state.angle : -state.angle, transform(upper, arm.flexion.pivot));
     const result = { ...frames };
-    for (const name of ['ulna', 'radius', 'hand']) {
-      const key = `${side}:${name}`;
-      result[key] = compose(rotation, frames[key]);
-    }
+    for (const key of downstream) if (frames[key]) result[key] = compose(rotation, frames[key]);
     return result;
   }
   return { advance, apply, get angle() { return state.angle; }, get speed() { return state.speed; } };

@@ -1,6 +1,9 @@
-import { compose, identity, rotate, transform } from '../geometry/frame.mjs';
+import { columnDot, compose, identity, rotate, transform } from '../geometry/frame.mjs';
 import { blend, dualQuaternion } from '../geometry/binding.mjs';
 import { spinePivot } from '../anatomy/spine.mjs';
+import { poseCarpus, poseDigits } from '../anatomy/digits.mjs';
+import { gesture } from './gesture.mjs';
+import { poseGirdle } from '../anatomy/girdle.mjs';
 
 const zero = [0, 0, 0];
 const reflection = [-1, ...identity.slice(1)];
@@ -49,7 +52,7 @@ function axialMapper(scale, pitch) {
   };
 }
 
-export function retargetCmu({ body }, { bones, pose, headPitchRad = 0 }) {
+export function retargetCmu({ body, digits }, { bones, pose, headPitchRad = 0, action }) {
   const { shoulder, elbow, forearmM, hip, knee, ankle, scale } = body;
   const pelvis = [0, hip[1], 0], wrist = [0, -forearmM, 0];
   const upper = difference(shoulder, elbow);
@@ -69,7 +72,7 @@ export function retargetCmu({ body }, { bones, pose, headPitchRad = 0 }) {
       thigh: compose(leg, compose(align(difference(knee, hip)), mirror)),
       shin: compose(leg, compose(align(difference(ankle, knee)), mirror)) };
   });
-  return source => {
+  return (source, overrides) => {
     const target = difference(center(source), origin).map(value => value * ratio);
     const frames = { pelvis: anchor(source.root.frame, pelvis, target) };
     mapSpine(source, frames);
@@ -77,12 +80,23 @@ export function retargetCmu({ body }, { bones, pose, headPitchRad = 0 }) {
       const key = side.side + ':';
       const orient = (bone, basis) => compose(source[side.prefix + bone].frame, basis);
       for (const name of ['pelvis', 'chest', 'head']) frames[key + name] = compose(frames[name], side.mirror);
-      const humerus = anchor(orient('humerus', side.humerus), upper, transform(frames[key + 'chest'], shoulder));
+      const orientation = orient('humerus', side.humerus);
+      poseGirdle(frames, key, body, orientation);
+      const humerus = anchor(orientation, upper, transform(frames[key + 'girdle'], shoulder));
       frames[key + 'humerus'] = frames[key + 'hinge'] = humerus;
       frames[key + 'ulna'] = anchor(orient('radius', side.arm), zero, transform(humerus, zero));
       const radius = anchor(orient('wrist', side.hand), zero, transform(humerus, zero));
       frames[key + 'radius'] = radius;
-      frames[key + 'hand'] = anchor(orient('hand', side.hand), wrist, transform(radius, wrist));
+      const hand = frames[key + 'hand'] = anchor(orient('hand', side.hand), wrist, transform(radius, wrist));
+      poseCarpus(frames, key, wrist);
+      const thumb = source[side.prefix + 'thumb'];
+      const shape = gesture(action, side.side, source.root.index ?? 0, {
+        bend: (1 - columnDot(humerus, 1, frames[key + 'ulna'], 1)) / 2,
+        extension: columnDot(radius, 2, hand, 1),
+        lift: Math.min(1, Math.max(0, 1 - columnDot(frames.chest, 1, humerus, 1))),
+        thumb: thumb ? columnDot(hand, 2, thumb.frame, 1) : 0,
+      });
+      poseDigits(digits, frames, key, Object.assign(shape, overrides?.[side.side]));
       const thigh = anchor(orient('femur', side.thigh), hip, transform(frames[key + 'pelvis'], hip));
       const shin = anchor(orient('tibia', side.shin), knee, transform(thigh, knee));
       frames[key + 'thigh'] = frames[key + 'patella'] = thigh;

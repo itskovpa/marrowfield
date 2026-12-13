@@ -1,4 +1,6 @@
 import { poseRig } from '../src/anatomy/pose.mjs';
+import { fingers } from '../src/anatomy/digits.mjs';
+import { handShape } from '../src/motion/gesture.mjs';
 import { contractionPose } from './contraction.mjs';
 
 export const radians = Math.PI / 180;
@@ -6,9 +8,18 @@ export const scopes = { body: 'femur', head: 'mandible', trunk: 'sternum', arm: 
 export const controls = {
   trunk: [['lean', 'Forward bend', -20, 40], ['twist', 'Spine twist', -35, 35]],
   head: [['look', 'Head turn', -65, 65], ['nod', 'Head nod', -30, 40], ['jaw', 'Jaw opening', 0, 25]],
-  arm: [['reach', 'Shoulder flexion', -40, 120], ['raise', 'Arm abduction', 0, 100], ['wrist', 'Wrist flexion', -45, 50]],
+  arm: [['reach', 'Shoulder flexion', -40, 120], ['raise', 'Arm abduction', 0, 100]],
+  hand: [['wrist', 'Wrist flexion', -45, 50], ['deviation', 'Wrist deviation', -30, 20],
+    ['ringCup', 'Ring palm cup', 0, 10], ['littleCup', 'Little palm cup', 0, 15]],
+  thumb: [['thumbOppose', 'Opposition', 0, 75], ['thumbSpread', 'Spread', -25, 30],
+    ['thumbBase', 'Base flexion', -15, 35], ['thumbMcp', 'Knuckle flexion', -10, 55], ['thumbIp', 'Tip flexion', -15, 70]],
+  ...Object.fromEntries(fingers.map(name => [name, [
+    [name + 'Spread', 'Spread', -15, 15], [name + 'Mcp', 'Knuckle flexion', -20, 85],
+    [name + 'Pip', 'Middle flexion', 0, 100], [name + 'Dip', 'Tip flexion', -5, 65],
+  ]])),
   leg: [['hip', 'Hip flexion', -30, 110], ['spread', 'Hip abduction', 0, 45], ['knee', 'Knee flexion', 0, 135], ['ankle', 'Ankle flexion', -40, 25]],
 };
+export const pairedGroups = ['arm', 'hand', 'thumb', ...fingers, 'leg'];
 
 export function inView(area, scope) {
   return scope === 'body' || scope === area || (scope === 'arm' && area === 'hand') ||
@@ -34,7 +45,7 @@ export function readPose(input = {}) {
     return result;
   }
   const pose = angles(input, ['trunk', 'head']);
-  for (const side of ['left', 'right']) pose[side] = angles(input[side] === undefined ? {} : input[side], ['leg', 'arm']);
+  for (const side of ['left', 'right']) pose[side] = angles(input[side] === undefined ? {} : input[side], pairedGroups);
   return pose;
 }
 
@@ -47,14 +58,32 @@ export function stride(time) {
       hip: (6 + 20 * advance + 11 * recovery) * radians, knee: (7 + 7 * lift ** 2 + 34 * recovery ** 2) * radians,
       ankle: (4 * advance - 8 * recovery) * radians, reach: -advance * 18 * radians, raise: 3 * radians,
       bend: (22 - 10 * advance) * radians, turn: 70 * radians,
+      wrist: (3 - 4 * advance) * radians, deviation: -3 * recovery * radians, ...handShape(0.19 - 0.04 * advance, 0.15),
     };
   }
   return { lean: 4 * radians, twist: swing * 6 * radians, look: -swing * 6 * radians, left: limb(1), right: limb(-1) };
 }
 
+export function handStudy(time) {
+  const ramp = (start, end) => {
+    const phase = Math.max(0, Math.min(1, (time - start) / (end - start)));
+    return phase * phase * (3 - 2 * phase);
+  };
+  const close = ramp(0.65, 2.1) - ramp(4.35, 5.7);
+  const point = ramp(2.6, 3.45) - ramp(4.15, 5.15);
+  const hand = handShape(0.035 + 0.79 * close, 0.88 * (1 - close));
+  for (const key of ['indexMcp', 'indexPip', 'indexDip']) hand[key] *= 1 - point;
+  hand.thumbOppose -= 0.33 * point;
+  hand.wrist = (-9 + 23 * close - 17 * point) * radians;
+  hand.deviation = (9 - 18 * close + 6 * point) * radians;
+  hand.turn = (5 + 32 * close) * radians;
+  return hand;
+}
+
 export function poseAngle({ recipe, lift, release, contraction }, frame = recipe.workbench.frame) {
   const { manualDeg, take } = recipe.workbench;
   if (contraction) return contraction.focus.angle[frame];
+  if (take === 'hands') return 0;
   if (take === 'passive') return release.angle[frame];
   return manualDeg === null ? lift.reaction.angle[frame] : manualDeg * radians;
 }
@@ -67,6 +96,7 @@ export function framesAt(session, frame = session.recipe.workbench.frame, refere
   const { lift, rig, recipe } = session;
   const { side, turnDeg, yawDeg, pose, take } = recipe.workbench;
   if (take === 'stride') return poseRig(rig, reference ? {} : stride(lift.times[frame]));
+  if (take === 'hands') return poseRig(rig, reference ? {} : { [side]: handStudy(lift.times[frame]) });
   if (session.contraction) {
     const pose = contractionPose(session.contraction, frame);
     if (reference) pose[recipe.workbench.loadSide].bend = referenceAngle(session, frame);
@@ -74,7 +104,7 @@ export function framesAt(session, frame = session.recipe.workbench.frame, refere
   }
   const angles = {};
   for (const [group, entries] of Object.entries(controls)) {
-    for (const key of group === 'arm' || group === 'leg' ? ['left', 'right'] : [null]) {
+    for (const key of pairedGroups.includes(group) ? ['left', 'right'] : [null]) {
       const target = key ? angles[key] ??= {} : angles;
       for (const [id] of entries) target[id] = (key ? pose[key] : pose)[id] * radians;
     }

@@ -6,6 +6,8 @@
 
 ## L002
 
+**Experiment · 2026-12-13 · missing motion.** Matching the wrist did not animate the fingers. Both grouped finger channels were constant across 19 CMU takes; large thumb Euler changes could coexist with a stationary direction relative to the palm. Check parent-relative motion before trusting channel names or ranges. Preserve useful capture, allow per-joint overrides and label gesture and muscle-shape estimates separately. Keep them out of the reduced tissue solve. Guard both sides with `node tools/hands.mjs`, `node tools/enclosure.mjs --hands --full` and the [loaded transition](../docs/hands.md#checks).
+
 **Experiment · 2026-12-12 · stride handoff.** Match support phases before mixing clips. Different capture origins must not contribute to character velocity. Measure forward travel at the transformed hip center rather than the translation column of a rotating pelvis frame. `node tools/transition.mjs` checks both seams, regional isolation, time-step sensitivity and release against a no-torque take. This does not establish planted-foot accuracy.
 
 **Owner direction · 2026-12-12 · recorded movement.** For natural playback, drive the assembled character directly from recordings. This narrows L011 for animation only. Do not infer muscle activity from a successful replay. Check directions and hip-relative endpoint paths separately with `node tools/mocap.mjs` because matching orientations on different bodies can still miss a grip or the ground.

@@ -64,5 +64,6 @@ export async function capture(id, download = false) {
   if (download) await mkdir('out/mocap', { recursive: true });
   const subject = id.split('_')[0];
   const clip = readCmu(await load(subject + '.asf', download), await load(id + '.amc', download));
-  return { ...clip, headPitchRad: subject === '02' ? 11 * Math.PI / 180 : 0 };
+  const action = { '15_06': 'reach', '13_26': 'wave', '06_02': 'dribble', '69_69': 'carry', '111_03': 'support' }[id];
+  return { ...clip, action, headPitchRad: subject === '02' ? 11 * Math.PI / 180 : 0 };
 }

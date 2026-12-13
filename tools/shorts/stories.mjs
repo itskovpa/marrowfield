@@ -16,7 +16,7 @@ import { targetStory, handoffStory } from './target.mjs';
 import { exportStory } from './export.mjs';
 import { gapStory } from './gap.mjs';
 import { landmarkStory } from './landmarks.mjs';
-import { captureStory, collectionStory, postureStory, transitionStory } from './mocap.mjs';
+import { captureStory, collectionStory, handStory, postureStory, transitionStory } from './mocap.mjs';
 
 const colors = { radius: orange, ulna: green, humerus: bone };
 const pose = (arm, bend, turn) => poseArm(arm, 'left', bend * radians, turn * radians);
@@ -26,6 +26,7 @@ export function createStory({ recipe, before, story, still }) {
   if (story === 'transition') return transitionStory(before);
   if (story === 'posture') return postureStory(before);
   const session = readSession(recipe);
+  if (story === 'hands') return handStory(session.rig, before);
   if (story === 'mocap') return captureStory(session.rig, before);
   const { arm, rig } = session;
   if (story === 'landmarks') return still ? tissueStory(session, true) : landmarkStory(readSession(before), session);

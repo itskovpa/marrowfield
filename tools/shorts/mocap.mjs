@@ -1,10 +1,53 @@
-import { buildSkin } from '../../src/anatomy/skin.mjs';
+import { buildSkin, regionIndices } from '../../src/anatomy/skin.mjs';
+import { poseRig } from '../../src/anatomy/pose.mjs';
+import { handStudy } from '../../examples/pose.mjs';
 import { identity, transform } from '../../src/geometry/frame.mjs';
 import { retargetCmu } from '../../src/motion/retarget.mjs';
 import { createStudio, mint, amber, paper } from './studio.mjs';
 import { readPerformance } from '../performance-reader.mjs';
 
 const decode = bytes => readPerformance(Uint8Array.from(atob(bytes), char => char.charCodeAt(0)));
+
+export function handStory(rig, clips) {
+  const studio = createStudio(), skin = buildSkin(rig);
+  const [before, after] = clips.map(decode);
+  if (before.times.length !== 1803 || before.times.length !== after.times.length ||
+      before.times.some((value, index) => value !== after.times[index]) || before.pose(0).positions.length !== 76014 ||
+      after.pose(0).positions.length !== skin.source.positions.length) throw new Error('Expected matching reach exports');
+  const hand = rig.parts.filter(part => part.area === 'hand' && part.side === 'left');
+  const indices = regionIndices(skin, rig.parts, part => part.side === 'left' && ['arm', 'hand'].includes(part.area));
+  return time => {
+    studio.begin();
+    if (time < 9) {
+      const bones = time < 3, pointing = time >= 6;
+      const frames = poseRig(rig, { left: handStudy(bones ? time : time - 3) });
+      const center = transform(frames['left:hand'], [0.006, -rig.body.forearmM - 0.079, 0.023]);
+      const view = studio.view(center, 3830, 3 + 20 * Math.sin((bones ? time : time - 3) * 1.15), 160, 5);
+      if (bones) {
+        for (const part of hand) view.draw(part, frames[part.frame], part.group === 'Thumb' ? [87, 206, 181] : undefined);
+      } else view.draw({ ...skin.deform(frames), indices }, identity);
+      view.paint();
+      if (bones) return studio.finish(time, '19', 'Inside the grip', ['27 bones in one hand.', 'Watch the thumb turn in.'], mint);
+      return pointing ? studio.finish(time, '19', 'Point and release', ['The index straightens first.', 'The other fingers follow.'], mint) :
+        studio.finish(time, '19', 'Same grip, skin on', ['The wrist bends and tilts.', 'The palm cups as fingers curl.']);
+    }
+    const key = Math.round((time - 9) * 60);
+    for (const [index, take] of [before, after].entries()) {
+      const view = studio.view([0, 1.17, 0.33], 469, -86);
+      studio.context.save();
+      studio.context.beginPath();
+      studio.context.rect(index * 540, 450, 540, 930);
+      studio.context.clip();
+      studio.context.translate(index ? 270 : -270, 0);
+      view.draw(take.pose(key).character, identity);
+      view.paint();
+      studio.context.restore();
+      studio.text(index ? 'After' : 'Before', index ? 784 : 296, 445, 39, index ? mint : paper, 600, 'center');
+    }
+    studio.text('Motion: mocap.cs.cmu.edu   /   NSF EIA-0196217', 86, 1610, 29, mint);
+    return studio.finish(time, '19', 'One recorded reach', ['Same take. Added shoulder', 'and finger motion is estimated.'], mint);
+  };
+}
 
 export function postureStory(clips) {
   const studio = createStudio();
@@ -112,8 +155,8 @@ export function collectionStory(clips) {
 export function captureStory(rig, clips) {
   const studio = createStudio(), skin = buildSkin(rig);
   const { context, text } = studio;
-  const maps = clips.map(({ bones, samples, headPitchRad }) =>
-    retargetCmu(rig, { bones: new Map(bones), pose: index => samples[index], headPitchRad }));
+  const maps = clips.map(({ bones, samples, headPitchRad, action }) =>
+    retargetCmu(rig, { bones: new Map(bones), pose: index => samples[index], headPitchRad, action }));
   return time => {
     const frame = Math.round(time * 30);
     const index = frame < 86 ? 0 : frame < 130 ? 1 : 2;

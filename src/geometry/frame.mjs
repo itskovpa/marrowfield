@@ -1,5 +1,9 @@
 export const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
 
+export function columnDot(first, axis, second, other) {
+  return first[axis] * second[other] + first[axis + 4] * second[other + 4] + first[axis + 8] * second[other + 8];
+}
+
 export function transform(frame, [posX, posY, posZ], weight = 1) {
   return [
     frame[0] * posX + frame[1] * posY + frame[2] * posZ + frame[3] * weight,

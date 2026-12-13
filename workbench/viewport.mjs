@@ -1,5 +1,5 @@
 import { compose, identity, rotate, transform } from '../src/geometry/frame.mjs';
-import { buildSkin } from '../src/anatomy/skin.mjs';
+import { buildSkin, regionIndices } from '../src/anatomy/skin.mjs';
 import { createRaster } from '../src/render/raster.mjs';
 import { anatomyLayers } from '../src/render/layers.mjs';
 import { laneRenderer } from '../src/render/lane.mjs';
@@ -155,7 +155,7 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
     for (const pose of [active, reference]) if (pose) Object.values(pose).forEach(center);
     center(view);
     raster.begin(Math.round(width * density), Math.round(height * density));
-    if (reference && (take === 'stride' || Math.abs(referenceAngle(session, frame) - poseAngle(session)) > 0.005)) {
+    if (reference && (take === 'stride' || take === 'hands' || Math.abs(referenceAngle(session, frame) - poseAngle(session)) > 0.005)) {
       for (const part of drawn) {
         const target = session.contraction ? recipe.workbench.loadSide : side;
         if (take === 'stride' || (part.side === target && ['arm', 'hand'].includes(part.area) && part.bone !== 'humerus')) {
@@ -175,9 +175,14 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
       pickParts = rig.parts;
       const draw = (mesh, matrix, color, id) => raster.draw(mesh, matrix, scale * density, color, id);
       layers.get(contraction)(draw, active, frame, recipe.workbench.layer, drawn, focus);
-    } else if (recipe.workbench.skin && scope === 'body' && !isolate) {
+    } else if (recipe.workbench.skin && ['body', 'hand'].includes(scope) && !isolate) {
       if (!skins.has(session.rig)) skins.set(session.rig, buildSkin(session.rig));
-      raster.draw(skins.get(session.rig).deform(active), identity, scale * density);
+      const skin = skins.get(session.rig), mesh = skin.deform(active);
+      if (scope === 'hand') {
+        skin[side] ??= regionIndices(skin, session.rig.parts, part => part.area === 'hand' && part.side === side);
+        pickParts = session.rig.parts;
+        raster.draw({ ...mesh, indices: skin[side] }, identity, scale * density);
+      } else raster.draw(mesh, identity, scale * density);
     } else {
       for (const [index, part] of drawn.entries()) {
         raster.draw(part, active[part.frame], scale * density, part === focus ? colors.copper : colors.ivory, index + 1);
@@ -312,7 +317,8 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
   return {
     fit, magnify,
     orient(preset, scope = lastScope) {
-      [yaw, pitch] = preset === 'target' ? [-61, 16] : preset === 'orbit' && scope === 'body' ? [21, 4] : views[preset];
+      [yaw, pitch] = preset === 'target' ? [-61, 16] : preset === 'orbit' && scope === 'body' ? [21, 4] :
+        preset === 'orbit' && scope === 'hand' ? [18, 8] : views[preset];
       fit();
     },
     update(next, settings, refit = false) {
