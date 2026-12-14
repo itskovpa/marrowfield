@@ -169,12 +169,14 @@ export function createViewport(canvas, overlay, onPick, onOrbit) {
       if (!lanes.has(shot)) lanes.set(shot, laneRenderer(shot));
       lanes.get(shot)((mesh, matrix, color) => raster.draw(mesh, compose(view, matrix), scale * density, color, 0), frame);
     }
-    if (session.contraction && !isolate) {
+    const showMuscles = !recipe.workbench.skin && recipe.workbench.layer === 'muscles' && ['body', 'hand'].includes(scope);
+    if ((session.contraction || showMuscles) && !isolate) {
       const { contraction, rig } = session;
-      if (!layers.has(contraction)) layers.set(contraction, anatomyLayers(rig, contraction));
+      const key = contraction ?? rig;
+      if (!layers.has(key)) layers.set(key, anatomyLayers(rig, contraction));
       pickParts = rig.parts;
       const draw = (mesh, matrix, color, id) => raster.draw(mesh, matrix, scale * density, color, id);
-      layers.get(contraction)(draw, active, frame, recipe.workbench.layer, drawn, focus);
+      layers.get(key)(draw, active, frame, recipe.workbench.layer, drawn, focus);
     } else if (recipe.workbench.skin && ['body', 'hand'].includes(scope) && !isolate) {
       if (!skins.has(session.rig)) skins.set(session.rig, buildSkin(session.rig));
       const skin = skins.get(session.rig), mesh = skin.deform(active);

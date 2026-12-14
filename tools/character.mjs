@@ -82,10 +82,11 @@ function checkRest(rig, skin) {
 }
 
 function checkSpineBinding(rig, skin) {
+  const noTissue = new Float32Array(skin.source.positions.length);
   for (const [joint, owner] of [['L3', 'L4'], ['C5', 'C5'], ['C3', 'C5']]) {
     const pose = poseRig(rig);
     pose[joint] = rotate([0, 1, 0], 0.1);
-    const { positions, owners } = skin.deform(pose);
+    const { positions, owners } = skin.deform(pose, noTissue);
     let moved = 0;
     for (const [vertex, id] of owners.entries()) {
       const offset = 3 * vertex;

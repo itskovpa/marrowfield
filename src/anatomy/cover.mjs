@@ -1,6 +1,7 @@
 import { transform } from '../geometry/frame.mjs';
 import { Surface } from '../geometry/surface.mjs';
 import { springSheet } from '../physics/sheet.mjs';
+import { measurePath } from './musculature.mjs';
 
 export const strandRadius = scale => 0.0038 * scale;
 export const bellyProfile = fraction => 0.12 + 0.88 * Math.sin(Math.PI * fraction);
@@ -18,7 +19,74 @@ export function restBelly(rest, chain, unit) {
   return { frame, start, tip, length, nominal, along, inset };
 }
 
-export function fitCover({ source, owners }, rig, chains, rest) {
+function bindPaths(paths, binding, rig, support, rest) {
+  const { positions, normals } = binding.source, scale = rig.body.scale;
+  const bins = new Map(), weights = new Float32Array(binding.owners.length);
+  const cell = value => Math.floor(value / (0.05 * scale));
+  const key = (across, height, depth) => across + 256 * height + 65536 * depth;
+  for (let vertex = 0; vertex < binding.owners.length; vertex++) {
+    const offset = 3 * vertex;
+    const id = key(cell(positions[offset]), cell(positions[offset + 1]), cell(positions[offset + 2]));
+    if (!bins.has(id)) bins.set(id, []);
+    bins.get(id).push(vertex);
+  }
+  const sites = new Set(), groups = [];
+  for (const path of paths) {
+    measurePath(path, rest);
+    const links = [];
+    for (const { center, radiusM, owner } of path.nodes.slice(1, -1)) {
+      if (radiusM < 0.003 * scale) continue;
+      const { area } = rig.parts[owner - 1];
+      const [across, height, depth] = center;
+      const range = Math.min(0.05 * scale, radiusM * 2.7 + 0.006 * scale);
+      for (let column = cell(across - range); column <= cell(across + range); column++) {
+        for (let row = cell(height - range); row <= cell(height + range); row++) {
+          for (let layer = cell(depth - range); layer <= cell(depth + range); layer++) {
+            const vertices = bins.get(key(column, row, layer));
+            if (!vertices) continue;
+            for (const vertex of vertices) {
+              const part = rig.parts[binding.owners[vertex] - 1];
+              if (area !== part.area || (part.side && part.side !== path.side)) continue;
+              const offset = 3 * vertex;
+              const lateral = positions[offset] - across, up = positions[offset + 1] - height, forward = positions[offset + 2] - depth;
+              const squared = lateral ** 2 + up ** 2 + forward ** 2;
+              if (squared >= range * range || lateral * normals[offset] + up * normals[offset + 1] + forward * normals[offset + 2] <= 0) continue;
+              const weight = (1 - squared / (range * range)) ** 2;
+              const lift = weight * Math.max(0, 1.5 * radiusM - Math.sqrt(squared));
+              for (let axis = offset; axis < offset + 3; axis++) {
+                const delta = normals[axis] * lift;
+                if (Math.abs(delta) > Math.abs(support[axis])) support[axis] = delta;
+              }
+              weights[vertex] += weight;
+              sites.add(vertex);
+              links.push({ offset, gain: weight * (radiusM - path.tendonM) });
+            }
+          }
+        }
+      }
+    }
+    if (links.length) groups.push({ path, links });
+  }
+  for (const { links } of groups) for (const link of links) link.gain /= Math.max(1, weights[link.offset / 3]);
+  function apply(frames, output) {
+    let active = false;
+    for (const { path, links } of groups) {
+      measurePath(path, frames);
+      const strain = path.thickness - 1;
+      if (Math.abs(strain) < 1e-8) continue;
+      active = true;
+      for (const { offset, gain } of links) {
+        const lift = gain * strain;
+        for (let axis = offset; axis < offset + 3; axis++) output[axis] += normals[axis] * lift;
+      }
+    }
+    return active;
+  }
+  return { apply, sites };
+}
+
+export function fitCover(binding, rig, chains, rest, paths) {
+  const { source, owners } = binding;
   const { positions, normals } = source, { scale } = rig.body;
   const regions = new Map(), support = new Float32Array(positions.length);
   for (const chain of chains) for (const id of chain.owners) regions.set(id, []);
@@ -53,8 +121,10 @@ export function fitCover({ source, owners }, rig, chains, rest) {
       }
     }
   }
-  const sheet = springSheet(source, [...regions.values()].flat());
+  const response = bindPaths(paths, binding, rig, support, rest);
+  const sheet = springSheet(source, new Set([...regions.values()].flat().concat([...response.sites])));
   const shift = sheet.solve(support, 1, 0, 0.18);
   for (let index = 0; index < positions.length; index++) positions[index] += shift[index];
   Surface.updateNormals(source);
+  return response;
 }

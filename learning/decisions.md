@@ -74,6 +74,8 @@
 
 ## L011
 
+**Owner feedback and experiment · 2026-12-14 · missing muscle coverage.** A working lift left much of the rib cage and back bare. Inspect the front, back and closing hand at matched poses. Count regional paths, distinct labels and force-producing units separately: adding strips to a broad muscle must not multiply its torque. Check bilateral attachment, signed shortening, fixed-skeleton skin response and enclosure across moving poses with `node tools/musculature.mjs --full`. [Coverage and limits](../docs/musculature.md) distinguish pose-driven shape from actuation.
+
 **Owner direction · 2026-12-12 · milestone semantics.** A named end layer is a stopping condition, not permission to skip earlier ones. For a character, trace bones → passive constraints → active muscle and tendon → connective tissue → skin. The pose-only surface from `7984866` is a comparison or playback approximation, not completion of that chain. Check that removing an intermediate response changes the result even at a matched pose. Report which regions are actually solved and which are prescribed. Only take an appearance-only shortcut when explicitly requested.
 
 **Experiment · 2026-12-12 · causal guard.** The [fixed-pose test](../docs/tissue.md#check-the-links) separates contraction from changes in joint angles. A visually convincing lift also hid a wrist path that reversed its moment arm and muscle bellies crossing fascia between key poses. Keep the signed derivative sweep and intermediate triangle probes in `node tools/tissue.mjs --sweep`. Neither passing those checks nor showing all layers proves containment of every bone.

@@ -2,7 +2,7 @@ import { rotate, transform } from '../geometry/frame.mjs';
 import { Surface } from '../geometry/surface.mjs';
 import { springSheet } from '../physics/sheet.mjs';
 import { bellyLength } from '../physics/muscle.mjs';
-import { poseRig } from './pose.mjs';
+import { contractionPose, poseRig } from './pose.mjs';
 import { buildSkin } from './skin.mjs';
 import { bellyProfile, restBelly } from './cover.mjs';
 
@@ -54,20 +54,22 @@ export function buildTissue(rig, chains, skin = buildSkin(rig, chains)) {
     const candidates = chain.owners.flatMap(id => regions.get(id));
     for (const unit of chain.muscles) bindings.push(bindBelly(source, candidates, unit, rest, chain));
   }
-  const sites = Uint32Array.from([...regions.values()].flat());
+  const chainSites = [...regions.values()].flat();
+  const sites = Uint32Array.from(new Set(chainSites.concat([...skin.response.sites])));
   const fascia = springSheet(source, sites), dermis = springSheet(source, sites);
   const support = new Float32Array(source.positions.length), inner = new Float32Array(source.positions.length);
   const colors = new Uint8ClampedArray(source.positions.length);
   const covered = new Uint8Array(owners.length);
-  for (const vertex of sites) {
+  for (const vertex of chainSites) {
     if (source.positions[vertex * 3 + 1] < 1.56 * rig.body.scale) covered[vertex] = 1;
   }
   const panels = source.indices.filter((_, index, indices) => {
     const start = index - index % 3;
     return covered[indices[start]] && covered[indices[start + 1]] && covered[indices[start + 2]];
   });
-  function solve(frame, coupling = 1, transfer = 1) {
+  function solve(frame, coupling = 1, transfer = 1, frames = poseRig(rig, contractionPose({ chains }, frame))) {
     support.fill(0);
+    skin.response.apply(frames, support);
     for (const { unit, along, anchors, sweep, nominal, spans } of bindings) {
       const length = unit.bellyM ? Math.min(spans[frame], bellyLength(unit, frame)) : unit.length[frame];
       const bulge = unit.radiusM * (Math.sqrt(nominal / length) - 1);
@@ -83,7 +85,7 @@ export function buildTissue(rig, chains, skin = buildSkin(rig, chains)) {
     return dermis.solve(fascia.displacement, transfer * 0.9, transfer * 0.23, 0.09);
   }
   function deform(frames, frame, layer = 'skin') {
-    const outer = solve(frame);
+    const outer = solve(frame, 1, 1, frames);
     if (layer === 'skin') return Surface.updateNormals(skin.deform(frames, outer));
     if (layer !== 'fascia') throw new RangeError('Expected skin or fascia');
     const shift = fascia.displacement;

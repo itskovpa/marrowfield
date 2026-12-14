@@ -16,6 +16,7 @@ function run(script, ...options) {
 
 run('tools/acclaim-check');
 run('tools/hands');
+run('tools/musculature', ...(full ? ['--full'] : []));
 run('tools/enclosure', '--hands', ...(full ? ['--full'] : ['--sweep', '--detail']));
 run('tools/animate', '--hands', '--check');
 run('tools/lift-check');

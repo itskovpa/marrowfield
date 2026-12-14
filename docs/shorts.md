@@ -108,6 +108,10 @@ node tools/shorts.mjs elbow out/before.json
 
 The optional directory argument **executes the chosen checkout's local recipe loader**. Use trusted project sources only. Keep the original snapshot; the current elbow is not a substitute. The second cut reruns the bilateral sweep and rejects different axes, a baseline without the two original crossings, or a failed sweep.
 
+## Muscle paths
+
+`node tools/shorts.mjs muscles --still` draws `out/muscles.png`. The left panel disables the added paths on the same reduced lift at 3 s. The next two panels show the [expanded layer](musculature.md) from the front and back. Use `--preview` instead for the storyboard, then omit the flag to encode `out/clips/22-muscles.mp4`. The four cuts compare the reduced chest with the new pectorals, follow the back during the lift and show the hand study closing. The fingers are posed, not force-driven. Each command runs the sampled path checks first.
+
 ## Next milestone
 
 1. Save a reproducible baseline and note the revision, recipe, units and camera. Decide on a single change that can be seen in a short comparison.

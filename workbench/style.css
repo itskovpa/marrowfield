@@ -202,6 +202,7 @@ dialog::backdrop { background: #050909aa; }
   .viewbar, .viewtools { inset-inline: 10px; gap: 5px; }
   .viewbar { top: 10px; }
   .viewtools { bottom: 9px; }
+  #surface button { padding-inline: 5px; }
   .viewbar select, .viewbar button { padding-inline: 5px; }
   #time { width: 48px; margin-left: 0; font-size: 12px; }
   .ticks span:not(:first-child, :last-child, :nth-child(4)) { display: none; }
@@ -215,6 +216,8 @@ dialog::backdrop { background: #050909aa; }
   #path { font-size: 12px; }
 }
 @media (max-width: 360px) {
+  #surface button { padding-inline: 3px; }
+  .zoom button { padding-inline: 4px; }
   header { gap: 3px; padding-inline: 8px; }
   header strong { font-size: 14px; }
   header button, #reset { padding-inline: 5px; }

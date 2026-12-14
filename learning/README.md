@@ -14,7 +14,7 @@ This is the small, current set of rules to load before work. Evidence lives in [
 | [L008](decisions.md#l008) | Making a visible development change | Preserve the before state and make a short, annotated vertical clip at the milestone. Keep media local for review. | [Clip workflow](../docs/shorts.md#next-milestone): check claims, muted playback and encoded files. |
 | [L009](decisions.md#l009) | Expanding a rig | Separate shared shape IDs from side-specific pose and selection IDs. Validate the composed skeleton, not only individual limbs. | `node tools/body.mjs --sweep` and a mirrored edit round trip. |
 | [L010](decisions.md#l010) | Binding a visible surface | Fit one continuous skin after assembly. Check connectivity, enclosure, tissue response and visible joins separately in motion and at rest. | `node tools/character.mjs --sweep`, `node tools/enclosure.mjs --full`, [rest fit](../docs/tissue.md#rest-fit), [hand checks](../docs/hands.md#checks) and [multi-view poses](../docs/workbench.md#skin-preview). |
-| [L011](decisions.md#l011) | Interpreting a downstream milestone | Build through its prerequisites in order. Never substitute the appearance of the endpoint for the mechanisms underneath. | Trace an input to the final output and interrupt each coupling. Report coverage and missing links explicitly. |
+| [L011](decisions.md#l011) | Interpreting a downstream milestone | Build through its prerequisites in order. Never substitute the appearance of the endpoint for the mechanisms underneath. | Trace an input to the final output and interrupt each coupling. Check [regional muscle coverage](../docs/musculature.md#checks) separately from force production. Report missing links explicitly. |
 
 ## Updating the memory
 

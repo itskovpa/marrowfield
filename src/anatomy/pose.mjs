@@ -8,6 +8,12 @@ const across = [1, 0, 0], vertical = [0, 1, 0], forward = [0, 0, 1];
 const mirror = [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
 export const reducedPose = Symbol('reducedPose');
 
+export function contractionPose({ chains }, frame) {
+  const pose = { reduced: true, left: {}, right: {} };
+  for (const chain of chains) (chain.side ? pose[chain.side] : pose)[chain.key] = chain.angle[frame];
+  return pose;
+}
+
 export function axialPivots(scale) {
   return { lean: [0, 1.097 * scale, -0.008 * scale], nod: [0, 1.529 * scale, -0.016 * scale] };
 }

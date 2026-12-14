@@ -38,6 +38,7 @@ export function regionalOffsets({ parts, body }, { source, owners }) {
     return { key, sites, joints, sign };
   });
   return frames => {
+    offsets.fill(0);
     let active = false;
     const yaw = columnDot(frames.chest, 0, frames.head, 2);
     const nod = -columnDot(frames.chest, 1, frames.head, 2);

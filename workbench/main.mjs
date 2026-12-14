@@ -159,13 +159,16 @@ element('clear').onclick = () => { delete editor().offsets[key()]; updateOffset(
 element('minus').onclick = () => viewport.magnify(0.8);
 element('plus').onclick = () => viewport.magnify(1.25);
 element('fit').onclick = viewport.fit;
-function showSkin(enabled) {
+function showSkin(enabled, muscles = false) {
   editor().skin = enabled;
+  if (muscles) editor().layer = 'muscles';
+  else if (!session.contraction && editor().layer === 'muscles') editor().layer = enabled ? 'skin' : 'bones';
   element('skin').setAttribute('aria-pressed', enabled);
-  element('skeleton').setAttribute('aria-pressed', !enabled);
+  element('muscles').setAttribute('aria-pressed', muscles);
+  element('skeleton').setAttribute('aria-pressed', !enabled && !muscles);
 }
 for (const button of surface.children) button.onclick = () => {
-  showSkin(button.id === 'skin');
+  showSkin(button.id === 'skin', button.id === 'muscles');
   render();
 };
 function orientCamera() {
@@ -220,15 +223,15 @@ function restartRelease() {
 const layerNotes = {
   bones: 'Joint motion comes from opposing muscle forces. No motor drives this take.',
   ligaments: 'Gold fibers are in tension. Teal fibers are slack. Values show the load-side elbow.',
-  muscles: 'Red shows muscles, ivory shows tendons. Flexors combine biceps and brachialis on the load side.',
+  muscles: 'Red shows muscle, ivory shows tendon. Detailed paths follow the pose. Only the 48 reduced units drive forces.',
   fascia: 'Teal to gold shows fascia movement from 0 to 5 mm. Only modeled regions are covered.',
   skin: '14 simplified joints drive the pose. Fascia transfers muscle bulge to skin. Values show the load-side elbow.',
   cached: 'Skin replays a 30 Hz deformation cache. Changing the motion rebuilds it.',
   base: 'Same joint angles, without tissue displacement. Compare with Coupled skin.',
 };
 function describeLayer() {
-  if (layer.value === 'cached') {
-    element('layer-note').textContent = layerNotes.cached;
+  if (layer.value === 'cached' || layer.value === 'muscles') {
+    element('layer-note').textContent = layerNotes[layer.value];
     return;
   }
   element('layer-note').textContent = editor().take === 'kick' || session.contraction?.shot ?
@@ -296,6 +299,7 @@ const jointPanels = Object.entries(controls).map(([group, entries]) => {
 function updateJoints() {
   const previewTake = ['stride', 'hands'].includes(editor().take);
   const active = !!session.contraction;
+  if (!active) showSkin(editor().skin, !editor().skin && editor().layer === 'muscles');
   element('contraction').hidden = !active;
   element('target').hidden = !session.contraction?.shot;
   if (session.contraction?.shot) for (const update of targetSettings) update();
@@ -339,7 +343,8 @@ take.onchange = () => {
     editor().scope = scope.value = 'hand';
     angle.value = 'orbit';
     marks.checked = false;
-    showSkin(true);
+    const muscles = editor().layer === 'muscles';
+    showSkin(!muscles, muscles);
     selectBone('scaphoid');
     isolate(false);
     orientCamera();
@@ -522,7 +527,7 @@ function openSession(next, initial = false) {
   const profiled = !!session.rig.body.humerus;
   element('landmark-credit').hidden = !profiled;
   document.querySelector('h1').textContent = profiled ? 'Landmark fit' : 'Anatomy workbench';
-  showSkin(editor().skin);
+  showSkin(editor().skin, !editor().skin && editor().layer === 'muscles');
   marks.checked = !session.release && !(editor().skin && ['body', 'hand'].includes(editor().scope));
   compare.checked = axes.checked = false;
   scope.value = editor().scope;

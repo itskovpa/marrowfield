@@ -28,11 +28,11 @@ For each sampled vertex, invert its band transform, subtract rest, and keep only
 
 | Take | Bytes | Bands | Shapes | RMS mm | Worst mm |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Muscle lift | 2,157,096 | 41 | 6 | 0.0107 | 0.3518 |
-| Landmark fit lift | 2,156,772 | 41 | 6 | 0.0107 | 0.4792 |
-| Supported kick | 2,674,852 | 57 | 9 | 0.0112 | 0.4210 |
-| Target kick | 2,721,480 | 57 | 9 | 0.0125 | 0.3292 |
-| Stride | 3,404,504 | 178 | 3 | 0.0084 | 0.1824 |
-| [Hand study](hands.md) | 1,942,624 | 54 | 1 | 0.0004 | 0.0179 |
+| Muscle lift | 2,221,276 | 41 | 6 | 0.0107 | 0.3517 |
+| Landmark fit lift | 2,221,668 | 41 | 6 | 0.0107 | 0.4793 |
+| Supported kick | 2,774,300 | 57 | 9 | 0.0112 | 0.4212 |
+| Target kick | 2,820,872 | 57 | 9 | 0.0126 | 0.3320 |
+| Stride | 3,504,032 | 178 | 3 | 0.0095 | 0.2435 |
+| [Hand study](hands.md) | 1,948,992 | 54 | 1 | 0.0021 | 0.1223 |
 
 All six passed the Khronos glTF Validator without errors or warnings. See [cut 12](shorts.md) for a side-by-side replay rendered from the bytes. On the earlier 24,950-vertex mesh, on an i7-14700KF with Node 26.13.1, the median of three default target bakes, excluding session setup, encoding and checking, went from 2.043 s with full residual rows to 1.724 s with active vertices only. First-bake process peak RSS went from 204,704 to 127,108 KiB, including setup. The worst residual stayed 0.329 mm. Packing byte joint indices and normalized unit weights saved another 399,184 file bytes. These are offline costs, not game frame times.

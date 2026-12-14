@@ -6,6 +6,7 @@ import { sculptHead } from './portrait.mjs';
 import { regionalOffsets } from './regional.mjs';
 import { buildChains } from './chains.mjs';
 import { fitCover } from './cover.mjs';
+import { buildMusculature } from './musculature.mjs';
 
 const skin = [226, 151, 110], cloth = [33, 75, 84], trim = [244, 166, 78], seam = [19, 40, 50];
 const shade = (color, factor) => color.map(value => value * factor);
@@ -362,7 +363,7 @@ export function regionIndices({ source, owners }, parts, include) {
   return new source.indices.constructor(indices);
 }
 
-export function buildSkin(rig, chains = buildChains(rig, { slackMm: 2, stiffnessNPerMm: 9 })) {
+export function buildSkin(rig, chains = buildChains(rig, { slackMm: 2, stiffnessNPerMm: 9 }), paths = buildMusculature(rig)) {
   const mesh = new Envelope(rig.parts);
   mesh.color = skin;
   const unit = rig.body.scale / 1000;
@@ -379,14 +380,20 @@ export function buildSkin(rig, chains = buildChains(rig, { slackMm: 2, stiffness
     0.62 * clamp((height - 1280) / 60) * clamp((1550 - height) / 45) * (0.25 + 0.75 * clamp(Math.abs(across) / 100)));
   const shellEnd = sculptHead(mesh, skin, loops(1).neck);
   const rest = poseRig(rig), binding = mesh.compileSkin(rest, unit);
-  fitCover(binding, rig, chains, rest);
+  const response = fitCover(binding, rig, chains, rest, paths);
   const detail = regionalOffsets(rig, binding);
+  const bulge = new Float32Array(binding.source.positions.length);
   function deform(frames, displacement) {
-    const offsets = displacement ?? (frames[reducedPose] ? undefined : detail(frames));
+    let offsets = displacement;
+    if (!offsets && !frames[reducedPose]) {
+      offsets = detail(frames);
+      if (!offsets) bulge.fill(0);
+      if (response.apply(frames, offsets ?? bulge)) offsets ??= bulge;
+    }
     const posed = binding.deform(frames, offsets);
     let changed = !!offsets;
     for (const fold of folds) changed = fold(posed.positions, frames) || changed;
     return changed && !displacement ? Surface.updateNormals(posed) : posed;
   }
-  return { ...binding, deform, shellEnd };
+  return { ...binding, deform, shellEnd, paths, response };
 }

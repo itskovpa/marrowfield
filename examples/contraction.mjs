@@ -106,8 +106,4 @@ export function legChains(chains, side) {
   return ['hip', 'knee', 'ankle'].map(key => chains.find(chain => chain.side === side && chain.key === key));
 }
 
-export function contractionPose({ chains }, frame) {
-  const pose = { reduced: true, left: {}, right: {} };
-  for (const chain of chains) (chain.side ? pose[chain.side] : pose)[chain.key] = chain.angle[frame];
-  return pose;
-}
+export { contractionPose } from '../src/anatomy/pose.mjs';

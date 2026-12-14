@@ -22,6 +22,8 @@ node tools/workbench.mjs
 
 Open `out/workbench.html` in a recent browser. **Muscle lift** opens on the assembled character under load. Use the layer menu to inspect **Skeleton → Ligaments → Muscles & tendons → Fascia → Coupled skin**. **Pose only** removes tissue displacement without changing the joint angles. Try reducing **Muscle drive** to zero, or switching the load to the other palm. [How the experiment works](docs/tissue.md).
 
+Open `out/muscles.html` to inspect [muscle paths from jaw to toes](docs/musculature.md). The paths move with the rig and shape the skin. The 48 reduced units remain responsible for muscle forces.
+
 Open `out/landmarks.html` for the same lift with an [upper arm fit](docs/references.md#humerus-landmark-profile) based on two ratios and one angle from 120 paired humeri. Compare **Elbow detail → Ligaments**, then return to **Full body → Coupled skin**. This optional recipe changes the bone shape, ligament attachment sites and resting lengths, not just the visible surface. To export it, run `node tools/animate.mjs examples/landmarks.json --check` and open `out/animated-muscle-landmarks.glb`.
 
 Select **Supported kick** for a muscle-driven leg on the loaded side, **Forearm lift** for the original motor comparison and manual joint controls, or **Stride** for authored playback. **Save recipe** downloads JSON that **Open** can restore. See [controls, coordinate frames and limitations](docs/workbench.md).

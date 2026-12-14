@@ -34,21 +34,23 @@ function spindle(rows, sides, taper) {
   };
 }
 
-export function chainRenderer(scale) {
+export function chainRenderer(scale, elbow) {
   const strand = spindle(1, 8, false), belly = spindle(14, 16, true);
   return (draw, chain, frames, frame, layer, id) => {
     const { hinge, fibers, muscles } = chain;
-    const parent = frames[chain.parent], angle = chain.angle[frame];
-    const rotation = rotate(hinge.axis, angle, hinge.pivot);
-    fiberTorque(fibers, angle, chain.speed[frame]);
-    for (const fiber of fibers) {
-      strand(draw, parent, fiber.fixed, transform(rotation, fiber.moving), strandRadius(scale),
-        fiber.tensionN > 0 ? taut : slack, id);
+    const parent = frames[chain.parent], angle = chain.angle?.[frame];
+    const rotation = angle === undefined ? null : rotate(hinge.axis, angle, hinge.pivot);
+    if (rotation) {
+      fiberTorque(fibers, angle, chain.speed[frame]);
+      for (const fiber of fibers) {
+        strand(draw, parent, fiber.fixed, transform(rotation, fiber.moving), strandRadius(scale),
+          fiber.tensionN > 0 ? taut : slack, id);
+      }
     }
     if (layer === 'ligaments') return;
     for (const unit of muscles) {
       const { path } = unit;
-      const activation = unit.activity[frame];
+      const activation = unit.activity?.[frame] ?? 0;
       const color = [186 + 100 * activation, 63 + 80 * activation, 53 + 22 * activation];
       const radius = Math.min(0.003 * scale, 0.2 * unit.radiusM);
       if (path.spans) {
@@ -59,11 +61,23 @@ export function chainRenderer(scale) {
           if (span !== path.belly) continue;
           const delta = end.map((value, axis) => value - start[axis]);
           const length = Math.hypot(...delta);
-          const fraction = Math.min(1, bellyLength(unit, frame) / length);
+          const fraction = Math.min(1, (rotation ? bellyLength(unit, frame) : unit.bellyM) / length);
           const tip = sign => start.map((value, axis) => value + 0.5 * (1 + sign * fraction) * delta[axis]);
           const width = unit.radiusM * Math.sqrt(unit.bellyM / (fraction * length));
           belly(draw, identity, tip(-1), tip(1), width, color, id);
         }
+        continue;
+      }
+      if (!rotation) {
+        const distal = chain.key === 'lean' ? 'chest' : chain.key === 'nod' ? 'head' :
+          `${chain.side}:${chain.key === 'wrist' ? 'hand' : unit.insertion.bone}`;
+        const local = point => chain.key === 'reach' ? point.map((value, axis) => value - elbow[axis]) : point;
+        const start = transform(parent, path.fixed), end = transform(frames[distal], local(path.moving));
+        const delta = end.map((value, axis) => value - start[axis]);
+        const length = Math.hypot(...delta), tip = start.map((value, axis) => value + 0.72 * delta[axis]);
+        strand(draw, parent, unit.origin.point, path.fixed, radius, tendon, id);
+        belly(draw, identity, start, tip, bellyRadius(unit, Math.max(unit.restM * 0.6, length * 0.72)), color, id);
+        strand(draw, identity, tip, transform(frames[distal], local(unit.insertion.point)), radius, tendon, id);
         continue;
       }
       const start = path.fixed, insertion = transform(rotation, path.moving);

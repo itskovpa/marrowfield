@@ -10,6 +10,7 @@ import { crossingPairs, inspectSurface, surfacesCross } from '../../src/geometry
 import { createStudio, ease, amber, mint, coral, paper, bone, orange, green } from './studio.mjs';
 import { skinStory } from './skin.mjs';
 import { calibrationStory, tissueStory } from './tissue.mjs';
+import { muscleStory } from './muscles.mjs';
 import { anchorStory } from './anchors.mjs';
 import { kickStory } from './kick.mjs';
 import { targetStory, handoffStory } from './target.mjs';
@@ -26,6 +27,7 @@ export function createStory({ recipe, before, story, still }) {
   if (story === 'transition') return transitionStory(before);
   if (story === 'posture') return postureStory(before);
   const session = readSession(recipe);
+  if (story === 'muscles') return muscleStory(session, still);
   if (story === 'fist') return fistStory(session.rig, before);
   if (story === 'wrap') return wrapStory(session.rig, before);
   if (story === 'hands') return handStory(session.rig, before);
