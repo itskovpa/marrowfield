@@ -11,9 +11,8 @@ const side = index => index ? -1 : 1;
 export function runner(body, state) {
   const { scale, mass, dt, feet, support, dynamics } = state;
   const ticks = seconds => Math.max(1, Math.round(seconds / dt));
-  const contact = ticks(.2333), flight = ticks(.1167);
   let stance, frame, duration, air, leap, closing, start, target, yaw, startYaw;
-  let loading, brakeX, brakeZ, midX, midZ, releaseCost;
+  let loading, brakeX, brakeZ, midX, midZ, releaseCost, progress;
   let slipX, slipZ, swing, heel, entry, settling = false;
   let incoming = false;
   const speed = () => Math.hypot(mass.vx, mass.vz);
@@ -37,24 +36,34 @@ export function runner(body, state) {
   function begin(index) {
     stance = index;
     frame = 0;
-    const drive = state.forward > 1.4;
+    const drive = state.runRequested;
     closing = !drive && speed() < 1.08 * scale;
     leap = drive && run.queued && speed() >= Math.min(1.65, state.forward * .95) * scale && !incoming;
     if (leap || !drive) run.queued = false;
     run.jumping = leap;
     run.airborne = false;
-    duration = closing ? ticks(.36) : leap ? ticks(.275) : incoming ? ticks(.25) : contact;
-    air = closing ? 0 : leap ? ticks(.45) : flight;
-    startYaw = mass.yaw;
-    yaw = startYaw + (drive ? state.turn * (duration + air) * dt : 0);
-    const v = speed(), desired = drive ? Math.min(3.2, state.forward) * scale : 0;
+    const v = speed(), desired = drive ? Math.min(8, state.forward) * scale : 0;
     const change = bounded(desired - v, -1.08 * scale, .93 * scale);
     const endSpeed = closing ? 0 : v + change;
+    // Keep the distance travelled over a planted foot within leg reach.
+    // Replan only on touchdown so a speed edit cannot retime a live jump.
+    const pace = Math.max(v, endSpeed, drive ? Math.min(desired, 2.7 * scale) : 2.7 * scale) / scale;
+    const jog = bounded((2.7 - pace) / 1.2, 0, 1);
+    const contact = Math.min(.2333 + .074 * jog, .76 / pace);
+    duration = closing ? ticks(.36) : ticks(leap ? Math.min(.275, .80 / pace) :
+      incoming ? Math.min(.25, .775 / pace) : contact);
+    air = closing ? 0 : ticks(leap ? .45 : .1167 - (incoming ? 0 : .038 * jog));
+    startYaw = mass.yaw;
+    // At sprint speeds widen the turning circle instead of demanding the
+    // same heading change and acceleration on a much shorter contact.
+    const maxTurn = 3.4 / pace;
+    yaw = startYaw + (drive ? bounded(state.turn, -maxTurn, maxTurn) * (duration + air) * dt : 0);
     start = { x: mass.vx, z: mass.vz, vy: mass.vy, y: mass.y, pitch: feet[index].pitch };
     target = { x: Math.sin(yaw) * endSpeed, z: Math.cos(yaw) * endSpeed,
       vy: .5 * state.gravity * air * dt, y: closing ? dynamics.height : (leap ? .97 : .949) * scale };
+    progress = 0;
     loading = Math.min(1, v / (2 * scale));
-    const brake = closing ? 0 : .19 * scale * loading;
+    const brake = closing ? 0 : (.19 + .025 * Math.max(0, pace - 2.7)) * scale * loading;
     brakeX = Math.sin(startYaw) * brake;
     brakeZ = Math.cos(startYaw) * brake;
     midX = mix(start.x, target.x, .5) - brakeX;
@@ -75,7 +84,7 @@ export function runner(body, state) {
   // Compare a lower bound on that cost with the remaining normal impulse
   // per kg. Re-evaluate during loading so a surface change cancels a jump.
   function canFinishStance() {
-    const cost = frame * 2 < duration
+    const cost = progress < .5
       ? Math.hypot(midX - mass.vx, midZ - mass.vz) + releaseCost
       : Math.hypot(target.x - mass.vx, target.z - mass.vz);
     const normal = state.gravity * (duration - frame) * dt + target.vy - mass.vy;
@@ -90,8 +99,12 @@ export function runner(body, state) {
     const slope = 6 * (start.vy + target.vy - 2 * dy) / (h * h);
     const normal = Math.max(0, g + (6 * dy - 4 * start.vy - 2 * target.vy) / h + slope * (u * h - dt / 2));
     const vx = mass.vx, vz = mass.vz;
-    const braking = Math.sin(Math.PI * u) ** 2;
-    const drive = mix(ease(u), u, loading);
+    // Time the horizontal effort by the normal impulse already delivered.
+    // This leaves less work for a lightly loaded toe at the end of landing.
+    const budget = g * h + target.vy - start.vy;
+    progress = bounded((g * (u * h - dt) + mass.vy - start.vy + normal * dt) / budget, 0, 1);
+    const braking = Math.sin(Math.PI * progress) ** 2;
+    const drive = mix(ease(progress), progress, loading);
     const dx = mix(start.x, target.x, drive) - brakeX * braking - vx;
     const dz = mix(start.z, target.z, drive) - brakeZ * braking - vz;
     const grip = traction(mass, dx, dz, normal * dt, state.friction);
@@ -153,7 +166,7 @@ export function runner(body, state) {
     const lift = leap ? .41 : .21;
     const reach = leap ? .16 : .012;
     const midPitch = leap ? .44 : .57;
-    const landing = (.035 + .155 * speed() / (2.65 * scale)) * scale;
+    const landing = Math.min(.25 * scale, .035 * scale + .155 * speed() / 2.65);
     const finalPitch = -.16 * weight;
     const landHeight = footPivot(body, -1) * Math.sin(finalPitch);
     const advance = ease(u);
@@ -168,17 +181,21 @@ export function runner(body, state) {
       const kick = Math.sin(Math.PI * f);
       const t = ease(f);
       // Reach past touchdown and retract the leading foot before contact.
-      const sweep = f * f * (1 - f) * air * dt * speed();
+      const stride = air * dt * speed();
+      const retract = Math.max(2, 2 * stride / ((leap ? 1.3 : .52) * scale));
+      const sweep = f ** retract * (1 - f) * stride;
       z = mix(z, landing, t) + sweep + (leap ? 0 : .022 * scale * kick ** 2);
       angle = mix(angle, finalPitch, t);
       const rise = .5 * state.gravity * (air * dt) ** 2 * f * (1 - f);
-      y = mix(y, landHeight, t) + rise + (leap ? .055 : 0) * scale * kick ** 2;
+      const sprint = bounded(speed() / scale - 3.5, 0, 4.5);
+      y = mix(y, landHeight, t) + rise + ((leap ? .055 : 0) + .018 * sprint) * scale * kick ** 2;
       const rear = feet[stance];
       const heelUp = leap ? .38 : .315;
       const back = -.56 * scale * weight;
       const h = ease(f);
       const release = leap ? f * (1 - f) ** 6 : 0;
-      place(rear, mix(heel.x, -sign * width, h), mix(heel.z, back, h) - f * (1 - f) ** 2 * air * dt * speed(),
+      const roll = leap ? retract + 1.8 * sprint : 2;
+      place(rear, mix(heel.x, -sign * width, h), mix(heel.z, back, h) - f * (1 - f) ** roll * stride,
         mix(heel.y, heelUp * scale, h) + rise * (1 - .18 * (1 - f) ** 5) + .02 * scale * kick * (1 - f),
         mix(heel.pitch, 1.33, h) + 1.45 * release);
     }

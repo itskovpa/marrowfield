@@ -1,6 +1,7 @@
 import { buildBody } from '../src/anatomy/body.mjs';
 import { buildRig } from '../src/anatomy/rig.mjs';
 import { recoveryController } from '../src/motion/recovery.mjs';
+import { stepMetrics } from '../src/motion/step-metrics.mjs';
 import { walkingView } from '../src/render/walking.mjs';
 
 const element = id => document.getElementById(id);
@@ -10,6 +11,7 @@ const canvas = element('stage'), { camera, render } = walkingView(canvas, rig, i
 const controls = [...element('drive').children];
 const moves = [...element('acrobatics').children];
 const held = new Set(), toggled = new Set();
+const metrics = stepMetrics();
 const opposite = { w: 's', s: 'w', q: 'e', e: 'q', a: 'd', d: 'a' };
 let paused = false, dirty = true, distance = 0, cost = 0, pending = 0;
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
@@ -19,7 +21,8 @@ function steer() {
   const active = key => Number(held.has(key) || toggled.has(key));
   const stride = active('w') - active('s'), turn = active('a') - active('d'), step = active('q') - active('e');
   const speed = Number(element('speed').value), running = active('r');
-  state.steer(running ? 2.7 : stride * (stride < 0 ? Math.min(speed, 0.6) : speed), turn * 0.7, running ? 0 : step * 0.22);
+  const forward = running ? Number(element('runSpeed').value) : stride * (stride < 0 ? Math.min(speed, .6) : speed);
+  state.steer(forward, turn * .7, running ? 0 : step * .22, running ? 'run' : 'walk');
   element('run').setAttribute('aria-pressed', !!running);
   for (const button of controls) button.setAttribute('aria-pressed', !!active(button.dataset.key));
   dirty = true;
@@ -75,7 +78,7 @@ element('lower').onclick = () => {
 element('rise').onclick = () => state.practice('rise');
 element('autoRise').onchange = event => state.autoRise = event.target.checked;
 window.addEventListener('keydown', event => {
-  if (event.ctrlKey || event.metaKey || event.altKey || event.target.matches('input,select')) return;
+  if (event.ctrlKey || event.metaKey || event.altKey || event.target.matches('input:not([type=range]),select')) return;
   const key = event.key.toLowerCase();
   if (key === ' ' && !event.target.matches('button')) {
     event.preventDefault();
@@ -105,6 +108,7 @@ element('reset').onclick = () => {
   stop();
   if (paused) element('pause').click();
   distance = pending = 0;
+  metrics.reset();
   state.reset();
 };
 element('recover').onchange = event => state.recover = event.target.checked;
@@ -116,12 +120,12 @@ element('apply').onclick = () => {
   const impulse = Number(element('push').value);
   state.push(impulse * Math.sin(angle), impulse * Math.cos(angle));
 };
-for (const [id, unit] of [['speed', ' m/s'], ['push', ' N·s'], ['friction', '']]) {
+for (const [id, unit] of [['speed', ' m/s'], ['runSpeed', ' m/s'], ['push', ' N·s'], ['friction', '']]) {
   const slider = element(id);
   slider.oninput = () => {
     slider.style.setProperty('--progress', 100 * (slider.value - slider.min) / (slider.max - slider.min) + '%');
     element(id + 'Value').textContent = slider.value + unit;
-    if (id === 'speed') steer();
+    if (id === 'speed' || id === 'runSpeed') steer();
     if (id === 'friction') {
       state.friction = Number(slider.value);
       state.runBlocked = false;
@@ -179,6 +183,10 @@ function draw() {
     selected === 'lie' ? 'Recorded descent and rise from CMU.' :
     'CMU get-up motion. Practice plays it backward to lower the body.';
   element('velocity').textContent = Math.hypot(mass.vx, mass.vz).toFixed(2) + ' m/s';
+  const { cadence, speed, contact } = metrics.values;
+  element('average').textContent = cadence ? speed.toFixed(2) + ' m/s' : '—';
+  element('cadence').textContent = cadence ? Math.round(cadence) + ' / min' : '—';
+  element('contact').textContent = contact ? Math.round(1000 * contact) + ' ms' : '—';
   element('distance').textContent = distance.toFixed(1) + ' m';
   element('steps').textContent = state.steps;
   element('cost').textContent = cost.toFixed(2) + ' ms/tick';
@@ -197,6 +205,7 @@ function animate(now) {
   let ticks = 0;
   while (pending >= state.dt) {
     state.step();
+    metrics.sample(state);
     if (!state.fallen && !state.actionFrames) distance += Math.hypot(state.mass.vx, state.mass.vz) * state.dt;
     pending -= state.dt;
     ticks++;

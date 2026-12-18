@@ -8,7 +8,7 @@ A physics-first toolkit for procedural characters and interactive 3D worlds. The
 
 Run `node tools/workbench.mjs` and open `out/walk.html`. Hold W to walk, A or D to turn and Q or E to sidestep. Try a sideways push from rest with recovery steps on and off. The [walking lab](docs/walking.md) combines 3D mass dynamics, foot placement and leg IK with optional captured upper-body motion.
 
-Hold **R** to run, steer with **A/D** and press **J** to jump in stride. **Running jump** also takes a run-up from rest. [Running and jumping](docs/walking.md#running-and-jumping) share a horizontal traction limit with the acrobatics controller.
+Hold **R** to run, steer with **A/D** and press **J** to jump in stride. Adjust walking (0.1–2.2 m/s) and running (1.5–8 m/s) independently. Compare step speed, cadence and contact time at the same target. **Running jump** also takes a run-up from rest. [Running and jumping](docs/walking.md#running-and-jumping) share a horizontal traction limit with the acrobatics controller.
 
 Under **Jumps & acrobatics**, jump from both feet, hop on either foot, kick up into a handstand or try a front or back somersault. Select quarter speed to inspect the tuck and landing. Try a flip with floor friction at 0.85, reset, then repeat at zero. Watch for a slip before takeoff. [All six moves](docs/walking.md#jumps-and-acrobatics) work offline without motion files.
 

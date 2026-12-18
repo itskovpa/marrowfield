@@ -18,6 +18,9 @@ BALANCE_STYLES
     #loads div { height: 100%; background: var(--mint); }
     #loads.empty { background: var(--rim); }
     .inspector section { gap: 11px; padding-block: 16px; }
+    #pace { display: flex; justify-content: space-between; gap: 5px; font-size: 12px; color: var(--subtle); }
+    #pace strong { display: block; color: var(--text); font-size: 14px; font-weight: 550; margin-top: 4px; }
+    #pace, #momentum, label output { font-variant-numeric: tabular-nums; }
     button:disabled, select:disabled { opacity: .56; cursor: default; }
     #rise:enabled { color: var(--mint); border-color: var(--mint); }
     #acrobatics button { min-height: 38px; }
@@ -53,12 +56,23 @@ BALANCE_STYLES
   </main>
   <aside class="inspector">
     <section>
-      <h2>Running</h2>
+      <h2>Walk &amp; run</h2>
+      <label>Walk speed <output id="speedValue"></output><input id="speed" type="range" min="0.1" max="2.2" step="0.05" value="0.9"></label>
+      <label>Run speed <output id="runSpeedValue"></output><input id="runSpeed" type="range" min="1.5" max="8" step="0.1" value="2.7"></label>
+      <div id="drive">
+        <button data-key="q">Step left</button><button data-key="w">Walk</button><button data-key="e">Step right</button>
+        <button data-key="a">Turn left</button><button data-key="s">Back</button><button data-key="d">Turn right</button>
+      </div>
       <div class="pair"><button id="run" aria-pressed="false">Run</button><button id="bound">Running jump</button></div>
       <button id="stop">Stop</button>
-      <p>Hold R to run, steer with A / D and press J to jump. Running jump adds a run-up from rest.</p>
+      <div id="pace">
+        <div>Step average<strong id="average">—</strong></div>
+        <div>Cadence<strong id="cadence">—</strong></div>
+        <div>Foot contact<strong id="contact">—</strong></div>
+      </div>
       <label>Floor friction <output id="frictionValue"></output><input id="friction" type="range" min="0" max="1" step="0.05" value="0.85"></label>
       <p id="grip" role="status"></p>
+      <p>Click to toggle or hold W / S to walk, R to run, A / D to steer and Q / E to sidestep. Press J for a running jump.</p>
     </section>
     <section>
       <h2>Jumps &amp; acrobatics</h2>
@@ -84,16 +98,6 @@ BALANCE_STYLES
       <p id="method"></p>
     </section>
     <section>
-      <h2>Walk & turn</h2>
-      <div id="drive">
-        <button data-key="q">Step left</button><button class="primary" data-key="w">Forward</button><button data-key="e">Step right</button>
-        <button data-key="a">Turn left</button><button data-key="s">Back</button><button data-key="d">Turn right</button>
-      </div>
-      <p>Click to toggle. Hold W / S to walk, A / D to steer, Q / E to sidestep.</p>
-      <label>Walk speed <output id="speedValue"></output><input id="speed" type="range" min="0.35" max="1.4" step="0.05" value="0.9"></label>
-      <p id="cycle"></p>
-    </section>
-    <section>
       <h2>Balance</h2>
       <div id="split"><span id="left"></span><span id="right"></span></div>
       <div id="loads"><div></div></div>
@@ -107,6 +111,7 @@ BALANCE_STYLES
     </section>
     <section>
       <label><input id="guides" type="checkbox" checked> Show footprints and forces</label>
+      <p id="cycle"></p>
       <p>White tracks mass. Gold marks pressure. Force lines show foot loads during balance, walking and running. Muscle shapes follow the pose.</p>
     </section>
   </aside>

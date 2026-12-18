@@ -210,7 +210,7 @@ export function recoveryController(rig, cycle = null, clips = {}, hz = 240) {
   }
 
   function practice(name) {
-    if (name === 'jump' && state.forward > 1.4) return state.jump();
+    if (name === 'jump' && state.runRequested) return state.jump();
     if (name !== 'rise' && !Object.hasOwn(down, name) && !Object.hasOwn(maneuvers, name)) {
       throw new RangeError('Unknown practice action');
     }

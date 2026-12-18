@@ -7,12 +7,56 @@ import { walkingFrames } from '../src/anatomy/walking.mjs';
 import { transform } from '../src/geometry/frame.mjs';
 import { recoveryController } from '../src/motion/recovery.mjs';
 import { locomotion } from '../src/motion/locomotion.mjs';
+import { stepMetrics } from '../src/motion/step-metrics.mjs';
 
 const body = buildBody(JSON.parse(await readFile('examples/lift.json')).body);
 const rig = buildRig(body), skin = buildSkin(rig);
 const create = hz => recoveryController(rig, null, {}, hz);
 const near = (a, b, tol = 1e-8) => assert(Math.abs(a - b) <= tol, a + ' expected near ' + b);
 const speed = m => Math.hypot(m.vx, m.vz);
+
+for (const hz of [240, 480]) {
+  for (const [gait, low, high] of [['walk', .1, 2.2], ['run', 1.5, 8]]) {
+    const s = locomotion(body, hz), metrics = stepMetrics();
+    let slower;
+    for (const target of [low, 1.8, high, low]) {
+      s.steer(target, 0, 0, gait);
+      let air = false;
+      const before = speed(s.mass);
+      for (let i = 0; i < hz * 7; i++) {
+        s.step();
+        metrics.sample(s);
+        assert(!s.fallen);
+        if (!i) assert(Math.abs(speed(s.mass) - before) < .15);
+        if (!s.support.points.length) air = true;
+      }
+      assert.equal(air, gait === 'run');
+      const { cadence, speed: measured, contact } = metrics.values;
+      near(measured, target, .12);
+      assert(cadence > 0 && contact > 0);
+      if (target === low) slower = { cadence, contact };
+      if (target === high) {
+        assert(cadence > slower.cadence && contact < slower.contact);
+        if (gait === 'run') {
+          assert(s.jump());
+          for (let i = 0; !s.running.airborne || !s.running.jumping; i++) {
+            s.step();
+            assert(i < hz && !s.fallen);
+          }
+          const launch = speed(s.mass);
+          s.steer(low, .7, 0, gait);
+          for (let i = 0; i < .25 * hz; i++) {
+            s.step();
+            near(speed(s.mass), launch);
+          }
+        }
+      }
+    }
+    s.steer(0);
+    for (let i = 0; i < 3 * hz; i++) s.step();
+    assert.equal(s.mode, 'Standing');
+  }
+}
 
 function stride(hz, turn) {
   const s = create(hz), { mass, dt, dynamics, support } = s;

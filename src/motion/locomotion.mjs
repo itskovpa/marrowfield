@@ -42,13 +42,17 @@ export function locomotion(body, hz = 240, fallSurface = null) {
     reassess = 0;
     Object.assign(state, { active: true, fallen: false, fall: null, forward: 0, lateral: 0, turn: 0,
       time: 0, steps: 0, catches: 0, phase: 0, stride: 0, pace: 0, mode: 'Standing', capture: {}, trail: [],
-      running: null, jumpQueued: false, lostGrip: false, runBlocked: false });
+      running: null, runRequested: false, jumpQueued: false, lostGrip: false, runBlocked: false });
     support.update(feet);
     support.distribute(mass.x, mass.z);
   }
 
   function plan() {
-    const moving = !!(state.forward || state.lateral || state.turn);
+    // At fast walking speeds keep taking forward braking steps before
+    // closing the stance, reversing or turning across the planted leg.
+    const previous = queue[0]?.speed ?? 0;
+    const brakingForward = previous > 1.4 && (state.forward < 1.4 || state.lateral || state.turn);
+    const moving = !!(brakingForward || state.forward || state.lateral || state.turn);
     if (!moving && !queue.length) return;
     if (!queue.length) {
       next = state.lateral < 0 ? 1 : 0;
@@ -68,15 +72,20 @@ export function locomotion(body, hz = 240, fallSurface = null) {
     if (last) planned[last.index] = last.to;
     let anchor = last ? last.anchor : center();
     if (!moving && last?.close) return;
-    const heading = bounded(1 - Math.abs(state.turn) / 0.6 - Math.abs(state.lateral) / 0.2, 0, 1);
-    const maxSpeed = 1 + 0.4 * heading - Math.abs(state.lateral) * (0.6 + Math.abs(state.turn) * 1.3);
-    const speed = bounded(state.forward, -0.64, maxSpeed);
+    const turn = brakingForward ? 0 : state.turn, lateral = brakingForward ? 0 : state.lateral;
+    const heading = bounded(1 - Math.abs(turn) / 0.6 - Math.abs(lateral) / 0.2, 0, 1);
+    const maxSpeed = 1 + 1.2 * heading - Math.abs(lateral) * (0.6 + Math.abs(turn) * 1.3);
+    const desired = bounded(state.forward, -0.64, brakingForward ? 1 : maxSpeed);
+    const speed = desired > 1.4 || previous > 1.4 || (desired > 0 && previous > 1 && desired < .6)
+      ? bounded(desired, previous - .28, Math.max(last ? .65 : 1.25, previous + .28)) : desired;
     // Lengthen the stride on straight walks. Reserve room for crossover and braking on turns.
     const straight = bounded(speed / 0.7, 0, 1) * heading;
     const width = half - straight * 0.038 * scale;
     const brisk = bounded((speed - 1.1) / 0.6, 0, 1) * straight;
-    const period = Math.min(0.68, Math.max(0.98 - 0.38 * speed, 0.745 - 0.17 * speed));
-    const duration = mix(0.54 - 0.09 * Math.min(1, Math.abs(speed)), period, straight);
+    const period = Math.min(0.68, .75 / Math.max(.1, speed), Math.max(0.98 - 0.38 * speed, 0.745 - 0.17 * speed));
+    const slow = bounded((.6 - speed) / .5, 0, 1) * heading;
+    const duration = mix(0.54 - 0.09 * Math.min(1, Math.abs(speed)), period, straight)
+      + (speed > 0 ? .32 * slow : 0);
     const braking = (!moving && last?.speed > 0.65) || (speed < 0 && last?.speed > 0);
     if (braking && last.duration - elapsed < 0.32 + Math.max(0, last.speed - 1.1) * 0.32) {
       const brakeShift = side(index) * last.lateral > 0 ? 0.5 * last.lateral * scale : 0;
@@ -89,14 +98,14 @@ export function locomotion(body, hz = 240, fallSurface = null) {
     }
     while (queue.length < 5) {
       const rate = !last && !queue.length ? 0.65 : 1;
-      const enteringTurn = queue.length === 1 && last?.narrow && last.turn !== state.turn;
-      const yaw = anchor.yaw + state.turn * duration * (enteringTurn ? 0.45 : 1);
-      const shift = side(index) * state.lateral > 0 ? 2 * duration * state.lateral : 0;
+      const enteringTurn = queue.length === 1 && last?.narrow && last.turn !== turn;
+      const yaw = anchor.yaw + turn * duration * (enteringTurn ? 0.45 : 1);
+      const shift = side(index) * lateral > 0 ? 2 * duration * lateral : 0;
       const advance = rate * duration * speed;
       anchor = offset(anchor, shift * scale, advance * scale, yaw);
       const to = offset(anchor, side(index) * width, 0);
       queue.push({ index, anchor, from: planned[index], to, pressure: offset(planned[1 - index], 0, lead + straight * 0.026 * scale),
-        duration, transfer: 0.115 - brisk * 0.035, speed, lateral: state.lateral, turn: state.turn, narrow: straight > 0.5, close: !moving });
+        duration, transfer: 0.115 - brisk * 0.035, speed, lateral, turn, narrow: straight > 0.5, close: !moving });
       planned[index] = to;
       if (!moving) break;
       index = 1 - index;
@@ -278,12 +287,14 @@ export function locomotion(body, hz = 240, fallSurface = null) {
     correction = { start: elapsed, done: 0, x, z, firstX: x + cosine * limit, firstZ: z - sine * limit };
   }
 
-  function steer(forward, turn = 0, lateral = 0) {
+  function steer(forward, turn = 0, lateral = 0, gait = 'auto') {
     if (![forward, turn, lateral].every(Number.isFinite)) throw new RangeError('Expected finite velocity and turn rate');
+    if (gait !== 'auto' && gait !== 'walk' && gait !== 'run') throw new RangeError('Unknown gait');
+    const runRequested = forward > 0 && (gait === 'run' || (gait === 'auto' && forward > 1.4));
     lateral = bounded(lateral, -0.26, 0.26);
     turn = bounded(turn, -0.85, 0.85);
-    if (forward === state.forward && turn === state.turn && lateral === state.lateral) return;
-    Object.assign(state, { forward, turn, lateral, runBlocked: false });
+    if (forward === state.forward && turn === state.turn && lateral === state.lateral && runRequested === state.runRequested) return;
+    Object.assign(state, { forward, turn, lateral, runRequested, runBlocked: false });
     requested = true;
   }
   function loseBalance(lostGrip = false) {
@@ -298,7 +309,7 @@ export function locomotion(body, hz = 240, fallSurface = null) {
     support.update([]);
   }
   function jump() {
-    if (state.fallen || state.friction <= 0 || state.forward <= 1.4 ||
+    if (state.fallen || state.friction <= 0 || !state.runRequested ||
         state.running?.jumping || state.jumpQueued || state.running?.queued) return false;
     if (state.running) state.running.queued = true;
     else state.jumpQueued = true;
@@ -312,7 +323,7 @@ export function locomotion(body, hz = 240, fallSurface = null) {
       return;
     }
     if (state.friction <= 0) state.jumpQueued = false;
-    if (!state.running && state.forward > 1.4 && state.active && !queue[0]?.recovery && feet.every(foot => foot.planted)) {
+    if (!state.running && state.runRequested && state.active && !queue[0]?.recovery && feet.every(foot => foot.planted)) {
       queue.length = 0;
       correction = null;
       wait = elapsed = phase = 0;
@@ -346,7 +357,7 @@ export function locomotion(body, hz = 240, fallSurface = null) {
       }
       if (!state.runBlocked) return;
     }
-    if (state.forward <= 1.4) state.jumpQueued = false;
+    if (!state.runRequested) state.jumpQueued = false;
     const omega = Math.sqrt(state.gravity / height);
     const capture = state.capture;
     capture.x = mass.x + (mass.vx - tiltInertia * mass.wz / (kg * height)) / omega;
