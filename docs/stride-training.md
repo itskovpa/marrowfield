@@ -57,4 +57,16 @@ console.log(runner.result);
 
 For a 30 Hz host, advance the world once and each 240 Hz runner eight ticks per frame. Yaw rotates local +Z toward world +X. Supply clearance against geometry and nearby actors plus the floor elevation under each loaded sole. Return an unavailable height for a missing floor. A difference over 5 mm ends a level-ground trial. A runner records `stopped`, `blocked`, `uneven`, `fell` or `timeout`. Score the remaining signed distance as well as status. A quiet stop can be off target.
 
-These shadow trials query the host read-only. Independent workers improve one shared profile. They cannot push props, change host state or learn cooperation merely by running in parallel. For navigation, train on randomized starts and destinations, then evaluate on withheld maps and actor traffic. Add steering and yielding before two-way contact. Keep a fixed evaluation set for previously learned skills and promote a checkpoint only after checking for regressions.
+These shadow trials query the host read-only. Independent workers improve one shared profile. They cannot push props, change host state or learn cooperation merely by running in parallel.
+
+## Learn when to yield
+
+Run `node tools/train-crossing.mjs`. Two runners approach in opposite directions on parallel paths. A third has to cross both. The [crossing controller](../src/training/crossing.mjs) computes the intersections from straight routes and uses lane order as fixed priority. Each runner sees the others' progress from the same tick. A waiting runner continues balancing. Once released it commits to the route.
+
+The learned parameter is the lead in metres required before the third runner may start. The controller compares the remaining distances to each intersection, assuming comparable speeds. This lead differs from actual body separation. The search compares six thresholds on two approaches, rejects any overlap or failed destination and minimizes total time across runners. It requires at least 0.8 m between horizontal centers and at most 8 cm of stop error. Center distance is a clearance proxy. A breach below 0.7 m for the reference adult ends the trial without simulating an impact.
+
+The simultaneous start failed both training layouts. A 0.3 m threshold failed one. The selected 0.6 m threshold also finished a third approach at 480 Hz with about 1.05 m minimum separation. Inspect the complete trials and held-out run in `out/training/crossing.json`. These results apply to the example layouts and preset.
+
+Use `clearLane(body, world, lane)` to screen starts against a host snapshot, then `crossingTrial(body, world, lanes, gapM)` with the same fixed-step loop as a single runner. Report blocked layouts separately. Choosing another starting location tests placement. Mid-stride rerouting requires steering and braking decisions during travel.
+
+Next, vary routes, speeds and traffic, evaluate on withheld maps and introduce two-way contacts. Keep a fixed evaluation set for previously learned skills and promote a checkpoint only after checking for regressions.

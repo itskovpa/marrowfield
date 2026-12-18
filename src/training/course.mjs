@@ -1,6 +1,21 @@
 import { muscleBalance } from '../motion/muscle-balance.mjs';
 import { muscleGait } from '../motion/muscle-gait.mjs';
 
+// Screen candidate starts against a host snapshot. The tick checks below
+// still decide whether the actual moving feet have support and clearance.
+export function clearLane(body, world, { x, y, z, yaw = 0, distance }) {
+  if (![x, y, z, yaw, distance].every(Number.isFinite) || distance <= 0) return false;
+  const steps = Math.ceil(distance / (.1 * body.scale));
+  const dx = Math.sin(yaw) * distance / steps, dz = Math.cos(yaw) * distance / steps;
+  for (let i = 0; i <= steps; i++) {
+    const a = x + i * dx, b = z + i * dz;
+    const floor = world.height(a, y, b);
+    if (!Number.isFinite(floor) || Math.abs(floor - y) > .005 ||
+        world.blocked(a, y, b, .4 * body.scale, 1.8 * body.scale)) return false;
+  }
+  return true;
+}
+
 // Shadow trials on level, straight lanes. The host supplies a clearance
 // query and a support height in metres. Only read the host, never steer
 // its actors. An obstruction ends the trial before scoring the finish.
@@ -35,11 +50,11 @@ export function courseRunner(body, world, {
     if (state.time >= 30) return 'timeout';
     return 'moving';
   }
-  function advance(ticks = 1) {
+  function advance(ticks = 1, release = true) {
     if (!Number.isSafeInteger(ticks) || ticks < 1) throw new RangeError('Invalid physics ticks');
     if (result.status !== 'moving') return result;
     for (let i = 0; i < ticks; i++) {
-      if (!state.travel && state.time >= .5) state.travel = muscleGait(state, gait);
+      if (release && !state.travel && state.time >= .5) state.travel = muscleGait(state, gait);
       if (state.travel?.active && result.remaining <= brakeM) state.travel.stop(result.remaining);
       state.step();
       quiet = state.travel?.braking && !state.travel.active && Math.hypot(...model.com.velocity) < .02 ? quiet + dt : 0;

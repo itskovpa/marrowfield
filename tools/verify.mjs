@@ -25,6 +25,7 @@ run('tools/momentum');
 run('tools/hierarchy');
 run('tools/muscle-balance');
 run('tools/muscle-gait');
+run('tools/train-crossing');
 run('tools/hands');
 run('tools/musculature', ...(full ? ['--full'] : []));
 run('tools/enclosure', '--hands', ...(full ? ['--full'] : ['--sweep', '--detail']));

@@ -8,6 +8,8 @@ A physics-first toolkit for procedural characters and interactive 3D worlds. The
 
 Run `node tools/workbench.mjs`, open `out/walk.html` and press **K** for [Muscle drive](docs/walking.md#muscle-balance). Tap **W** to walk, **R** to run, **Space** to brake, **U** to relax or **0** to reset. Select any of 32 axes to inspect angles, tension and torque. The same 15 dynamic segments support standing, travel and bracing. [Train stride parameters](docs/stride-training.md) in parallel with `node tools/train-stride.mjs run 3`.
 
+Run `node tools/train-crossing.mjs` to [train three runners to share a crossing](docs/stride-training.md#learn-when-to-yield) and compare their stops and closest approach.
+
 In the default **Locomotion** controller, hold W to walk, A or D to turn and Q or E to sidestep. Try a sideways push from rest with recovery steps on and off. This path combines 3D mass dynamics, foot placement and leg IK with optional captured upper-body motion.
 
 Hold **R** to run, steer with **A/D** and press **J** to jump in stride. Adjust walking (0.1–2.2 m/s) and running (1.5–8 m/s) independently. Compare step speed, cadence and contact time at the same target. **Running jump** also takes a run-up from rest. [Running and jumping](docs/walking.md#running-and-jumping) share a horizontal traction limit with the acrobatics controller.
