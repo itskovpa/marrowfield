@@ -136,6 +136,10 @@ Cut 27 applies a forward 70 N·s push, shows the brace and recorded face-down ge
 
 Cut 28 shows two-foot takeoff and both single-leg hops in slow motion. Cut 29 opens with a real-time handstand and shows the two somersaults in slow motion. Both exercise the [walking lab controller](walking.md#jumps-and-acrobatics) and run the headless acrobatics checks before rendering. Run `node tools/shorts.mjs jumps --preview` and `node tools/shorts.mjs flips --preview`. Omit the preview flag to encode `out/clips/28-jumps.mp4` and `out/clips/29-flips.mp4`. Include the [CMU credit](mocap.md#source) for the reference movements. The clips show procedural animation with simulated flight and prescribed landings.
 
+## Running and grip
+
+Cut 30 shows a running start and a jump, then replays takeoff, flight and landing with the simulated horizontal speed. Cut 31 repeats a front flip with normal grip, zero grip and grip removed in flight. Both run the [contact checks](../tools/running.mjs) first. Use `node tools/shorts.mjs running --preview` and `node tools/shorts.mjs traction --preview`. Omit the preview flag to encode `out/clips/30-running.mp4` and `out/clips/31-traction.mp4`. Include the [CMU credit](mocap.md#source) for the running reference. The grip comparison tests horizontal impulse on a level floor.
+
 ## Next milestone
 
 1. Save a reproducible baseline and note the revision, recipe, units and camera. Decide on a single change that can be seen in a short comparison.

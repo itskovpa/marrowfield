@@ -55,7 +55,8 @@ export function walkingView(canvas, rig, cycle) {
     centerX = width / 2;
     centerY = height / 2;
     view = compose(rotate([1, 0, 0], camera.tilt), rotate([0, 1, 0], camera.yaw));
-    const origin = transform(view, [mass.x, Math.min(0.85, mass.y + 0.32) + .27 * lift, mass.z]);
+    const focus = Math.min(0.85, mass.y + 0.32) + .27 * lift + .14 * (state.running?.lift ?? 0);
+    const origin = transform(view, [mass.x, focus, mass.z]);
     for (let axis = 0; axis < 3; axis++) view[axis * 4 + 3] = -origin[axis];
     const across = Math.floor(mass.x), forward = Math.floor(mass.z);
     const shade = context.createLinearGradient(0, height * 0.12, 0, height * 0.95);
@@ -135,7 +136,7 @@ export function walkingView(canvas, rig, cycle) {
       path([begin, end], footColors[point.side], 2);
       dot(end, 2.8, footColors[point.side]);
     }
-    dot(project(support.pressure.x, 0, support.pressure.z), 4, '#ffe08d');
+    if (support.points.length) dot(project(support.pressure.x, 0, support.pressure.z), 4, '#ffe08d');
   }
   return { camera, render };
 }

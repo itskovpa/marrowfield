@@ -25,7 +25,7 @@ const names = { arm: '01-arm', elbow: '02-elbow', body: '03-body', passive: '04-
   gap: '13-gap', landmarks: '14-landmarks', mocap: '15-mocap', collection: '16-collection', transition: '17-transition',
   posture: '18-posture', hands: '19-hands', fist: '20-fist', wrap: '21-wrap', muscles: '22-muscles', balance: '23-balance',
   walking: '24-walking', gait: '25-gait', contact: '26-contact', recovery: '27-recovery',
-  jumps: '28-jumps', flips: '29-flips' };
+  jumps: '28-jumps', flips: '29-flips', running: '30-running', traction: '31-traction' };
 if (story === 'kick' || story === 'target') recipe.workbench.take = story;
 if (story === 'handoff' || story === 'export') recipe.workbench.take = 'target';
 const fps = 30, seconds = 12;
@@ -42,6 +42,9 @@ if (story === 'snapshot' && path) {
   const output = `out/clips/${names[story]}`;
   if (!preview && !still && existsSync(`${output}.mp4`)) throw new Error(`Archive ${output}.mp4 before rendering again`);
   let before = story === 'elbow' ? JSON.parse(await readFile(path, 'utf8')) : null;
+  if (story === 'running' || story === 'traction') {
+    execFileSync(process.execPath, ['tools/running.mjs'], { stdio: 'inherit' });
+  }
   if (story === 'jumps' || story === 'flips') {
     execFileSync(process.execPath, ['tools/acrobatics.mjs'], { stdio: 'inherit' });
   }

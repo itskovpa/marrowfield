@@ -6,6 +6,8 @@
 
 ## L002
 
+**Grip and playback · 2026-12-18.** In e9651d7 the travelling flips reached the same landing at zero and normal friction. Successful trajectory tests had missed a controller that wrote the pose directly. Verify both a feasible action and a negative control through the live controller. Remove grip before takeoff and again during flight. Check that the floor cannot supply horizontal impulse without friction, airborne momentum persists and a failed landing transfers velocity into the fall. Reuse the cached action across trials. Guard with [running and traction checks](../tools/running.mjs).
+
 **Takeoff and inversion · 2026-12-18.** A fixed toe can coexist with a sudden change in takeoff speed. Match center velocity at the support exchange and track the center of the whole body through flight. A tucked pelvis moves relative to that center. Check both feet even when the pose looks symmetric. Using anatomical rest width in a narrower walking stance shifted the far toe by 8 mm. Check both palm anchors through inversion, including thumb clearance. Guard with [the acrobatics checks](../tools/acrobatics.mjs).
 
 **Footfall jitter · 2026-12-18.** A planted foot stayed fixed while the leg reach limit jolted the pelvis. Check the change between consecutive 60 Hz displacements of the hip and knees in world space before applying the camera. Start knee flexion before heel strike, blend reach limits and keep ankle rotation continuous through toe-off. Guard six speeds with [the walking checks](../docs/walking.md#checks-and-boundaries).

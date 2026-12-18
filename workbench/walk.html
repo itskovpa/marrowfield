@@ -10,7 +10,7 @@ BALANCE_STYLES
     #stage:active { cursor: grabbing; }
     #drive { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
     #drive button { padding: 8px 3px; touch-action: manipulation; }
-    #drive button[aria-pressed=true] { color: var(--mint); border-color: var(--mint); background: #25423e; }
+    button[aria-pressed=true] { color: var(--mint); border-color: var(--mint); background: #25423e; }
     #split { display: flex; justify-content: space-between; }
     #split span:first-child { color: var(--mint); }
     #split span:last-child { color: var(--amber); }
@@ -53,6 +53,14 @@ BALANCE_STYLES
   </main>
   <aside class="inspector">
     <section>
+      <h2>Running</h2>
+      <div class="pair"><button id="run" aria-pressed="false">Run</button><button id="bound">Running jump</button></div>
+      <button id="stop">Stop</button>
+      <p>Hold R to run, steer with A / D and press J to jump. Running jump adds a run-up from rest.</p>
+      <label>Floor friction <output id="frictionValue"></output><input id="friction" type="range" min="0" max="1" step="0.05" value="0.85"></label>
+      <p id="grip" role="status"></p>
+    </section>
+    <section>
       <h2>Jumps &amp; acrobatics</h2>
       <div id="acrobatics" class="pair">
         <button data-move="jump">Two-foot jump</button><button data-move="handstand">Handstand</button>
@@ -62,7 +70,7 @@ BALANCE_STYLES
       <label>Playback speed<select id="rate">
         <option value="1">Normal</option><option value="0.5">Half speed</option><option value="0.25">Quarter speed</option>
       </select></label>
-      <p>Each move starts from standing. Use Pause to inspect a pose or Reset to stop.</p>
+      <p>These moves start from standing. Pause to inspect a pose or reset to stop.</p>
     </section>
     <section>
       <h2>Floor practice</h2>
@@ -81,7 +89,6 @@ BALANCE_STYLES
         <button data-key="q">Step left</button><button class="primary" data-key="w">Forward</button><button data-key="e">Step right</button>
         <button data-key="a">Turn left</button><button data-key="s">Back</button><button data-key="d">Turn right</button>
       </div>
-      <button id="stop">Stop</button>
       <p>Click to toggle. Hold W / S to walk, A / D to steer, Q / E to sidestep.</p>
       <label>Walk speed <output id="speedValue"></output><input id="speed" type="range" min="0.35" max="1.4" step="0.05" value="0.9"></label>
       <p id="cycle"></p>
@@ -97,11 +104,10 @@ BALANCE_STYLES
       <label>Impulse <output id="pushValue"></output><input id="push" type="range" min="4" max="70" step="1" value="32"></label>
       <button id="apply">Push chest</button>
       <label><input id="recover" type="checkbox" checked> Allow recovery steps</label>
-      <label>Floor friction <output id="frictionValue"></output><input id="friction" type="range" min="0" max="1" step="0.05" value="0.85"></label>
     </section>
     <section>
       <label><input id="guides" type="checkbox" checked> Show footprints and forces</label>
-      <p>White tracks mass. Gold marks pressure. Force lines apply during balance and walking. The muscle view shows shape, not measured activation.</p>
+      <p>White tracks mass. Gold marks pressure. Force lines show foot loads during balance, walking and running. Muscle shapes follow the pose.</p>
     </section>
   </aside>
   <footer>

@@ -1,6 +1,7 @@
 import { bounded, centroid } from '../physics/centroid.mjs';
 import { tumble } from '../physics/tumble.mjs';
 import { footPivot } from '../physics/support.mjs';
+import { runner } from './running.mjs';
 
 const smooth = phase => phase * phase * (3 - 2 * phase);
 const mix = (start, end, amount) => start + (end - start) * amount;
@@ -40,7 +41,8 @@ export function locomotion(body, hz = 240, fallSurface = null) {
     correction = null;
     reassess = 0;
     Object.assign(state, { active: true, fallen: false, fall: null, forward: 0, lateral: 0, turn: 0,
-      time: 0, steps: 0, catches: 0, phase: 0, stride: 0, pace: 0, mode: 'Standing', capture: {}, trail: [] });
+      time: 0, steps: 0, catches: 0, phase: 0, stride: 0, pace: 0, mode: 'Standing', capture: {}, trail: [],
+      running: null, jumpQueued: false, lostGrip: false });
     support.update(feet);
     support.distribute(mass.x, mass.z);
   }
@@ -284,6 +286,23 @@ export function locomotion(body, hz = 240, fallSurface = null) {
     Object.assign(state, { forward, turn, lateral });
     requested = true;
   }
+  function loseBalance(lostGrip = false) {
+    if (state.fallen) return;
+    state.fallen = true;
+    state.lostGrip = lostGrip;
+    state.mode = lostGrip ? 'Lost grip' : 'Fallen';
+    state.fall = tumble(mass, feet, scale, fallSurface?.(state));
+    state.running = null;
+    state.jumpQueued = false;
+    for (const foot of feet) foot.planted = false;
+    support.update([]);
+  }
+  function jump() {
+    if (state.fallen || state.forward <= 1.4 || state.running?.jumping || state.jumpQueued || state.running?.queued) return false;
+    if (state.running) state.running.queued = true;
+    else state.jumpQueued = true;
+    return true;
+  }
   function step() {
     state.time += dt;
     if (state.fall) {
@@ -291,6 +310,30 @@ export function locomotion(body, hz = 240, fallSurface = null) {
       state.mode = state.fall.time < 0.4 ? 'Bracing' : state.fall.time < 1.3 ? 'Landing' : 'Down';
       return;
     }
+    if (!state.running && state.forward > 1.4 && state.active && !queue[0]?.recovery && feet.every(foot => foot.planted)) {
+      queue.length = 0;
+      correction = null;
+      wait = elapsed = phase = 0;
+      state.running = runner(body, state);
+      state.running.queued = state.jumpQueued;
+      state.jumpQueued = false;
+    }
+    if (state.running) {
+      const result = state.running.advance();
+      if (result === 'slip' || result === 'fall' || !state.active) {
+        loseBalance(result === 'slip');
+      } else if (result === 'stop') {
+        state.running = null;
+        for (const foot of feet) foot.landing = 0;
+        pivot = sole(center());
+        support.update(feet);
+        support.distribute(mass.x, mass.z);
+        requested = true;
+        state.mode = 'Standing';
+      }
+      return;
+    }
+    if (state.forward <= 1.4) state.jumpQueued = false;
     const omega = Math.sqrt(state.gravity / height);
     const capture = state.capture;
     capture.x = mass.x + (mass.vx - tiltInertia * mass.wz / (kg * height)) / omega;
@@ -315,13 +358,9 @@ export function locomotion(body, hz = 240, fallSurface = null) {
     const distance = Math.hypot(mass.x - support.center.x, mass.z - support.center.z);
     const overreach = !queue.length && distance > 0.32 * scale;
     if (!state.active || overreach || distance > 0.55 * scale || Math.hypot(mass.pitch, mass.roll) > 0.8) {
-      state.fallen = true;
-      state.mode = 'Fallen';
-      state.fall = tumble(mass, feet, scale, fallSurface?.(state));
-      for (const foot of feet) foot.planted = false;
-      support.update(feet);
+      loseBalance();
     }
   }
   reset();
-  return Object.assign(state, { reset: () => reset(), standAt: reset, step, steer, push });
+  return Object.assign(state, { reset: () => reset(), standAt: reset, step, steer, push, loseBalance, jump });
 }

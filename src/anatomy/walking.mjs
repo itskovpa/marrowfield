@@ -86,7 +86,20 @@ export function walkingFrames(rig, state, cycle = null) {
   }
   const { body } = rig, { feet, stride, scale, phase } = state;
   const mass = state.fall?.origin ?? state.mass;
-  const motion = gait(phase, cycle);
+  const run = state.running;
+  const blend = run?.blend ?? 0;
+  const walkPhase = run ? run.entryPhase : phase;
+  const mix = (a, b) => a + (b - a) * blend;
+  const motion = blend === 1 ? [] : gait(walkPhase, cycle);
+  // CMU 02_03: elbows stay flexed, trunk leans forward and head pitch
+  // changes little while the pelvis and shoulders counter-rotate.
+  const swingAngle = run ? Math.cos(Math.PI * (phase - .07)) : 0;
+  if (run) {
+    const trunk = [.12 * swingAngle, .045 * swingAngle, -.16 * swingAngle, .17, -.03, .012 * swingAngle];
+    for (let i = 0; i < trunk.length; i++) motion[i] = mix(motion[i] ?? 0, trunk[i]);
+    motion[10] = mix(motion[10] ?? 0, .055 * swingAngle);
+    motion[11] = mix(motion[11] ?? 0, .02 * swingAngle);
+  }
   const speed = mass.vx * Math.sin(mass.yaw) + mass.vz * Math.cos(mass.yaw);
   const gain = stride * Math.min(1, state.pace + 0.13);
   const pelvisYaw = mass.yaw + motion[0] * gain;
@@ -96,7 +109,8 @@ export function walkingFrames(rig, state, cycle = null) {
   // Begin loading the knee before heel strike. Otherwise the hard leg reach
   // limit switches sides in a single frame and kicks the pelvis upward.
   const loading = Math.max(0, Math.min(1, (state.pace - 0.55) / 0.85));
-  root[1] -= stride * scale * 0.052 * loading * ((1 + Math.cos(phase * 2 * Math.PI)) / 2) ** 1.5;
+  const compression = .052 * loading * ((1 + Math.cos(walkPhase * 2 * Math.PI)) / 2) ** 1.5;
+  root[1] -= stride * scale * mix(compression, .024);
   const thigh = Math.hypot(...difference(body.knee, body.hip)), shin = Math.hypot(...difference(body.ankle, body.knee));
   const legs = feet.map((foot, index) => {
     const angle = foot.pitch, advance = body.ankle[1] * Math.sin(angle) +
@@ -107,7 +121,7 @@ export function walkingFrames(rig, state, cycle = null) {
     const squared = (ankle[0] - root[0] - socket[0]) ** 2 + (ankle[2] - root[2] - socket[2]) ** 2;
     const available = (thigh + shin - 0.002 * scale) ** 2 - squared;
     const ceiling = ankle[1] - socket[1] + Math.sqrt(Math.max(0.01 * scale ** 2, available));
-    root[1] = softMinimum(root[1], ceiling, 0.014 * scale * stride);
+    root[1] = softMinimum(root[1], ceiling, mix(.014, .05) * scale * stride);
     return { ...foot, ankle };
   });
   const lean = 0.026 + gain * (motion[3] - 0.026) + 0.016 * speed / scale;
@@ -121,20 +135,25 @@ export function walkingFrames(rig, state, cycle = null) {
   // Wrists pass one another earlier in a slow step. Sample ahead without
   // changing foot contact timing or driving the arms from instantaneous speed.
   const slow = Math.max(0, Math.min(1, (1.1 - state.pace) / 0.22));
-  const armMotion = gait(phase + 0.09 + 0.2 * slow, cycle);
+  const armMotion = blend === 1 ? null : gait(walkPhase + 0.09 + 0.2 * slow, cycle);
   const swing = gain * (1 - 0.5 * slow);
   for (const [index, side] of ['left', 'right'].entries()) {
-    const signal = armMotion[6 + 2 * index];
-    const bend = 0.24 + 0.78 * swing * (armMotion[7 + 2 * index] - 0.24);
+    const signal = armMotion?.[6 + 2 * index] ?? 0;
+    const bend = 0.24 + 0.78 * swing * ((armMotion?.[7 + 2 * index] ?? .24) - 0.24);
     // Project the recorded shoulder-to-wrist vector onto the sagittal plane.
     // Remove the forearm's contribution before rotating the upper arm.
-    const wrist = armMotion[12 + index];
+    const wrist = armMotion?.[12 + index];
     const reach = wrist == null ? signal : wrist + lean -
       Math.atan2(body.forearmM * Math.sin(bend), body.shoulder[1] - body.elbow[1] + body.forearmM * Math.cos(bend));
+    const raise = .02 + .06 * gain + Math.min(.6, Math.abs(mass.vx * Math.cos(mass.yaw) - mass.vz * Math.sin(mass.yaw)) * .7);
+    const counter = (index ? -1 : 1) * swingAngle;
+    const drive = stride * Math.min(1, .34 + speed / (3.4 * scale)), lift = run?.lift ?? 0;
     pose[side] = {
-      reach: -0.06 + swing * (reach + 0.06), bend,
-      raise: 0.02 + 0.06 * gain + Math.min(0.6, Math.abs(mass.vx * Math.cos(mass.yaw) - mass.vz * Math.sin(mass.yaw)) * 0.7),
-      turn: 1.18 + 0.18 * gain * signal, wrist: -0.08 * gain * signal, ...handShape(0.24 + 0.07 * gain * signal),
+      reach: -.06 + mix(swing * (reach + .06), drive * (-.29 + .55 * counter + .28 * lift)),
+      bend: mix(bend, .24 + drive * (1.39 + .25 * counter)),
+      raise: mix(raise, .02 + drive * (.115 + .12 * lift)), yaw: -.19 * blend * drive,
+      turn: 1.18 + mix(.18 * gain * signal, drive * (-.06 + .15 * counter)),
+      wrist: mix(-.08 * gain * signal, -.09 * drive), ...handShape(.24 + mix(.07 * gain * signal, .18 * drive)),
     };
   }
   const frames = poseRig(rig, pose);

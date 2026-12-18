@@ -7,6 +7,52 @@ import { recoveryController } from '../../src/motion/recovery.mjs';
 import { walkingView } from '../../src/render/walking.mjs';
 import { createStudio, mint, amber } from './studio.mjs';
 
+export function runningStory(recipe, traction) {
+  const rig = buildRig(buildBody(recipe.body)), studio = createStudio();
+  const stage = new OffscreenCanvas(1080, 1020), view = walkingView(stage, rig);
+  const state = recoveryController(rig);
+  Object.assign(view.camera, { guides: false, tilt: .13, zoom: 1.09 });
+  const cuts = traction ? [
+    [0, 0, .66, 1.29, 'Front flip', 'The feet grip the floor', 'at takeoff and landing.'],
+    [4, 0, .58, 1.29, 'No grip', 'Same attempt on a slick floor.', 'The feet slip before lift-off.'],
+    [8, 0, .79, 1.29, 'Slippery landing', 'Remove grip during flight.', 'The feet can’t brake on landing.'],
+  ] : [
+    [0, 0, 1, .95, 'Running start', 'The legs take turns pushing.', 'Both feet leave the ground.'],
+    [3, 1.9, .68, 1.38, 'Running jump', 'One longer push lifts the body.', 'The next stride carries on.'],
+    [6, 2.42, .25, 1.51, 'In flight', 'Forward speed holds steady', 'for 0.45 seconds in the air.'],
+    [9, 3.14, .72, .68, 'Back in stride', 'The leading knee bends', 'as the foot takes the load.'],
+  ];
+  let last, tick;
+  return time => {
+    const cut = cuts.findLast(([start]) => time >= start);
+    const [start, offset, rate, yaw, title, first, second] = cut;
+    const target = Math.round((offset + (time - start) * rate) * 240);
+    if (last !== cut || target < tick) {
+      state.reset();
+      state.friction = traction && start === 4 ? 0 : .85;
+      if (traction) state.practice('frontFlip');
+      else state.steer(2.7);
+      tick = 0;
+      last = cut;
+    }
+    while (tick < target) {
+      if (!traction && start && tick === 560) state.jump();
+      if (traction && start === 8 && state.aerial?.support === 'Airborne') state.friction = 0;
+      state.step();
+      tick++;
+    }
+    studio.begin();
+    view.camera.yaw = yaw;
+    view.render(state, 1080, 1020);
+    studio.context.drawImage(stage, 0, 348);
+    const accent = traction ? amber : mint;
+    const speed = Math.hypot(state.mass.vx, state.mass.vz).toFixed(2);
+    studio.text(traction ? 'Friction  ' + state.friction.toFixed(2) : speed + ' m/s', 86, 408, 41, accent);
+    studio.text(rate === 1 ? 'Real time' : 'Slow motion', 940, 408, 38, accent, 600, 'right');
+    return studio.finish(time, traction ? '31' : '30', title, [first, second], accent);
+  };
+}
+
 export function acrobaticsStory(recipe, flips) {
   const rig = buildRig(buildBody(recipe.body)), studio = createStudio();
   const canvas = new OffscreenCanvas(1080, 1020), view = walkingView(canvas, rig);

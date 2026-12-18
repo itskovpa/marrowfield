@@ -18,8 +18,9 @@ element('cycle').textContent = input.cycle ? 'Upper-body motion from CMU walk 02
 function steer() {
   const active = key => Number(held.has(key) || toggled.has(key));
   const stride = active('w') - active('s'), turn = active('a') - active('d'), step = active('q') - active('e');
-  const speed = Number(element('speed').value);
-  state.steer(stride * (stride < 0 ? Math.min(speed, 0.6) : speed), turn * 0.7, step * 0.22);
+  const speed = Number(element('speed').value), running = active('r');
+  state.steer(running ? 2.7 : stride * (stride < 0 ? Math.min(speed, 0.6) : speed), turn * 0.7, running ? 0 : step * 0.22);
+  element('run').setAttribute('aria-pressed', !!running);
   for (const button of controls) button.setAttribute('aria-pressed', !!active(button.dataset.key));
   dirty = true;
 }
@@ -28,9 +29,31 @@ function stop() {
   toggled.clear();
   steer();
 }
+function selectGait(key) {
+  if (key === 'r') {
+    for (const direction of ['w', 's', 'q', 'e']) toggled.delete(direction);
+  } else if (['w', 's', 'q', 'e'].includes(key)) toggled.delete('r');
+}
+function runAndJump() {
+  if (!held.has('r') && !toggled.has('r')) {
+    selectGait('r');
+    toggled.add('r');
+    steer();
+  }
+  state.jump();
+  if (paused) element('pause').click();
+}
+element('run').onclick = () => {
+  selectGait('r');
+  if (toggled.has('r')) toggled.delete('r');
+  else toggled.add('r');
+  steer();
+};
+element('bound').onclick = runAndJump;
 for (const button of controls) {
   button.onclick = () => {
     const key = button.dataset.key;
+    selectGait(key);
     toggled.delete(opposite[key]);
     if (toggled.has(key)) toggled.delete(key);
     else toggled.add(key);
@@ -58,7 +81,10 @@ window.addEventListener('keydown', event => {
     event.preventDefault();
     stop();
   }
-  if (!(key in opposite) || event.repeat || state.busy()) return;
+  if (event.repeat || state.busy()) return;
+  if (key === 'j') return runAndJump();
+  if (!(key in opposite) && key !== 'r') return;
+  selectGait(key);
   toggled.delete(key);
   toggled.delete(opposite[key]);
   held.add(key);
@@ -128,9 +154,15 @@ function draw() {
   element('loads').classList.toggle('empty', !total);
   const busy = state.busy();
   if (busy && (held.size || toggled.size)) stop();
-  for (const control of [...controls, ...moves, element('apply'), element('lower'), element('exercise'), element('stop')]) {
+  for (const control of [...controls, ...moves, element('run'), element('apply'), element('lower'), element('exercise'), element('stop')]) {
     control.disabled = busy;
   }
+  element('bound').disabled = !!(busy || state.jumpQueued || state.running?.queued || state.running?.jumping);
+  const grip = state.lostGrip ? 'Lost grip. Get up or reset to try again.' :
+    state.friction === 0 ? 'No grip. The floor can only push upward.' :
+    state.running?.slip > .001 || state.aerial?.slip > .001 ? 'Sliding on the floor.' : '';
+  element('grip').hidden = !grip;
+  if (element('grip').textContent !== grip) element('grip').textContent = grip;
   for (const button of moves) button.classList.toggle('playing', state.aerial?.name === button.dataset.move);
   element('rise').disabled = !state.getUpReady();
   element('status').textContent = state.mode;
@@ -145,7 +177,7 @@ function draw() {
   element('steps').textContent = state.steps;
   element('cost').textContent = cost.toFixed(2) + ' ms/tick';
   element('support').textContent = state.aerial?.support ?? (state.actionFrames ? 'Playback' : state.fallen ? 'Body' :
-    !total ? 'None' : percent === 100 ? 'Left' : percent === 0 ? 'Right' : 'Both');
+    state.running?.airborne ? 'Airborne' : !total ? 'None' : percent === 100 ? 'Left' : percent === 0 ? 'Right' : 'Both');
   render(state, canvas.clientWidth, canvas.clientHeight, Math.min(1.5, devicePixelRatio));
 }
 new ResizeObserver(() => dirty = true).observe(canvas);

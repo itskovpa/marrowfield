@@ -9,6 +9,7 @@ import { aerialMotion } from './aerial.mjs';
 import { maneuvers } from './acrobatics.mjs';
 import { bodyCenter } from '../physics/flight.mjs';
 import { footPivot } from '../physics/support.mjs';
+import { contactPlan, followPlan } from '../physics/traction.mjs';
 
 const down = { squat: 'Squatting', kneel: 'Kneeling', front: 'Face down', back: 'On back', side: 'On side', lie: 'Lying down' };
 const up = { squat: 'Rising', kneel: 'Rising from knee', front: 'Pushing up', back: 'Sitting up', side: 'Rolling up', lie: 'Sitting up' };
@@ -143,22 +144,46 @@ export function recoveryController(rig, cycle = null, clips = {}, hz = 240) {
     const world = rotate([0, 1, 0], yaw);
     world[3] = (left.x + right.x) / 2;
     world[11] = (left.z + right.z) / 2;
-    const [x, , z] = transform(world, motion.landing);
+    const origin = world.slice();
     // The walking controller uses a single fixed-height proxy. Blend the
     // offset to the segment estimate while the character is still grounded.
     const rest = bodyCenter(body, motion.sample(0).frames);
     const bias = [neutral.mass.x - rest[0], neutral.mass.y - rest[1], neutral.mass.z - rest[2]];
+    const base = [neutral.mass.x, neutral.mass.y, neutral.mass.z];
+    const plan = contactPlan(motion,
+      t => transform(origin, bodyCenter(body, motion.sample(t).frames)), state.gravity,
+      transform(origin, base), transform(origin, base.map((v, i) => v + motion.landing[i])));
+    const landing = [0, 0, yaw];
     state.aerial = { name, progress: 0, focus: 0, support: 'Both feet' };
     state.support.update([]);
-    action = { elapsed: 0, total: motion.duration, rising: true, landing: [x, z, yaw],
+    action = { elapsed: 0, total: motion.duration, rising: true, landing,
       sample(time) {
         const { frames, support, phase } = motion.sample(time);
         const remaining = Math.min(time, motion.duration - time);
         const blend = 1 - ease(remaining / .22);
         const center = bodyCenter(body, frames);
         for (let i = 0; i < 3; i++) center[i] += bias[i] * blend;
-        const [x, y, z] = transform(world, center);
-        Object.assign(mass, { vx: (x - mass.x) / dt, vy: (y - mass.y) / dt, vz: (z - mass.z) / dt, x, y, z });
+        mass.vy = (center[1] - mass.y) / dt;
+        mass.y = center[1];
+        if (time > 0) {
+          const end = Math.min(time, motion.duration), span = end - (time - dt);
+          const slip = followPlan(plan, mass, end, span, state.friction);
+          const error = Math.hypot(slip.dx, slip.dz);
+          const speedError = Math.hypot(slip.vx, slip.vz);
+          state.aerial.contact = slip;
+          state.aerial.slip = error;
+          world[3] = origin[3] + slip.dx;
+          world[11] = origin[11] + slip.dz;
+          const leaving = motion.takeoff && time >= motion.takeoff && time - dt < motion.takeoff;
+          // A foot sliding beyond the support patch, or an unmet launch
+          // velocity, invalidates the motion. Preserve momentum on failure.
+          action.failed = (support !== 'Airborne' && error > .075 * body.scale) ||
+            (leaving && (error > .045 * body.scale || speedError > .12 * body.scale)) ||
+            (end === motion.duration && speedError > 1e-5);
+          const target = transform(world, motion.landing);
+          landing[0] = target[0];
+          landing[1] = target[2];
+        }
         state.mode = phase;
         state.aerial.support = support;
         for (const [index, foot] of state.feet.entries()) {
@@ -176,7 +201,7 @@ export function recoveryController(rig, cycle = null, clips = {}, hz = 240) {
         return frames;
       } };
     action.current = action.sample(0);
-    mass.vx = mass.vy = mass.vz = 0;
+    mass.vy = 0;
     state.actionFrames = () => {
       const frames = {};
       for (const [key, frame] of Object.entries(action.current)) frames[key] = compose(world, frame);
@@ -185,6 +210,7 @@ export function recoveryController(rig, cycle = null, clips = {}, hz = 240) {
   }
 
   function practice(name) {
+    if (name === 'jump' && state.forward > 1.4) return state.jump();
     if (name !== 'rise' && !Object.hasOwn(down, name) && !Object.hasOwn(maneuvers, name)) {
       throw new RangeError('Unknown practice action');
     }
@@ -218,6 +244,11 @@ export function recoveryController(rig, cycle = null, clips = {}, hz = 240) {
     if (held) return;
     action.elapsed += dt;
     action.current = action.sample(action.elapsed);
+    if (action.failed) {
+      state.loseBalance(true);
+      clear();
+      return;
+    }
     if (!state.aerial) {
       const row = action.current;
       mass.x = row[0];

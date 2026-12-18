@@ -20,6 +20,7 @@ run('tools/walking');
 run('tools/gait');
 run('tools/recovery');
 run('tools/acrobatics');
+run('tools/running');
 run('tools/hands');
 run('tools/musculature', ...(full ? ['--full'] : []));
 run('tools/enclosure', '--hands', ...(full ? ['--full'] : ['--sweep', '--detail']));
