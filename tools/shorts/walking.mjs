@@ -7,6 +7,50 @@ import { recoveryController } from '../../src/motion/recovery.mjs';
 import { walkingView } from '../../src/render/walking.mjs';
 import { createStudio, mint, amber } from './studio.mjs';
 
+export function feedbackStory(recipe) {
+  const rig = buildRig(buildBody(recipe.body)), studio = createStudio();
+  const stage = new OffscreenCanvas(1080, 1020), view = walkingView(stage, rig);
+  const state = recoveryController(rig);
+  const cuts = [
+    ['Hand speed', 'Watch the hand accelerate', 'as the arm swings forward.'],
+    ['Foot speed', 'The foot slows at contact', 'while the body moves ahead.'],
+    ['Side push', 'Too late to stop the drift.', 'The runner loses balance.'],
+    ['Same push', 'Let the body drift sideways.', 'Adjust the next step.'],
+  ];
+  let shot, tick;
+  return time => {
+    const index = Math.floor(time / 3), phase = time % 3;
+    const target = Math.round([520, 670, 491, 491][index] + phase * [94, 58, 120, 120][index]);
+    if (shot !== index || target < tick) {
+      state.reset();
+      state.adaptive = index !== 2;
+      state.steer(index === 1 ? 5 : 2.7);
+      shot = index;
+      tick = 0;
+    }
+    while (tick < target) {
+      if (index >= 2 && tick === 558) state.push(20, 0);
+      state.step();
+      tick++;
+    }
+    studio.begin();
+    const part = ['left:hand', 'left:foot'][index];
+    Object.assign(view.camera, { part, guides: false, tilt: index >= 2 ? .38 : .18,
+      yaw: [1.12, 1.4, .45, .45][index] });
+    view.render(state, 1080, 1020);
+    studio.context.drawImage(stage, 0, 348);
+    const speed = Math.hypot(state.mass.vx, state.mass.vz).toFixed(2) + ' m/s';
+    const tracked = state.momentum.parts.find(p => p.name === part);
+    const label = tracked ? 'Body  ' + speed : index === 3 ? 'Feedback on' : 'Feedback off';
+    const value = tracked ? Math.hypot(...tracked.velocity).toFixed(2) + ' m/s' :
+      tick > 558 ? 'Push  20 N·s' : 'Before push';
+    studio.text(label, 86, 408, 41, amber);
+    studio.text(value, 940, 408, 41, mint, 600, 'right');
+    const [title, ...lines] = cuts[index];
+    return studio.finish(time, '33', title, lines, mint);
+  };
+}
+
 export function iceStory(recipe) {
   const rig = buildRig(buildBody(recipe.body)), studio = createStudio();
   const stage = new OffscreenCanvas(1080, 1020), view = walkingView(stage, rig);

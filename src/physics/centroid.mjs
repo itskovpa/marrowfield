@@ -1,4 +1,5 @@
 import { soleSupport } from './support.mjs';
+import { angularVelocity } from './segments.mjs';
 
 export const bounded = (value, low, high) => Math.min(high, Math.max(low, value));
 
@@ -13,12 +14,14 @@ export function centroid(body) {
   }
   reset();
 
-  function push(acrossNs, forwardNs, above = 0.27 * scale, offsetX = 0, offsetZ = 0) {
+  function push(acrossNs, forwardNs, above = 0.27 * scale, offsetX = 0, offsetZ = 0, inertia) {
     mass.vx += acrossNs / kg;
     mass.vz += forwardNs / kg;
-    mass.wx += forwardNs * above / tiltInertia;
-    mass.wz -= acrossNs * above / tiltInertia;
-    mass.wy += (offsetZ * acrossNs - offsetX * forwardNs) / yawInertia;
+    const x = forwardNs * above, y = offsetZ * acrossNs - offsetX * forwardNs, z = -acrossNs * above;
+    const dw = inertia ? angularVelocity(inertia, x, y, z) : [x / tiltInertia, y / yawInertia, z / tiltInertia];
+    mass.wx += dw[0];
+    mass.wy += dw[1];
+    mass.wz += dw[2];
   }
 
   function advance(dt, gravity, friction, command) {

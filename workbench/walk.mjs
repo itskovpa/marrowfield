@@ -12,12 +12,27 @@ const controls = [...element('drive').children];
 const moves = [...element('acrobatics').children];
 const held = new Set(), toggled = new Set();
 const metrics = stepMetrics();
+const trialHint = element('trialStatus').textContent;
+let trialTick = null;
+function cancelTrial() {
+  trialTick = null;
+  element('trialStatus').textContent = trialHint;
+}
+const labels = { pelvis: 'Pelvis', chest: 'Trunk', head: 'Head', thigh: 'thigh', shin: 'shin', foot: 'foot',
+  humerus: 'upper arm', ulna: 'forearm', hand: 'hand' };
+for (const part of state.momentum.parts) {
+  const [side, bone] = part.name.split(':');
+  element('part').add(new Option(bone ? (side === 'left' ? 'Left ' : 'Right ') + labels[bone] : labels[side], part.name));
+}
+element('part').onchange = event => camera.part = event.target.value;
+element('adaptive').onchange = event => state.adaptive = event.target.checked;
 const opposite = { w: 's', s: 'w', q: 'e', e: 'q', a: 'd', d: 'a' };
 let paused = false, dirty = true, distance = 0, cost = 0, pending = 0;
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 element('cycle').textContent = input.cycle ? 'Upper-body motion from CMU walk 02_01.' : 'Procedural gait. No cached walk recording.';
 
 function steer() {
+  if (trialTick !== null) cancelTrial();
   const active = key => Number(held.has(key) || toggled.has(key));
   const stride = active('w') - active('s'), turn = active('a') - active('d'), step = active('q') - active('e');
   const speed = Number(element('speed').value), running = active('r');
@@ -38,6 +53,7 @@ function selectGait(key) {
   } else if (['w', 's', 'q', 'e'].includes(key)) toggled.delete('r');
 }
 function runAndJump() {
+  cancelTrial();
   if (!held.has('r') && !toggled.has('r')) {
     selectGait('r');
     toggled.add('r');
@@ -105,6 +121,7 @@ element('pause').onclick = () => {
   element('pause').textContent = paused ? 'Resume' : 'Pause';
 };
 element('reset').onclick = () => {
+  cancelTrial();
   stop();
   if (paused) element('pause').click();
   distance = pending = 0;
@@ -116,6 +133,7 @@ element('guides').onchange = event => camera.guides = event.target.checked;
 element('layer').onchange = event => camera.mode = event.target.value;
 element('apply').onclick = () => {
   if (state.fallen) return;
+  cancelTrial();
   const angle = state.mass.yaw + Number(element('direction').value) * Math.PI / 180;
   const impulse = Number(element('push').value);
   state.push(impulse * Math.sin(angle), impulse * Math.cos(angle));
@@ -127,6 +145,7 @@ for (const [id, unit] of [['speed', ' m/s'], ['runSpeed', ' m/s'], ['push', ' N�
     element(id + 'Value').textContent = slider.value + unit;
     if (id === 'speed' || id === 'runSpeed') steer();
     if (id === 'friction') {
+      cancelTrial();
       state.friction = Number(slider.value);
       state.runBlocked = false;
       dirty = true;
@@ -134,6 +153,17 @@ for (const [id, unit] of [['speed', ' m/s'], ['runSpeed', ' m/s'], ['push', ' N�
   };
   slider.oninput();
 }
+element('trial').onclick = () => {
+  element('reset').click();
+  for (const [id, value] of [['friction', .85], ['runSpeed', 2.7]]) {
+    element(id).value = value;
+    element(id).oninput();
+  }
+  toggled.add('r');
+  steer();
+  trialTick = 0;
+  element('trialStatus').textContent = 'Running up to a 20 N·s push just before toe-off.';
+};
 let orbit;
 canvas.onpointerdown = event => {
   canvas.setPointerCapture(event.pointerId);
@@ -187,6 +217,16 @@ function draw() {
   element('average').textContent = cadence ? speed.toFixed(2) + ' m/s' : '—';
   element('cadence').textContent = cadence ? Math.round(cadence) + ' / min' : '—';
   element('contact').textContent = contact ? Math.round(1000 * contact) + ' ms' : '—';
+  const feedback = state.running?.feedback;
+  element('adjustment').textContent = !state.adaptive ? 'Running feedback off. Friction limits still apply.' :
+    feedback ? 'Swing foot shift ' + Math.round(feedback.offset * 1000) + ' mm · Grip used ' +
+      (state.running.airborne ? '—' : Math.round(feedback.effort * 100) + '%') :
+      'Adjust foot placement and effort for pushes and grip.';
+  const tracked = state.momentum.parts.find(p => p.name === camera.part) ?? state.momentum;
+  const playback = state.actionFrames && !state.aerial;
+  element('kg').textContent = tracked.kg.toFixed(2) + ' kg';
+  element('linear').textContent = playback ? '—' : Math.hypot(...tracked.linear).toFixed(2) + ' kg·m/s';
+  element('angular').textContent = playback ? '—' : Math.hypot(...tracked.angular).toFixed(2) + ' kg·m²/s';
   element('distance').textContent = distance.toFixed(1) + ' m';
   element('steps').textContent = state.steps;
   element('cost').textContent = cost.toFixed(2) + ' ms/tick';
@@ -204,7 +244,15 @@ function animate(now) {
   const start = performance.now();
   let ticks = 0;
   while (pending >= state.dt) {
+    if (trialTick === 558) {
+      state.push(20, 0);
+      element('trialStatus').textContent = '20 N·s push to the left. Watch the next landing.';
+    }
     state.step();
+    if (trialTick !== null && (state.fallen || ++trialTick === 798)) {
+      element('trialStatus').textContent = state.fallen ? 'Lost balance after the push.' : 'Still running one second after the push.';
+      trialTick = null;
+    }
     metrics.sample(state);
     if (!state.fallen && !state.actionFrames) distance += Math.hypot(state.mass.vx, state.mass.vz) * state.dt;
     pending -= state.dt;

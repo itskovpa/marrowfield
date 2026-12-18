@@ -2,6 +2,7 @@ import { bounded } from '../physics/centroid.mjs';
 import { footPivot } from '../physics/support.mjs';
 import { traction } from '../physics/traction.mjs';
 import { ease } from './brace.mjs';
+import { stepFeedback } from './feedback.mjs';
 
 const mix = (a, b, t) => a + (b - a) * t;
 const side = index => index ? -1 : 1;
@@ -16,24 +17,28 @@ export function runner(body, state) {
   let slipX, slipZ, swing, heel, entry, settling = false;
   let incoming = false;
   const speed = () => Math.hypot(mass.vx, mass.vz);
-  const run = { queued: false, jumping: false, airborne: false, lift: 0, slip: 0,
+  const feedback = stepFeedback(state);
+  let driftX, driftZ;
+  const run = { feedback, queued: false, jumping: false, airborne: false, lift: 0, slip: 0,
     blend: 0, entryPhase: state.phase };
   function local(foot) {
     const x = foot.x - mass.x, z = foot.z - mass.z;
     return { x: x * Math.cos(mass.yaw) - z * Math.sin(mass.yaw),
       z: x * Math.sin(mass.yaw) + z * Math.cos(mass.yaw), y: foot.y, pitch: foot.pitch };
   }
-  function place(foot, x, z, y, angle) {
-    const sine = Math.sin(mass.yaw), cosine = Math.cos(mass.yaw);
-    foot.x = mass.x + x * cosine + z * sine;
-    foot.z = mass.z - x * sine + z * cosine;
-    foot.yaw = mass.yaw;
+  function place(foot, x, z, y, angle, origin = mass) {
+    const sine = Math.sin(origin.yaw), cosine = Math.cos(origin.yaw);
+    foot.x = origin.x + x * cosine + z * sine;
+    foot.z = origin.z - x * sine + z * cosine;
+    foot.yaw = origin.yaw;
     foot.pitch = angle;
     foot.rock = 0;
     foot.planted = false;
     foot.y = Math.max(y, footPivot(body, angle) * Math.sin(angle));
   }
   function begin(index) {
+    feedback.touchdown();
+    driftX = driftZ = 0;
     stance = index;
     frame = 0;
     const drive = state.runRequested;
@@ -43,7 +48,7 @@ export function runner(body, state) {
     run.jumping = leap;
     run.airborne = false;
     const v = speed(), desired = drive ? Math.min(8, state.forward) * scale : 0;
-    const change = bounded(desired - v, -1.08 * scale, .93 * scale);
+    const change = bounded(desired - v, -1.08 * scale, .93 * scale) * (.3 + .7 * feedback.reserve);
     const endSpeed = closing ? 0 : v + change;
     // Keep the distance travelled over a planted foot within leg reach.
     // Replan only on touchdown so a speed edit cannot retime a live jump.
@@ -56,7 +61,7 @@ export function runner(body, state) {
     startYaw = mass.yaw;
     // At sprint speeds widen the turning circle instead of demanding the
     // same heading change and acceleration on a much shorter contact.
-    const maxTurn = 3.4 / pace;
+    const maxTurn = 3.4 / pace * feedback.reserve;
     yaw = startYaw + (drive ? bounded(state.turn, -maxTurn, maxTurn) * (duration + air) * dt : 0);
     start = { x: mass.vx, z: mass.vz, vy: mass.vy, y: mass.y, pitch: feet[index].pitch };
     target = { x: Math.sin(yaw) * endSpeed, z: Math.cos(yaw) * endSpeed,
@@ -84,11 +89,20 @@ export function runner(body, state) {
   // Compare a lower bound on that cost with the remaining normal impulse
   // per kg. Re-evaluate during loading so a surface change cancels a jump.
   function canFinishStance() {
-    const cost = progress < .5
+    let cost = progress < .5
       ? Math.hypot(midX - mass.vx, midZ - mass.vz) + releaseCost
-      : Math.hypot(target.x - mass.vx, target.z - mass.vz);
+      : Math.hypot(target.x + driftX - mass.vx, target.z + driftZ - mass.vz);
     const normal = state.gravity * (duration - frame) * dt + target.vy - mass.vy;
-    return cost <= state.friction * Math.max(0, normal) + 1e-10 * scale;
+    const budget = state.friction * Math.max(0, normal) + 1e-10 * scale;
+    if (cost > budget && state.adaptive && !closing && progress >= .5 && run.lateralPush) {
+      // Preserve the disturbance through release when the remaining grip
+      // cannot cancel it. Still require the full planned propulsion.
+      driftX += run.lateralPush * Math.cos(startYaw);
+      driftZ -= run.lateralPush * Math.sin(startYaw);
+      cost = Math.hypot(target.x + driftX - mass.vx, target.z + driftZ - mass.vz);
+    }
+    run.lateralPush = 0;
+    return state.friction > 0 && cost <= budget;
   }
 
   // A cubic height curve between touchdown and toe-off gives a linear
@@ -107,7 +121,8 @@ export function runner(body, state) {
     const drive = mix(ease(progress), progress, loading);
     const dx = mix(start.x, target.x, drive) - brakeX * braking - vx;
     const dz = mix(start.z, target.z, drive) - brakeZ * braking - vz;
-    const grip = traction(mass, dx, dz, normal * dt, state.friction);
+    const grip = traction(mass, dx + driftX, dz + driftZ, normal * dt, state.friction);
+    feedback.load(Math.hypot(mass.vx - vx, mass.vz - vz), normal * dt, vx + dx, vz + dz);
     mass.x += (vx + mass.vx) * .5 * dt;
     mass.z += (vz + mass.vz) * .5 * dt;
     mass.y += (mass.vy + .5 * (normal - g) * dt - slope * dt * dt / 12) * dt;
@@ -115,11 +130,15 @@ export function runner(body, state) {
     mass.yaw += (yaw - startYaw) * (ease(u) - ease(u - 1 / duration)) * grip;
     // A reduced upright controller for residual tilt and small chest pushes.
     // Apply restoring torques only in stance. Let large pushes enter tumble.
-    mass.wx -= (110 * mass.pitch + 18 * mass.wx) * dt;
-    mass.wz -= (110 * mass.roll + 18 * mass.wz) * dt;
+    const moment = feedback.supportMoment(normal, u, startYaw);
+    const inertia = state.momentum?.inertia;
+    mass.wx += (moment * Math.sin(startYaw) / (inertia?.[0] ?? dynamics.tiltInertia)
+      - 110 * mass.pitch - 18 * mass.wx) * dt;
+    mass.wz += (moment * Math.cos(startYaw) / (inertia?.[8] ?? dynamics.tiltInertia)
+      - 110 * mass.roll - 18 * mass.wz) * dt;
     mass.wy *= Math.exp(-18 * grip * dt);
     const foot = feet[stance];
-    const sx = mass.vx - vx - dx, sz = mass.vz - vz - dz;
+    const sx = mass.vx - vx - dx - driftX, sz = mass.vz - vz - dz - driftZ;
     foot.x += sx * dt;
     foot.z += sz * dt;
     slipX += sx * dt;
@@ -153,8 +172,8 @@ export function runner(body, state) {
     support.update([]);
   }
 
-  function legs(u, f) {
-    const other = feet[1 - stance], sign = -side(stance);
+  function legs(u, f, output = feet, origin = mass) {
+    const other = output[1 - stance], sign = -side(stance);
     const weight = bounded(speed() / (2.65 * scale), 0, 1);
     const width = (.094 - .037 * weight) * scale;
     if (closing) {
@@ -171,7 +190,7 @@ export function runner(body, state) {
     const landHeight = footPivot(body, -1) * Math.sin(finalPitch);
     const advance = ease(u);
     const arch = Math.sin(Math.PI * u) ** 2;
-    let x = mix(swing.x, sign * width, advance);
+    const x = mix(swing.x, sign * width + feedback.offset, advance);
     let z = mix(swing.z, reach * scale, advance) - .055 * scale * weight * arch;
     let y = mix(swing.y, lift * scale, advance) + .094 * scale * arch;
     // Let the knee rise into the leap instead of stopping at toe-off.
@@ -189,7 +208,7 @@ export function runner(body, state) {
       const rise = .5 * state.gravity * (air * dt) ** 2 * f * (1 - f);
       const sprint = bounded(speed() / scale - 3.5, 0, 4.5);
       y = mix(y, landHeight, t) + rise + ((leap ? .055 : 0) + .018 * sprint) * scale * kick ** 2;
-      const rear = feet[stance];
+      const rear = output[stance];
       const heelUp = leap ? .38 : .315;
       const back = -.56 * scale * weight;
       const h = ease(f);
@@ -197,9 +216,22 @@ export function runner(body, state) {
       const roll = leap ? retract + 1.8 * sprint : 2;
       place(rear, mix(heel.x, -sign * width, h), mix(heel.z, back, h) - f * (1 - f) ** roll * stride,
         mix(heel.y, heelUp * scale, h) + rise * (1 - .18 * (1 - f) ** 5) + .02 * scale * kick * (1 - f),
-        mix(heel.pitch, 1.33, h) + 1.45 * release);
+        mix(heel.pitch, 1.33, h) + 1.45 * release, origin);
     }
-    place(other, x, z, y, angle);
+    place(other, x, z, y, angle, origin);
+  }
+
+  // Predict relative joint motion without advancing live contacts or time.
+  function flightPose(tick) {
+    const t = tick * dt, f = tick / air;
+    const origin = { ...mass, x: mass.x + t * mass.vx, z: mass.z + t * mass.vz,
+      y: mass.y + t * (mass.vy - .5 * state.gravity * t), yaw: mass.yaw + t * mass.wy,
+      pitch: mass.pitch + t * mass.wx, roll: mass.roll + t * mass.wz };
+    const output = [{}, {}];
+    legs(1, f, output, origin);
+    return { ...state, mass: origin, feet: output, segmentFrames: null,
+      phase: state.phase + (leap ? .47 : .33) * f,
+      running: { ...run, airborne: true, lift: leap ? Math.sin(Math.PI * f) ** 2 : 0 } };
   }
 
   function advance() {
@@ -219,9 +251,13 @@ export function runner(body, state) {
       begin(1 - stance);
     }
     if (frame < duration && !canFinishStance()) return 'unsupported';
+    if (!closing && (frame < duration || run.disturbed)) feedback.sense((duration + air - frame) * dt, -side(stance));
     frame++;
     const u = Math.min(1, frame / duration), f = frame > duration ? (frame - duration) / air : 0;
     run.airborne = f > 0;
+    run.airTick = frame - duration;
+    run.airTicks = air;
+    if (!f) run.disturbed = false;
     if (f) float();
     else pushOff(u);
     mass.pitch += mass.wx * dt;
@@ -241,5 +277,10 @@ export function runner(body, state) {
     if (Math.hypot(mass.wx, mass.wz) > 1 || Math.hypot(mass.pitch, mass.roll) > .5) return 'fall';
   }
   startRun();
-  return Object.assign(run, { advance });
+  function perturb(across, forward) {
+    if (frame >= duration) run.disturbed = true;
+    else run.lateralPush = (run.lateralPush ?? 0) +
+      (across * Math.cos(startYaw) - forward * Math.sin(startYaw)) / dynamics.kg;
+  }
+  return Object.assign(run, { advance, flightPose, perturb });
 }

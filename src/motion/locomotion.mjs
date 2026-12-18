@@ -22,7 +22,7 @@ export function locomotion(body, hz = 240, fallSurface = null) {
   const dt = 1 / hz, scale = body.scale, half = 0.094 * scale, lead = 0.032 * scale;
   const feet = [{}, {}], queue = [], command = {};
   const state = { dynamics, feet, dt, scale, mass, support, gravity: 9.81, friction: 0.85,
-    forward: 0, lateral: 0, turn: 0, active: true, recover: true };
+    forward: 0, lateral: 0, turn: 0, active: true, recover: true, adaptive: true };
   const center = () => midpoint(feet[0], feet[1]);
   const sole = foot => offset(foot, 0, lead);
   let next, wait, elapsed, phase, pivot, requested, settling, correction, reassess;
@@ -267,7 +267,8 @@ export function locomotion(body, hz = 240, fallSurface = null) {
   }
 
   function push(across, forward, above = 0.27 * scale) {
-    dynamics.push(across, forward, above);
+    dynamics.push(across, forward, above, 0, 0, state.momentum?.inertia);
+    state.running?.perturb(across, forward);
     const step = queue[0];
     if (!step || wait || step.recovery || !state.recover || step.duration - elapsed < 0.08) return;
     const omega = Math.sqrt(state.gravity / height);

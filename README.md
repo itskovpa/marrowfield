@@ -10,6 +10,8 @@ Run `node tools/workbench.mjs` and open `out/walk.html`. Hold W to walk, A or D 
 
 Hold **R** to run, steer with **A/D** and press **J** to jump in stride. Adjust walking (0.1–2.2 m/s) and running (1.5–8 m/s) independently. Compare step speed, cadence and contact time at the same target. **Running jump** also takes a run-up from rest. [Running and jumping](docs/walking.md#running-and-jumping) share a horizontal traction limit with the acrobatics controller.
 
+Try **Replay side push** twice, toggling **Adaptive running** between runs. Under **Momentum**, track a hand, foot or the whole body. The [movement control notes](docs/movement-control.md) connect human balance studies and robot controllers to the 15-segment model and its limits.
+
 Under **Jumps & acrobatics**, jump from both feet, hop on either foot, kick up into a handstand or try a front or back somersault. Select quarter speed to inspect the tuck and landing. Try a flip with floor friction at 0.85, reset, then repeat at zero. Watch for a slip before takeoff. [All six moves](docs/walking.md#jumps-and-acrobatics) work offline without motion files.
 
 Run `node tools/gait.mjs --download` once for the [recorded gait comparison](docs/walking.md#gait-comparison). Rebuild the workbench to include the CMU walk cycle. The six comparison takes stay offline and out of the game.

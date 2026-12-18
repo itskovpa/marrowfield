@@ -21,6 +21,10 @@ BALANCE_STYLES
     #pace { display: flex; justify-content: space-between; gap: 5px; font-size: 12px; color: var(--subtle); }
     #pace strong { display: block; color: var(--text); font-size: 14px; font-weight: 550; margin-top: 4px; }
     #pace, #momentum, label output { font-variant-numeric: tabular-nums; }
+    #momentum { display: grid; gap: 8px; }
+    #momentum div { display: flex; justify-content: space-between; gap: 6px; font-size: 13px; }
+    #momentum output { color: var(--mint); }
+    #part { max-width: 62%; }
     button:disabled, select:disabled { opacity: .56; cursor: default; }
     #rise:enabled { color: var(--mint); border-color: var(--mint); }
     #acrobatics button { min-height: 38px; }
@@ -72,7 +76,21 @@ BALANCE_STYLES
       </div>
       <label>Floor friction <output id="frictionValue"></output><input id="friction" type="range" min="0" max="1" step="0.05" value="0.85"></label>
       <p id="grip" role="status"></p>
+      <label><input id="adaptive" type="checkbox" checked> Adaptive running</label>
+      <p id="adjustment"></p>
+      <button id="trial">Replay side push</button>
+      <p id="trialStatus" role="status">Reset to 2.7 m/s and 0.85 friction. Compare the same 20 N·s push with feedback on and off.</p>
       <p>Click to toggle or hold W / S to walk, R to run, A / D to steer and Q / E to sidestep. Press J for a running jump.</p>
+    </section>
+    <section>
+      <h2>Momentum</h2>
+      <label>Track<select id="part"><option value="">Whole body</option></select></label>
+      <div id="momentum">
+        <div>Mass<output id="kg"></output></div>
+        <div>Linear<output id="linear"></output></div>
+        <div>Angular<output id="angular"></output></div>
+      </div>
+      <p>Magnitudes in world space. Angular momentum includes spin and motion around the whole body’s center. The mint arrow shows the selected part’s velocity.</p>
     </section>
     <section>
       <h2>Jumps &amp; acrobatics</h2>

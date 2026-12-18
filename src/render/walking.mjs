@@ -121,8 +121,23 @@ export function walkingView(canvas, rig, cycle) {
       frames, 0, camera.mode);
     raster.finish();
     context.drawImage(layer, 0, 0, width, height);
+    if (camera.part && (!state.actionFrames || state.aerial)) {
+      const part = state.momentum.parts.find(p => p.name === camera.part);
+      const a = project(...part.position);
+      const b = project(...part.position.map((x, i) => x + part.velocity[i] * .06));
+      const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      path([a, b], '#102a28', 5);
+      path([a, b], '#85e4cd', 2.5);
+      if (Math.hypot(b[1] - a[1], b[0] - a[0]) > 10) {
+        const head = t => [b[0] - 9 * Math.cos(angle + t), b[1] - 9 * Math.sin(angle + t)];
+        path([head(.5), b, head(-.5)], '#85e4cd', 2.5);
+      }
+      dot(a, 6, '#102a28');
+      dot(a, 4, '#85e4cd');
+    }
     if (!camera.guides || state.fallen || state.actionFrames) return;
-    const center = project(mass.x, mass.y, mass.z), base = project(mass.x, 0, mass.z);
+    const [x, y, z] = state.momentum?.center ?? [mass.x, mass.y, mass.z];
+    const center = project(x, y, z), base = project(x, 0, z);
     context.setLineDash([4, 5]);
     path([center, base], '#edf8ebcc', 1.4);
     context.setLineDash([]);

@@ -1,26 +1,14 @@
 import { transform } from '../geometry/frame.mjs';
+import { segmentLayout } from './segments.mjs';
 
 // Reduced segment mass fractions, symmetric about the midline. Endpoints
 // are in the posed rig's metre frame. The weights sum to one.
 export function bodyCenter(body, frames, points) {
-  const { scale, hip, knee, ankle, forearmM, shoulder, elbow } = body;
   const center = [0, 0, 0];
-  function add(frame, point, weight) {
-    const p = transform(frame, point);
+  for (const { name, center: point, fraction: weight } of segmentLayout(body)) {
+    const p = transform(frames[name], point);
     if (points) points.push([p[1], p[2], weight]);
     for (let i = 0; i < 3; i++) center[i] += weight * p[i];
-  }
-  add(frames.pelvis, [0, hip[1] + .06 * scale, 0], .16);
-  add(frames.chest, [0, 1.26 * scale, .014 * scale], .34);
-  add(frames.head, [0, 1.64 * scale, .028 * scale], .08);
-  const mid = (a, b) => a.map((v, i) => (v + b[i]) / 2);
-  for (const key of ['left:', 'right:']) {
-    add(frames[key + 'thigh'], mid(hip, knee), .10);
-    add(frames[key + 'shin'], mid(knee, ankle), .046);
-    add(frames[key + 'foot'], [ankle[0], .04 * scale, .065 * scale], .014);
-    add(frames[key + 'humerus'], shoulder.map((v, i) => (v - elbow[i]) / 2), .028);
-    add(frames[key + 'ulna'], [0, -forearmM / 2, 0], .016);
-    add(frames[key + 'hand'], [0, -body.palmM, 0], .006);
   }
   return center;
 }

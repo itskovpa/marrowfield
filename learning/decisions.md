@@ -6,6 +6,10 @@
 
 ## L002
 
+**Adaptive control · 2026-12-18.** Changing the landing position alone sometimes increased sway after an early push. Reduce the support moment as the trunk recovers. A late push may exceed the remaining grip budget for regaining the original velocity while there is still enough grip for propulsion. Carry that disturbance into the next step. Count falls separately from sway in paired successes. Guard with the [timing sweep](../tools/momentum.mjs) at both update rates.
+
+**Segment momentum · 2026-12-18.** A constant angular momentum and matching endpoint orientations can pass even when a correction cancels a complete somersault. Seed the airborne solve from the planned turn, check inversion and signed momentum on the live rig and distinguish release intervals from fully unsupported ones. Verify isolated spin and common translation before checking the sum of moving parts. See [movement control](../docs/movement-control.md).
+
 **Sustained motion · 2026-12-18.** In ed7693e a runner could keep striding and jump with zero friction because the stance slip reset each step. Testing a stop at the same time as removing grip masked this failure. Change one input at a time. Hold the movement command through grip loss, then vary pending and new requests. Check braking and propulsion separately even if their net impulse vanishes. Check release throughout every phase and follow velocity into recovery. Guard with the [release sweep](../tools/running.mjs).
 
 **Grip and playback · 2026-12-18.** In e9651d7 the travelling flips reached the same landing at zero and normal friction. Successful trajectory tests had missed a controller that wrote the pose directly. Verify both a feasible action and a negative control through the live controller. Remove grip before takeoff and again during flight. Check that the floor cannot supply horizontal impulse without friction, airborne momentum persists and a failed landing transfers velocity into the fall. Reuse the cached action across trials. Guard with [running and traction checks](../tools/running.mjs).

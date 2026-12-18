@@ -4,6 +4,7 @@ import { poseRig } from './pose.mjs';
 import { buildSkin } from './skin.mjs';
 import { fallResponse } from '../motion/brace.mjs';
 import { footPivot } from '../physics/support.mjs';
+import { bodyCenter } from '../physics/flight.mjs';
 
 export function fallSurface(rig, cycle) {
   let skin;
@@ -78,6 +79,7 @@ function gait(phase, cycle) {
 }
 
 export function walkingFrames(rig, state, cycle = null) {
+  if (state.segmentFrames) return state.segmentFrames;
   if (state.actionFrames) return state.actionFrames();
   if (state.fall?.response) {
     const rotation = state.fall.frame(), frames = {};
@@ -128,7 +130,7 @@ export function walkingFrames(rig, state, cycle = null) {
   const twist = (motion[2] - motion[0]) * gain + 0.12 * mass.wy;
   const pose = {
     root: place(orientation, [0, body.hip[1], 0], root), lean, twist,
-    sway: ((motion[10] ?? 0) - motion[1]) * gain,
+    sway: ((motion[10] ?? 0) - motion[1]) * gain + (run?.feedback.lean ?? 0) * stride,
     tilt: ((motion[11] ?? 0) - (motion[10] ?? 0)) * gain,
     nod: 0.025 + motion[4] * gain - lean, look: (motion[5] - motion[2]) * gain + 0.16 * mass.wy,
   };
@@ -158,6 +160,37 @@ export function walkingFrames(rig, state, cycle = null) {
   }
   const frames = poseRig(rig, pose);
   for (const [index, foot] of legs.entries()) leg(body, frames, foot, index, thigh, shin);
+  if (state.momentum && stride > 0 && !state.fall) {
+    // Keep both ankle targets fixed as the torso compensates for limb
+    // movement. Only the two leg chains need rebuilding in this solve.
+    const anchors = new Set(Object.values(frames));
+    const shifts = [0, 0, 0];
+    const center = bodyCenter(body, frames);
+    const desired = [mass.x, mass.y, mass.z].map((x, i) => center[i] + stride * (x - center[i]));
+    const reach2 = (thigh + shin - .001 * scale) ** 2;
+    for (let iteration = 0; iteration < 6; iteration++) {
+      const current = iteration ? bodyCenter(body, frames) : center;
+      for (let j = 0; j < 3; j++) shifts[j] = (desired[j] - current[j]) / .835;
+      for (const [i, side] of ['left:', 'right:'].entries()) {
+        const hip = transform(frames[side + 'pelvis'], body.hip), ankle = legs[i].ankle;
+        const horizontal = (hip[0] + shifts[0] - ankle[0]) ** 2 + (hip[2] + shifts[2] - ankle[2]) ** 2;
+        shifts[1] = Math.min(shifts[1], ankle[1] + Math.sqrt(Math.max(0, reach2 - horizontal)) - hip[1]);
+      }
+      if (Math.hypot(...shifts) < 1e-8) break;
+      for (const frame of anchors) {
+        frame[3] += shifts[0];
+        frame[7] += shifts[1];
+        frame[11] += shifts[2];
+      }
+      for (const [index, foot] of legs.entries()) leg(body, frames, foot, index, thigh, shin);
+    }
+    if (run?.airborne) {
+      const actual = bodyCenter(body, frames);
+      for (const frame of new Set(Object.values(frames))) {
+        for (let j = 0; j < 3; j++) frame[4 * j + 3] += desired[j] - actual[j];
+      }
+    }
+  }
   if (state.fall) {
     const rotation = state.fall.frame();
     for (const name of Object.keys(frames)) frames[name] = compose(rotation, frames[name]);

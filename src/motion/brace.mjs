@@ -1,4 +1,5 @@
 import { poseRig } from '../anatomy/pose.mjs';
+import { bodyCenter } from '../physics/flight.mjs';
 import { interpolatePose, posture, reconstruct } from '../anatomy/posture.mjs';
 
 export const ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
@@ -34,6 +35,7 @@ export function fallResponse(rig, state, initial, skin) {
     return posture(body, poseRig(rig, pose), impact ? 0.23 : 0.06);
   }
   const brace = target(false), tuck = target(true);
+  const origin = [mass.x, mass.y, mass.z];
   let impactTime, frames = initial, positions = skin.deform(initial).positions;
   return {
     direction,
@@ -44,6 +46,12 @@ export function fallResponse(rig, state, initial, skin) {
       const shape = interpolatePose(from, brace, ease(time / 0.3));
       const amount = impactTime == null ? 0 : ease((time - impactTime) / 0.4);
       frames = reconstruct(rig, interpolatePose(shape, tuck, amount));
+      if (state.momentum) {
+        const center = bodyCenter(body, frames);
+        for (const frame of new Set(Object.values(frames))) {
+          for (let j = 0; j < 3; j++) frame[4 * j + 3] += origin[j] - center[j];
+        }
+      }
       positions = skin.deform(frames).positions;
       return positions;
     },
