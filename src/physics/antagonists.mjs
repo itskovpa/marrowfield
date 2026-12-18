@@ -24,14 +24,17 @@ export function antagonists(model) {
       }
     }
   }
-  function drive(demand, strength, dt, initialize = false, disabled = '') {
+  function drive(demand, strength, dt, initialize = false, disabled = '', feedback = 0) {
     for (const pair of pairs) {
       const { joint } = pair, i = joint.index;
       pair.request = demand[i];
+      // Compensate for delayed activation using the last measured torque.
+      // The resulting excitation is still bounded by the available drive.
+      const request = pair.request + feedback * (pair.request - pair.torque);
       pair.torque = 0;
       for (const u of pair.units) {
         u.path.lengthM = u.optimalM + u.tendonM - u.arm * (model.q[i] - joint.rest);
-        const requested = Math.max(0, pair.request / (u.maxN * u.arm));
+        const requested = Math.max(0, request / (u.maxN * u.arm));
         u.excitation = disabled && joint.name.startsWith(disabled) ? 0 : strength * Math.min(1, requested);
         if (initialize) {
           u.activation = u.excitation;

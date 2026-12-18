@@ -110,7 +110,16 @@ BALANCE_STYLES
     </div>
     <section data-group="motion">
       <h2>Controller · K</h2>
-      <div id="driveMode"><button id="gait" aria-pressed="true">Locomotion</button><button id="muscle" aria-pressed="false">Muscle balance</button></div>
+      <div id="driveMode"><button id="gait" aria-pressed="true">Locomotion</button><button id="muscle" aria-pressed="false">Muscle drive</button></div>
+    </section>
+    <section data-group="motion" class="muscle-only">
+      <h2>Muscle-driven travel</h2>
+      <div class="pair"><button id="strideWalk" aria-pressed="false">Walk · W</button><button id="strideRun" aria-pressed="false">Run · R</button></div>
+      <button id="brake">Stop · Space</button>
+      <label>Walk target <output id="muscleWalkValue"></output><input id="muscleWalk" type="range" min=".25" max="1.25" step=".05" value=".8"></label>
+      <label>Run target <output id="muscleRunValue"></output><input id="muscleRun" type="range" min="1.2" max="2.2" step=".05" value="1.65"></label>
+      <output id="strideStats"></output>
+      <p>Changes take effect after braking. Start with 0.8 m/s for walking or 1.65 m/s for running. Other speeds can lead to slips or falls.</p>
     </section>
     <section data-group="motion" class="muscle-only">
       <h2>Standing balance</h2>
@@ -183,6 +192,7 @@ BALANCE_STYLES
       <h2>Random disturbances</h2>
       <label><input id="random" type="checkbox"> Mix moves and pushes · N</label>
       <label class="gait-only">Trial gait<select id="trialGait"><option value="run">Run</option><option value="walk">Walk</option></select></label>
+      <label class="muscle-only">Trial gait<select id="muscleTrial"><option value="stance">Stand</option><option value="walk">Walk</option><option value="run">Run</option></select></label>
       <div class="pair"><button id="newTrial">New trial</button><button id="repeat" disabled>Replay trial</button></div>
       <p id="sequence">Start from rest on a clear floor. Replay repeats the same inputs at the original speed.</p>
     </section>

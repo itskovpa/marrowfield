@@ -4,14 +4,18 @@ Build with `node tools/workbench.mjs` and open `out/walk.html` offline. The lab 
 
 ## Muscle balance
 
-Choose **Motion → Muscle balance** or press **K**. Changing controllers resets the trial. The floating pelvis has no support anchor. Eight sole points and additional body probes can contact the plane. The center of mass comes from 15 moving segments.
+Choose **Motion → Muscle drive** or press **K**. Changing controllers resets the trial. The floating pelvis has no support anchor. Eight sole points and additional body probes can contact the plane. The center of mass comes from 15 moving segments.
+
+- Tap **W** to walk, **R** to run or **Space** to brake. Allow time for the weight transfer before the first step. Switching gaits or changing the active speed queues a stop and restart. The character keeps its position and momentum throughout. **Reset** starts over.
+- Start at 0.8 m/s walking or 1.65 m/s running, full strength and 0.85 friction. The wider speed sliders are for experiments. Only the defaults have sustained travel checks at both solver rates. The footer shows instantaneous speed and loaded feet. The Motion panel reports the last step average. An airborne interval has zero impulse at every body probe.
+- Set friction to zero while running. The legs can keep moving as the runner falls and slides. Restore friction and reset before repeating. The **Stress test** panel can replay the same random inputs in standing, walking or running trials.
 
 - **L** bends both knees or returns to standing. Compare left knee torque before and during the hold. **U** cuts excitation to every group. Tension decays and passive stretch can still produce force.
-- **Joint drive** selects one of 32 axes. The slider requests a relative angle in degrees. Its readout compares the request and measured angle. **Disable pair** interrupts both opposing drives on that axis. Selecting another axis clears the request and restores the previous pair.
+- **Joint drive** selects one of 32 axes. In standing the slider requests a relative angle in degrees. During strides a leg request biases the foot controller relative to the resting angle. Upper-body requests combine with arm swing. **Disable pair** interrupts both opposing drives on that axis. Selecting another axis clears the request and restores the previous pair.
 - **Push 15 N·s** and **Push 45 N·s** apply forward force to the chest for 100 ms. At full drive and 0.85 friction the example body recovers from the first and braces with its arms in the second. Try **Inspect** for foot forces or segment momentum. The white dot tracks mass and gold tracks loaded sole pressure.
 - **Stress test** applies moves, pushes and repeatable random sequences to all 15 segments. **M** requests temporary joint motion, **F** applies force, **N** toggles random input and **[ / ]** cycle targets. **P** pauses. **0** resets posture and clears Relax and the angle override. Friction, strength and pair selection persist to allow paired trials.
 
-The [force controller](movement-control.md#muscle-driven-stance) handles stance, knee bends, disturbances and bracing. Switch back to Locomotion for travel, obstacle courses, recovery steps and practice. These modes start separate trials. The anatomical surface follows the solved major segments. Small bones and relaxed fingers inherit their poses.
+The [force controller](movement-control.md#muscle-driven-stance) handles stance, knee bends, disturbances and bracing. [Stride recruitment](stride-training.md) adds straight-line travel on level ground. Switch back to Locomotion for turning, obstacle courses, recovery steps and practice. These modes start separate trials. The anatomical surface follows the solved major segments. Small bones and relaxed fingers inherit their poses.
 
 ## Locomotion
 
@@ -174,4 +178,4 @@ Run `node tools/running.mjs` to check alternating stance, per-contact friction, 
 
 Run `node tools/momentum.mjs` to check the [rig-aware controller](movement-control.md#reuse-and-checks) at 240 and 480 Hz. This is the path used by the lab. It uses limb motion to estimate inertia for chest pushes, adjust trunk and foot placement during running and correct airborne rotation. The lighter `locomotion` example above retains a single mass with fixed inertias.
 
-Locomotion uses a level plane, estimated mass distributions and prescribed joint motion. Walking retains fixed planted anchors even at low friction. Running and acrobatics allow sliding. Uneven terrain, self-collision and muscle-driven locomotion remain open. The [planar reach lab](balance.md) still handles joint torques and loaded reaches separately.
+Locomotion uses a level plane, estimated mass distributions and prescribed joint motion. Walking retains fixed planted anchors even at low friction. Running and acrobatics allow sliding. Uneven terrain and self-collision remain open. The [planar reach lab](balance.md) still handles joint torques and loaded reaches separately.

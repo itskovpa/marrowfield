@@ -115,6 +115,12 @@ export function articulatedTree(links, probes) {
       free[i] -= x * ax + y * ay + z * az;
       for (const j of path) mass[i][j] += x * J[0][j] + y * J[1][j] + z * J[2][j];
     }
+    if (!p.direction) {
+      p.bias ??= [0, 0, 0];
+      p.bias[0] = ax;
+      p.bias[1] = ay - gravity;
+      p.bias[2] = az;
+    }
   }
   function factor(dt) {
     for (let i = 0; i < n; i++) for (let j = 0; j <= i; j++) {

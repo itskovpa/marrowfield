@@ -82,7 +82,7 @@ function controller(next) {
   document.body.classList.toggle('stance', active);
   element('muscle').setAttribute('aria-pressed', active);
   element('gait').setAttribute('aria-pressed', !active);
-  element('hint').textContent = 'Drag to orbit · Scroll to zoom · ' + (active ? 'L to bend' : 'Space to stop') + ' · P to pause';
+  element('hint').textContent = (active ? 'W walk · R run' : 'Drag to orbit · Scroll to zoom') + ' · Space to stop · P to pause';
   document.querySelector('[data-panel="practice"]').disabled = active;
   element('openTest').textContent = active ? 'Test balance' : 'Test balance & obstacles';
   element('sequence').textContent = active ? 'Replay repeats the same pushes and joint targets.' : 'Replay repeats the same inputs at the original speed.';
@@ -92,6 +92,17 @@ function controller(next) {
 }
 element('muscle').onclick = () => controller(muscle);
 element('gait').onclick = () => controller(gait);
+for (const name of ['Walk', 'Run']) {
+  const speed = element('muscle' + name), gaitName = name.toLowerCase();
+  element('stride' + name).onclick = () => {
+    muscle.travelTo(muscle.request?.gait === gaitName ? null : gaitName, +speed.value);
+    if (paused) element('pause').click();
+  };
+  speed.onchange = () => {
+    if (muscle.request?.gait === gaitName) muscle.travelTo(gaitName, +speed.value);
+  };
+}
+element('brake').onclick = () => muscle.travelTo(null);
 for (const option of element('direction').options) element('aim').add(option.cloneNode(true));
 element('anticipate').onchange = e => control.anticipate = e.target.checked;
 function disturb(type) {
@@ -116,8 +127,9 @@ element('random').onchange = event => {
 };
 function startTrial(fresh) {
   if (fresh) {
-    const gait = state === muscle ? 'stance' : element('trialGait').value;
-    trial = { seed: seed(), gait, speed: +(gait === 'run' ? element('runSpeed') : element('speed')).value,
+    const gait = element(state === muscle ? 'muscleTrial' : 'trialGait').value;
+    const slider = state === muscle ? (gait === 'run' ? 'muscleRun' : 'muscleWalk') : (gait === 'run' ? 'runSpeed' : 'speed');
+    trial = { seed: seed(), gait, speed: +element(slider).value,
       intensity: +element('excursion').value / 100 };
   }
   element('reset').click();
@@ -128,12 +140,20 @@ function startTrial(fresh) {
     element('trialGait').value = trial.gait;
     toggled.add(trial.gait === 'run' ? 'r' : 'w');
     steer();
+  } else {
+    element('muscleTrial').value = trial.gait;
+    if (trial.gait !== 'stance') {
+      const slider = element(trial.gait === 'run' ? 'muscleRun' : 'muscleWalk');
+      slider.value = trial.speed;
+      slider.oninput();
+      muscle.travelTo(trial.gait, trial.speed);
+    }
   }
   element('excursion').value = Math.round(trial.intensity * 100);
   element('excursion').oninput();
   element('random').checked = true;
   control.randomize(trial.seed, trial.intensity);
-  element('sequence').textContent = 'Trial ' + trial.seed + (state === gait ? ' · ' + trial.speed + ' m/s' : '') +
+  element('sequence').textContent = 'Trial ' + trial.seed + (trial.gait !== 'stance' ? ' · ' + trial.speed + ' m/s' : '') +
     ' · Replay keeps current grip and strength.';
   element('repeat').disabled = false;
 }
@@ -212,6 +232,10 @@ element('autoRise').onchange = event => state.autoRise = event.target.checked;
 window.addEventListener('keydown', event => {
   if (event.ctrlKey || event.metaKey || event.altKey || event.target.matches('input[type=text],textarea')) return;
   const key = event.key.toLowerCase();
+  if (state === muscle && !event.repeat && (key === ' ' || key === 'escape')) {
+    event.preventDefault();
+    return muscle.travelTo(null);
+  }
   if (key === 'Escape' || key === ' ' && (held.size || toggled.size || !event.target.matches('button,select,input[type=checkbox]'))) {
     event.preventDefault();
     return stop();
@@ -219,6 +243,8 @@ window.addEventListener('keydown', event => {
   if (event.repeat) return;
   if (key === 'k') return controller(state === muscle ? gait : muscle);
   if (state === muscle) {
+    if (key === 'w') return element('strideWalk').click();
+    if (key === 'r') return element('strideRun').click();
     if (key === 'l') return element('bend').click();
     if (key === 'u') return element('release').click();
     if (['g', 'h', 'b', 'x'].includes(key)) return;
@@ -285,7 +311,7 @@ element('apply').onclick = () => {
   }
   state.push(impulse * Math.sin(angle), impulse * Math.cos(angle));
 };
-for (const [id, unit] of [['speed', ' m/s'], ['runSpeed', ' m/s'], ['push', ' N·s'], ['friction', ''],
+for (const [id, unit] of [['muscleWalk', ' m/s'], ['muscleRun', ' m/s'], ['speed', ' m/s'], ['runSpeed', ' m/s'], ['push', ' N·s'], ['friction', ''],
   ['impact', ' N·s'], ['strength', '%'], ['excursion', '%'], ['ahead', ' m']]) {
   const slider = element(id);
   slider.oninput = () => {
@@ -335,7 +361,8 @@ function showMuscles() {
   const slider = element('angle');
   if (!muscle.goal) slider.value = degrees(muscle.target[i]);
   slider.style.setProperty('--progress', 100 * (slider.value - slider.min) / (slider.max - slider.min) + '%');
-  element('angleValue').textContent = slider.value + '° · Actual ' + degrees(muscle.model.q[i]) + '°';
+  element('angleValue').textContent = (muscle.travel?.active && !muscle.goal ? 'Stride' : slider.value + '°') +
+    ' · Actual ' + degrees(muscle.model.q[i]) + '°';
   element('freeTarget').disabled = !muscle.goal;
   element('cut').setAttribute('aria-pressed', !!muscle.disabled);
   element('cut').textContent = muscle.disabled ? 'Restore pair' : 'Disable pair';
@@ -348,7 +375,13 @@ function showMuscles() {
   }
   element('torque').textContent = pair.torque.toFixed(1) + ' N·m';
   element('bend').setAttribute('aria-pressed', muscle.crouch);
-  for (const id of ['bend', 'lightPush', 'hardPush', 'release', 'apply']) element(id).disabled = muscle.fallen;
+  for (const id of ['strideWalk', 'strideRun', 'lightPush', 'hardPush', 'release', 'apply']) element(id).disabled = muscle.fallen;
+  element('bend').disabled = !!(muscle.fallen || muscle.travel?.active || muscle.request);
+  element('brake').disabled = !muscle.request;
+  element('strideWalk').setAttribute('aria-pressed', muscle.request?.gait === 'walk');
+  element('strideRun').setAttribute('aria-pressed', muscle.request?.gait === 'run');
+  const { cadence, speed } = metrics.values;
+  element('strideStats').textContent = cadence ? speed.toFixed(2) + ' m/s · ' + Math.round(cadence) + ' steps/min' : 'Waiting for steps';
   element('grip').hidden = !!muscle.friction;
   element('grip').textContent = 'No grip. Horizontal pushes can cause a slide.';
   element('status').textContent = muscle.mode;
@@ -433,7 +466,7 @@ function showMetrics(mass, total, percent) {
   element('steps').textContent = state.steps;
   element('cost').textContent = cost.toFixed(2) + ' ms/tick';
   element('support').textContent = state.aerial?.support ?? (state.actionFrames ? 'Playback' : state.fallen ? 'Body' :
-    state.running?.airborne ? 'Airborne' : !total ? 'None' : percent === 100 ? 'Left' : percent === 0 ? 'Right' : 'Both');
+    state.running?.airborne || state.flight ? 'Airborne' : !total ? 'None' : percent === 100 ? 'Left' : percent === 0 ? 'Right' : 'Both');
 }
 new ResizeObserver(() => dirty = true).observe(canvas);
 window.addEventListener('change', () => dirty = true);
@@ -454,7 +487,8 @@ function animate(now) {
       element('trialStatus').textContent = state.fallen ? 'Lost balance after the push.' : 'Still running one second after the push.';
       trialTick = null;
     }
-    if (state === gait) metrics.sample(state);
+    if (state === gait || state.travel?.active) metrics.sample(state);
+    else metrics.reset();
     if (!state.fallen && !state.actionFrames) distance += Math.hypot(state.mass.vx, state.mass.vz) * state.dt;
     pending -= state.dt;
     ticks++;

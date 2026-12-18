@@ -8,6 +8,48 @@ import { stance } from '../../src/motion/stance.mjs';
 import { walkingView } from '../../src/render/walking.mjs';
 import { createStudio, mint, amber } from './studio.mjs';
 
+export function strideStory(recipe) {
+  const rig = buildRig(buildBody(recipe.body)), studio = createStudio();
+  const stage = new OffscreenCanvas(1080, 1020), view = walkingView(stage, rig);
+  const state = stance(rig);
+  const cuts = [
+    ['Muscle walk', 'The load moves from foot to foot.', 'One stays on the ground.'],
+    ['Run in slow motion', 'Watch for zero foot load.', 'Both feet leave the floor.'],
+    ['Brake to a stop', 'Shorter steps slow the body.', 'The muscles hold it upright.'],
+    ['Remove friction', 'Keep the run command on.', 'Momentum carries the fall.'],
+  ];
+  let shot, tick;
+  return time => {
+    const index = Math.floor(time / 3), phase = time % 3;
+    const target = Math.round([630, 652, 650, 645][index] + phase * [185, 84, 210, 146][index]);
+    if (shot !== index || target < tick) {
+      state.reset();
+      state.friction = .85;
+      state.travelTo(index ? 'run' : 'walk');
+      tick = 0;
+      shot = index;
+    }
+    while (tick < target) {
+      if (tick === 720 && index === 2) state.travelTo(null);
+      if (tick === 720 && index === 3) state.friction = 0;
+      state.step();
+      tick++;
+    }
+    studio.begin();
+    Object.assign(view.camera, { guides: index < 2, zoom: index === 3 ? .85 : 1,
+      tilt: .2, yaw: [1, 1.33, .85, 1.1][index], mode: !index ? 'muscles' : 'skin' });
+    view.render(state, 1080, 1020);
+    studio.context.drawImage(stage, 0, 348);
+    const load = state.support.points.reduce((sum, p) => sum + p.normal, 0);
+    const label = index === 3 ? 'Grip ' + state.friction : index === 2 ? state.mode : state.flight ? 'Airborne' : 'Foot load';
+    const value = index < 2 ? Math.round(load) + ' N' : Math.abs(state.mass.vz).toFixed(2) + ' m/s';
+    studio.text(label, 86, 408, 40, amber);
+    studio.text(value, 940, 408, 40, mint, 600, 'right');
+    const [title, ...lines] = cuts[index];
+    return studio.finish(time, '36', title, lines, mint);
+  };
+}
+
 export function stanceStory(recipe) {
   const rig = buildRig(buildBody(recipe.body)), studio = createStudio();
   const stage = new OffscreenCanvas(1080, 1020), view = walkingView(stage, rig);

@@ -83,6 +83,7 @@ export function muscleBalance(body, hz = 240) {
     }
   }
   function reset() {
+    state.travel = null;
     state.time = 0;
     state.bracing = state.fallen = false;
     pushes.length = 0;
@@ -98,9 +99,11 @@ export function muscleBalance(body, hz = 240) {
   }
   function step() {
     model.prepare(state.gravity);
-    const demand = policy.plan(target);
+    const moving = state.travel?.active && !state.bracing;
+    const demand = moving ? state.travel.plan(target) : policy.plan(target);
     protect(demand);
-    muscles.drive(demand, state.fallen ? .24 * state.strength : state.strength, dt, !state.time, state.disabled);
+    if (state.bracing && state.travel) state.travel.active = false;
+    muscles.drive(demand, state.fallen ? .24 * state.strength : state.strength, dt, !state.time, state.disabled, moving ? 2 : 0);
     for (let k = pushes.length - 1; k >= 0; k--) {
       const p = pushes[k], { J } = p.site;
       for (const i of p.site.link.path) model.force[i] += p.fx * J[0][i] + p.fz * J[2][i];

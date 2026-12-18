@@ -24,6 +24,8 @@ The baseline tries to regain the original velocity before leaving the ground. It
 
 ## Muscle-driven stance
 
+For level walking and running with the same solver, see [stride recruitment and training](stride-training.md).
+
 The [stance controller](../src/motion/muscle-balance.mjs) runs independently of the renderer at 240 Hz or higher. Call `muscleBalance(body)` with a generated body. Each `step()` advances one fixed tick. `push('chest', 0, 15)` delivers 15 N·s along world +Z over 0.1 s. The [lab adapter](../src/motion/stance.mjs) adds body-relative disturbances, knee bends, joint requests and rendering frames.
 
 1. The [articulated model](../src/anatomy/articulation.mjs) assigns a mass and three second moments to each of 15 segments. A freely translating and rotating pelvis supports 32 relative revolute coordinates across the spine, neck, hips, knees, ankles, shoulders, forearms and wrists. Distances use metres and angles use radians. The world has +Y up and +Z anterior at rest.

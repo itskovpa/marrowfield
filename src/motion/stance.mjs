@@ -3,6 +3,7 @@ import { transform } from '../geometry/frame.mjs';
 import { contactHull } from '../physics/support.mjs';
 import { treeMomentum } from '../physics/segments.mjs';
 import { muscleBalance } from './muscle-balance.mjs';
+import { muscleGait, strideProfiles } from './muscle-gait.mjs';
 import { disturbanceSequence } from './disturbance.mjs';
 
 // Lab tasks and readouts are separate from the force controller.
@@ -15,7 +16,15 @@ export function stance(rig, hz) {
   const points = [], hull = [], pressure = {};
   const initial = model.com.position.slice();
   const control = { balance: { x: 0, z: 0 }, last: null, disturb, randomize, stopRandom() { sequence = null; } };
-  let sequence, bend, movement;
+  let sequence, bend, movement, next, ready, loaded;
+  function travel(gait, speed = strideProfiles[gait]?.speed) {
+    if (state.bracing || state.fallen) return;
+    if (gait && (!strideProfiles[gait] || !(speed > 0 && Number.isFinite(speed)))) throw new RangeError('Invalid gait');
+    next = gait ? { gait, speed } : null;
+    if (next) state.crouch = false;
+    if (state.travel?.active) state.travel.stop();
+    ready = Math.max(.3, state.time + bend / .4);
+  }
   function sample() {
     const { rotation: r, com } = model;
     [mass.x, mass.y, mass.z] = com.position;
@@ -33,7 +42,7 @@ export function stance(rig, hz) {
       foot.yaw = Math.atan2(frame[2], frame[10]);
       foot.planted = false;
     }
-    let load = 0;
+    let load = 0, left = 0;
     pressure.x = pressure.z = points.length = 0;
     for (const point of soles) {
       const { p, side } = point;
@@ -45,6 +54,7 @@ export function stance(rig, hz) {
       point.normal = p.impulse[1] / dt;
       point.fz = p.impulse[2] / dt;
       load += point.normal;
+      if (!side) left += point.normal;
       pressure.x += point.normal * point.x;
       pressure.z += point.normal * point.z;
       points.push(point);
@@ -54,8 +64,24 @@ export function stance(rig, hz) {
       pressure.z /= load;
     }
     contactHull(points, hull);
+    state.flight = state.time > 0 && !model.probes.some(p => p.impulse[1] > 0);
+    const moving = state.travel?.active && !state.bracing;
+    if (moving && load > .2 * model.com.kg * state.gravity) {
+      const side = left > .8 * load ? 0 : left < .2 * load ? 1 : null;
+      if (side !== null && side !== loaded) {
+        if (loaded !== null) {
+          state.steps++;
+          state.trail.push({ ...feet[side], index: side });
+          if (state.trail.length > 12) state.trail.shift();
+        }
+        loaded = side;
+      }
+    }
+    state.request = next ?? (moving && !state.travel.braking ? state.travel : null);
     state.mode = state.fallen ? 'Down' : !state.strength ? 'Relaxed' :
-      state.bracing ? 'Bracing' : bend > .02 ? 'Knee bend' : 'Muscle balance';
+      state.bracing ? 'Bracing' : moving ? (state.travel.braking ? 'Braking' :
+        state.travel.gait === 'walk' ? 'Muscle walk' : 'Muscle run') :
+        next ? 'Preparing' : bend > .02 ? 'Knee bend' : 'Muscle balance';
   }
   function disturb(name, type, x, z) {
     const part = model.byName[name], size = Math.hypot(x, z);
@@ -99,6 +125,10 @@ export function stance(rig, hz) {
   }
   function advance() {
     if (!state.fallen) sequence?.(dt);
+    if (next && !state.travel?.active && !state.bracing && state.time >= ready) {
+      state.travel = muscleGait(state, next.gait, next.speed);
+      next = loaded = null;
+    }
     bend += Math.max(-.4 * dt, Math.min(.4 * dt, (state.crouch ? .4 : 0) - bend));
     target.set(neutral);
     target[1] -= (body.hip[1] - body.ankle[1]) * (Math.cos(.13) - Math.cos(.13 + bend));
@@ -121,17 +151,23 @@ export function stance(rig, hz) {
       const { joint, angle } = state.goal;
       target[joint.index] = Math.max(joint.min, Math.min(joint.max, angle));
     }
+    const moving = state.travel?.active;
     step();
+    if (moving && !state.travel.active) ready = state.time + .85;
+    if (state.bracing) next = null;
     sample();
   }
   function restart() {
     reset();
     state.goal = control.last = movement = sequence = null;
+    next = loaded = null;
+    state.steps = 0;
+    state.trail = [];
     bend = 0;
     state.crouch = false;
     sample();
   }
   restart();
-  return Object.assign(state, { step: advance, reset: restart, control, momentum, mass, feet,
-    support: { points, pressure, hull }, scale: body.scale, trail: [], steps: 0 });
+  return Object.assign(state, { step: advance, reset: restart, travelTo: travel, control, momentum, mass, feet,
+    support: { points, pressure, hull }, scale: body.scale });
 }

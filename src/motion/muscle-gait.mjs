@@ -1,0 +1,129 @@
+import { bounded } from '../physics/centroid.mjs';
+import { strideForces } from './stride-forces.mjs';
+
+const unit = value => bounded(value, 0, 1);
+const blend = t => t ** 3 * (10 + t * (6 * t - 15));
+
+// Seconds, metres and radians for the reference adult. Positive transfer
+// overlaps the support requests. Negative transfer overlaps the swings.
+export const strideProfiles = {
+  walk: { speed: .8, period: .465, transfer: .09, height: .86, lift: .065, amp: 0,
+    lead: 0, wait: 0, width: .075, gain: 2.5, roll: .18, arms: .32, flex: 0 },
+  run: { speed: 1.65, period: .2654407, transfer: -.1345224, height: .8668898, lift: .086642, amp: .0171211,
+    lead: .0138475, wait: .0953086, width: .0585629, gain: 3.7403985, roll: .0455336, arms: .3835952, flex: 1 },
+};
+
+export function muscleGait(state, gait = 'walk', speed = strideProfiles[gait]?.speed, profile = strideProfiles[gait]) {
+  if (!['walk', 'run'].includes(gait) || !(speed > 0 && Number.isFinite(speed))) throw new RangeError('Invalid stride');
+  const { model, dt } = state, { com } = model;
+  const forces = strideForces(model);
+  const feet = model.feet.map(f => ({ p: f.site.position.slice(), v: [0, 0, 0], a: [0, 0, 0], weight: .5 }));
+  const targets = model.q.slice();
+  const arms = ['left:humerus', 'right:humerus'].map(name => model.byName[name].joints[1].index);
+  const elbows = ['left:ulna', 'right:ulna'].map(name => model.byName[name].joints[0].index);
+  const base = feet[0].p.slice(), home = model.q[1], restZ = com.position[2];
+  const starts = feet.map(f => f.p.slice());
+  base[2] = (base[2] + feet[1].p[2]) / 2;
+  const centerX = (base[0] + feet[1].p[0]) / 2;
+  base[0] -= centerX;
+  const task = { ...profile, feet, dt, gait, active: true, speed, plan, stop, braking: false };
+  let elapsed = 0, last = Infinity, trim = 0;
+  function stop(remaining) {
+    if (task.braking) return;
+    task.braking = true;
+    last = Math.max(0, Math.ceil((elapsed - time0 - Math.min(0, task.transfer)) / task.period)) + 2;
+    if (Number.isFinite(remaining)) {
+      // Distribute a bounded correction over future landings. An already
+      // swinging foot keeps its original target even if braking comes late.
+      const desired = (com.position[2] - restZ + remaining) / (task.period * task.speed);
+      trim = bounded(desired - (last - .98), -.75, .35);
+    }
+  }
+  const time0 = .8;
+  function location(i, n, k) {
+    if (k === 1) return base[1];
+    if (k === 0) return centerX + (i ? -1 : 1) * (n > 0 && n < last ? task.width : base[0]);
+    const stride = Math.max(0, n - (n > 1 ? .55 : .4));
+    const adjusted = Math.min(stride, last - .98) + trim * unit((n - last + 2) / 2);
+    return base[2] + adjusted * task.period * task.speed;
+  }
+  function pressure(t, k) {
+    t -= Math.min(0, task.transfer);
+    if (t < 0) return k ? restZ : centerX;
+    const n = Math.floor(t / task.period), u = unit((t - n * task.period) / Math.max(.02, Math.abs(task.transfer)));
+    const from = n ? location((n - 1) % 2, n - 1, k) : k ? base[2] : centerX;
+    const to = n > last && !k ? centerX : location(n % 2, n, k);
+    if (n > last + 1) return k ? to + restZ - base[2] : centerX;
+    return from + (to - from) * blend(u) + (k ? restZ - base[2] : 0);
+  }
+  function preview(t, k) {
+    // Backward integration of the divergent component x + v/omega
+    // over a 2.4 s preview of the intended support points.
+    const w = 3.2, h = .025, factor = Math.exp(-w * h);
+    let future = 0;
+    for (let j = 95; j >= 0; j--) future = factor * future + (1 - factor) * pressure(t + (j + .5) * h, k);
+    future += Math.exp(-w * 96 * h) * pressure(t + 96 * h, k);
+    const d = com.position[k] + com.velocity[k] / w - future;
+    task[k === 0 ? 'ex' : 'ez'] = d;
+    return pressure(t, k) + task.gain * d;
+  }
+  function plan(target) {
+    const t = elapsed - time0;
+    elapsed += dt;
+    const T = task.period, D = task.transfer, S = T - D;
+    const n = Math.max(0, Math.floor((t - Math.min(0, D)) / T));
+    const phase = t - n * T;
+    for (let i = 0; i < 2; i++) {
+      const foot = feet[i], swing = i !== n % 2;
+      const weight = (n ? 0 : .5) + (n ? 1 : .5) * blend(unit((phase - Math.min(0, D)) / Math.max(.02, Math.abs(D))));
+      foot.weight = n > last + 1 ? .5 : n === last + 1 ? .5 + (swing ? .5 : -.5) * (1 - weight) : swing ? 1 - weight : weight;
+      const step = swing ? n : n - 1;
+      const u = step < 0 || step > last ? 1 : unit((t - step * T - D) / S);
+      const wait = task.wait;
+      const h = S - wait, b = unit((u * S - wait) / h), f = blend(b);
+      const speed = 30 * b ** 2 * (1 - b) ** 2 / h;
+      const accel = 60 * b * (1 - b) * (1 - 2 * b) / (h * h);
+      for (let k = 0; k < 3; k++) {
+        const a = step <= 1 ? starts[i][k] : location(i, step - 1, k);
+        const delta = step < 0 ? 0 : location(i, step + 1, k) - a;
+        foot.p[k] = a + delta * f;
+        foot.v[k] = delta * speed;
+        foot.a[k] = delta * accel;
+      }
+      foot.pitch = foot.omega = foot.alpha = 0;
+      if (u > 0 && u < 1) {
+        const roll = task.roll;
+        const w = Math.PI / (S * .79);
+        const angle = Math.min(Math.PI, w * u * S);
+        foot.pitch = roll * Math.sin(angle) ** 2;
+        foot.omega = w * roll * Math.sin(2 * angle);
+        foot.alpha = angle < Math.PI ? 2 * w * w * roll * Math.cos(2 * angle) : 0;
+        const lift = task.lift;
+        foot.p[1] += lift * Math.sin(Math.PI * u) ** 2;
+        foot.v[1] = Math.PI * lift * Math.sin(2 * Math.PI * u) / S;
+        foot.a[1] = 2 * Math.PI ** 2 * lift * Math.cos(2 * Math.PI * u) / S ** 2;
+      }
+    }
+    const effort = unit((last * T - t) / (1.5 * T));
+    task.x = preview(t, 0);
+    task.z = preview(t, 2);
+    targets.set(target);
+    const flex = (task.flex ?? 0) * blend(unit(t / T)) * effort;
+    for (let i = 0; i < 2; i++) {
+      targets[elbows[i]] -= flex;
+      targets[arms[i]] += .14 * flex;
+      targets[arms[i]] += (i ? -1 : 1) * Math.cos(Math.PI * (t + .08) / T) * task.arms * task.speed * unit(t / T) * effort;
+    }
+    task.gravity = state.gravity;
+    task.y = home + (task.height - home) * blend(unit((t + time0) / .65));
+    const w = 2 * Math.PI / T, a = task.amp * unit(t / T) * effort;
+    const angle = w * (t - D / 2 + task.lead);
+    task.y += a * Math.cos(angle);
+    task.vy = -w * a * Math.sin(angle);
+    task.ay = -w * w * a * Math.cos(angle);
+    if (t > (last + 1) * T + .55) task.active = false;
+    task.y += .091;
+    return forces(task, targets);
+  }
+  return task;
+}
