@@ -1,0 +1,107 @@
+import { compose, rotate, transform } from '../geometry/frame.mjs';
+import { walkingFrames } from '../anatomy/walking.mjs';
+import { anatomyLayers } from './layers.mjs';
+import { createRaster } from './raster.mjs';
+
+export const footColors = ['#84e1cb', '#ffb578'];
+
+export function walkingView(canvas, rig, cycle) {
+  const context = canvas.getContext('2d');
+  const layer = new OffscreenCanvas(1, 1), raster = createRaster(layer);
+  const draw = anatomyLayers(rig);
+  const camera = { yaw: 0.85, tilt: 0.28, zoom: 1, guides: true, mode: 'skin' };
+  let scale, centerX, centerY, view;
+  function project(across, height, forward) {
+    const [horizontal, vertical] = transform(view, [across, height, forward]);
+    return [centerX + scale * horizontal, centerY - scale * vertical];
+  }
+  function path(points, color, width = 1, fill = null) {
+    context.beginPath();
+    for (const point of points) context.lineTo(...point);
+    if (fill) {
+      context.closePath();
+      context.fillStyle = fill;
+      context.fill();
+    }
+    context.lineWidth = width;
+    context.strokeStyle = color;
+    context.stroke();
+  }
+  function dot(point, radius, color) {
+    context.beginPath();
+    context.arc(...point, radius, 0, Math.PI * 2);
+    context.fillStyle = color;
+    context.fill();
+  }
+  function print(foot, index, active) {
+    const sine = Math.sin(foot.yaw), cosine = Math.cos(foot.yaw);
+    const points = [[-0.037, -0.06], [0.037, -0.06], [0.054, 0.113], [0.034, 0.184], [-0.037, 0.18], [-0.054, 0.11]];
+    const color = footColors[index];
+    path(points.map(([across, along]) => project(foot.x + across * cosine + along * sine, 0,
+      foot.z - across * sine + along * cosine)), color + (active ? 'dd' : '48'), 1.5, color + (active ? '50' : '17'));
+  }
+  function render(state, width, height, density = 1) {
+    const pixels = Math.round(width * density), rows = Math.round(height * density);
+    if (!pixels || !rows) return;
+    if (canvas.width !== pixels || canvas.height !== rows) {
+      canvas.width = pixels;
+      canvas.height = rows;
+    }
+    context.setTransform(density, 0, 0, density, 0, 0);
+    context.clearRect(0, 0, width, height);
+    const { mass, support } = state;
+    scale = Math.min(width / 1.94, height / 2.45) * camera.zoom;
+    centerX = width / 2;
+    centerY = height / 2;
+    view = compose(rotate([1, 0, 0], camera.tilt), rotate([0, 1, 0], camera.yaw));
+    const origin = transform(view, [mass.x, Math.min(0.85, mass.y + 0.32), mass.z]);
+    for (let axis = 0; axis < 3; axis++) view[axis * 4 + 3] = -origin[axis];
+    const across = Math.floor(mass.x), forward = Math.floor(mass.z);
+    const shade = context.createLinearGradient(0, height * 0.12, 0, height * 0.95);
+    shade.addColorStop(0, '#9ccabc00');
+    shade.addColorStop(1, '#9ccabc48');
+    for (let tick = -24; tick <= 24; tick++) {
+      const column = across + tick / 2, row = forward + tick / 2;
+      path([project(column, 0, forward - 12), project(column, 0, forward + 12)], shade);
+      path([project(across - 12, 0, row), project(across + 12, 0, row)], shade);
+    }
+    if (camera.guides) {
+      for (const foot of state.trail) print(foot, foot.index, false);
+      if (support.hull.length) {
+        path(support.hull.map(point => project(point.x, 0, point.z)), '#d3ecdf8c', 1, '#d3ecdf1a');
+      }
+    }
+    for (const [index, foot] of state.feet.entries()) {
+      if (state.fallen) break;
+      const shadow = project(foot.x, 0, foot.z);
+      context.beginPath();
+      context.ellipse(...shadow, scale * 0.15, scale * 0.043, 0, 0, Math.PI * 2);
+      context.fillStyle = foot.planted ? '#040a0abe' : '#040a0a50';
+      context.fill();
+      if (camera.guides && foot.planted) print(foot, index, true);
+    }
+    const frames = walkingFrames(rig, state, cycle);
+    raster.begin(pixels, rows);
+    draw((mesh, matrix, color) => raster.draw(mesh, compose(view, matrix), scale * density, color, 1),
+      frames, 0, camera.mode);
+    raster.finish();
+    context.drawImage(layer, 0, 0, width, height);
+    if (!camera.guides || state.fallen) return;
+    const center = project(mass.x, mass.y, mass.z), base = project(mass.x, 0, mass.z);
+    context.setLineDash([4, 5]);
+    path([center, base], '#edf8ebcc', 1.4);
+    context.setLineDash([]);
+    dot(center, 7, '#132121');
+    dot(center, 4, '#fff5db');
+    dot(base, 3, '#fff5db');
+    for (const point of support.points) {
+      if (point.normal < 2) continue;
+      const begin = project(point.x, 0, point.z);
+      const end = project(point.x + point.fx / 2300, point.normal / 2300, point.z + point.fz / 2300);
+      path([begin, end], footColors[point.side], 2);
+      dot(end, 2.8, footColors[point.side]);
+    }
+    dot(project(support.pressure.x, 0, support.pressure.z), 4, '#ffe08d');
+  }
+  return { camera, render };
+}

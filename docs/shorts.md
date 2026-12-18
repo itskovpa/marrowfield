@@ -116,6 +116,10 @@ The optional directory argument **executes the chosen checkout's local recipe lo
 
 Run `node tools/shorts.mjs balance --preview` and omit the flag for `out/clips/23-balance.mp4`. Cut 23 runs the [balance checks](balance.md#checks-and-boundaries) before recording. It disables drive, reaches low, then applies the same 32 N·s chest impulse with recovery steps off and on. These are simulated planar trials, not full 3D balance or a recorded fall. The optional [CMU timing](balance.md#recorded-timing) only shapes the reach. Include the CMU credit when using that version.
 
+## Walking and turning
+
+Run `node tools/shorts.mjs walking --preview` and omit the flag for `out/clips/24-walking.mp4`. Cut 24 runs the [walking checks](walking.md#checks-and-boundaries) before recording first steps, left and right foot loads, a turn and a 32 N·s lateral recovery. The load bars show simulated ground forces. Include the [CMU credit](mocap.md#source) if the build uses the cached walk cycle.
+
 ## Next milestone
 
 1. Save a reproducible baseline and note the revision, recipe, units and camera. Decide on a single change that can be seen in a short comparison.

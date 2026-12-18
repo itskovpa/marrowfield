@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Walking lab · Marrowfield</title>
+  <style>WORKBENCH_STYLES
+BALANCE_STYLES
+    #stage { cursor: grab; }
+    #stage:active { cursor: grabbing; }
+    #drive { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    #drive button { padding: 8px 3px; touch-action: manipulation; }
+    #drive button[aria-pressed=true] { color: var(--mint); border-color: var(--mint); background: #25423e; }
+    #split { display: flex; justify-content: space-between; }
+    #split span:first-child { color: var(--mint); }
+    #split span:last-child { color: var(--amber); }
+    #loads { height: 6px; background: var(--amber); }
+    #loads div { height: 100%; background: var(--mint); }
+    #loads.empty { background: var(--rim); }
+    .inspector section { gap: 11px; padding-block: 16px; }
+    @media (max-width: 520px) { header strong { display: none; } header .actions .balance-link { display: inline; } }
+  </style>
+  <script type="importmap">WORKBENCH_MODULES</script>
+  <script type="application/json" id="input">WALK_INPUT</script>
+  <script type="module">import 'workbench/walk.mjs';</script>
+</head>
+<body>
+  <header>
+    <svg class="brand" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 25V8l7 6 6-10 6 10 7-6v17l-7-5-6 8-6-8zM10 14v6m12-6v6M3 8l13 11L29 8M16 19v9"/></svg>
+    <strong>Marrowfield</strong><h1>Walking lab</h1>
+    <div class="actions">
+      <a class="balance-link" href="balance.html">Reach lab</a>
+      <button id="pause">Pause</button><button id="reset">Reset</button>
+    </div>
+  </header>
+  <main>
+    <canvas id="stage" tabindex="0" aria-label="Walking character. Drag to orbit, scroll to zoom."></canvas>
+    <div class="toolbar">
+      <strong id="status" role="status">Standing</strong>
+      <div class="actions">
+        <button id="view">Fit view</button>
+        <select id="layer" aria-label="Visible layer">
+          <option value="skin">Skin</option><option value="muscles">Muscles</option><option value="bones">Skeleton</option>
+        </select>
+      </div>
+    </div>
+    <div class="hint">Drag to orbit · Scroll to zoom · Space to stop</div>
+  </main>
+  <aside class="inspector">
+    <section>
+      <h2>Walk & turn</h2>
+      <div id="drive">
+        <button data-key="q">Step left</button><button class="primary" data-key="w">Forward</button><button data-key="e">Step right</button>
+        <button data-key="a">Turn left</button><button data-key="s">Back</button><button data-key="d">Turn right</button>
+      </div>
+      <button id="stop">Stop</button>
+      <p>Click to toggle. Hold W / S to walk, A / D to steer, Q / E to sidestep.</p>
+      <label>Walk speed <output id="speedValue"></output><input id="speed" type="range" min="0.35" max="1.1" step="0.05" value="0.9"></label>
+      <p id="cycle"></p>
+    </section>
+    <section>
+      <h2>Balance</h2>
+      <div id="split"><span id="left"></span><span id="right"></span></div>
+      <div id="loads"><div></div></div>
+      <label>Push toward <select id="direction">
+        <option value="90">Left</option><option value="-90">Right</option><option value="0">Forward</option><option value="180">Back</option>
+        <option value="45">Forward left</option><option value="-45">Forward right</option><option value="135">Back left</option><option value="-135">Back right</option>
+      </select></label>
+      <label>Impulse <output id="pushValue"></output><input id="push" type="range" min="4" max="70" step="1" value="32"></label>
+      <button id="apply">Push chest</button>
+      <label><input id="recover" type="checkbox" checked> Allow recovery steps</label>
+      <label>Floor friction <output id="frictionValue"></output><input id="friction" type="range" min="0" max="1" step="0.05" value="0.85"></label>
+    </section>
+    <section>
+      <label><input id="guides" type="checkbox" checked> Show footprints and forces</label>
+      <p>The white dot tracks mass. Gold marks the center of pressure. Lines show the ground forces under each foot.</p>
+    </section>
+  </aside>
+  <footer>
+    <div>Speed<strong id="velocity"></strong></div>
+    <div>Distance<strong id="distance"></strong></div>
+    <div>Steps<strong id="steps"></strong></div>
+    <div>Support<strong id="support"></strong></div>
+    <div>Physics<strong id="cost"></strong></div>
+  </footer>
+</body>
+</html>

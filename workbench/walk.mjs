@@ -1,0 +1,144 @@
+import { buildBody } from '../src/anatomy/body.mjs';
+import { buildRig } from '../src/anatomy/rig.mjs';
+import { fallSurface } from '../src/anatomy/walking.mjs';
+import { locomotion } from '../src/motion/locomotion.mjs';
+import { walkingView } from '../src/render/walking.mjs';
+
+const element = id => document.getElementById(id);
+const input = JSON.parse(element('input').textContent);
+const rig = buildRig(buildBody(input.body)), state = locomotion(rig.body, 240, fallSurface(rig, input.cycle));
+const canvas = element('stage'), { camera, render } = walkingView(canvas, rig, input.cycle);
+const controls = [...element('drive').children];
+const held = new Set(), toggled = new Set();
+const opposite = { w: 's', s: 'w', q: 'e', e: 'q', a: 'd', d: 'a' };
+let paused = false, dirty = true, distance = 0, cost = 0, pending = 0;
+const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+element('cycle').textContent = input.cycle ? 'Upper-body motion from CMU walk 02_01.' : 'Procedural gait. No cached walk recording.';
+
+function steer() {
+  const active = key => Number(held.has(key) || toggled.has(key));
+  const stride = active('w') - active('s'), turn = active('a') - active('d'), step = active('q') - active('e');
+  const speed = Number(element('speed').value);
+  state.steer(stride * (stride < 0 ? Math.min(speed, 0.6) : speed), turn * 0.7, step * 0.22);
+  for (const button of controls) button.setAttribute('aria-pressed', !!active(button.dataset.key));
+  dirty = true;
+}
+function stop() {
+  held.clear();
+  toggled.clear();
+  steer();
+}
+for (const button of controls) {
+  button.onclick = () => {
+    const key = button.dataset.key;
+    toggled.delete(opposite[key]);
+    if (toggled.has(key)) toggled.delete(key);
+    else toggled.add(key);
+    steer();
+  };
+}
+element('stop').onclick = stop;
+window.addEventListener('keydown', event => {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.target.matches('input,select')) return;
+  const key = event.key.toLowerCase();
+  if (key === ' ' && !event.target.matches('button')) {
+    event.preventDefault();
+    stop();
+  }
+  if (!(key in opposite) || event.repeat) return;
+  toggled.delete(key);
+  toggled.delete(opposite[key]);
+  held.add(key);
+  steer();
+});
+window.addEventListener('keyup', event => {
+  if (held.delete(event.key.toLowerCase())) steer();
+});
+window.addEventListener('blur', () => {
+  held.clear();
+  steer();
+});
+element('pause').onclick = () => {
+  paused = !paused;
+  element('pause').textContent = paused ? 'Resume' : 'Pause';
+};
+element('reset').onclick = () => {
+  stop();
+  if (paused) element('pause').click();
+  distance = pending = 0;
+  state.reset();
+};
+element('recover').onchange = event => state.recover = event.target.checked;
+element('guides').onchange = event => camera.guides = event.target.checked;
+element('layer').onchange = event => camera.mode = event.target.value;
+element('apply').onclick = () => {
+  if (state.fallen) return;
+  const angle = state.mass.yaw + Number(element('direction').value) * Math.PI / 180;
+  const impulse = Number(element('push').value);
+  state.push(impulse * Math.sin(angle), impulse * Math.cos(angle));
+};
+for (const [id, unit] of [['speed', ' m/s'], ['push', ' N·s'], ['friction', '']]) {
+  const slider = element(id);
+  slider.oninput = () => {
+    slider.style.setProperty('--progress', 100 * (slider.value - slider.min) / (slider.max - slider.min) + '%');
+    element(id + 'Value').textContent = slider.value + unit;
+    if (id === 'speed') steer();
+    if (id === 'friction') state.friction = Number(slider.value);
+  };
+  slider.oninput();
+}
+let orbit;
+canvas.onpointerdown = event => {
+  canvas.setPointerCapture(event.pointerId);
+  orbit = { across: event.clientX, up: event.clientY, yaw: camera.yaw, tilt: camera.tilt };
+};
+canvas.onpointermove = event => {
+  if (!canvas.hasPointerCapture(event.pointerId)) return;
+  camera.yaw = orbit.yaw + (event.clientX - orbit.across) * 0.009;
+  camera.tilt = clamp(orbit.tilt + (orbit.up - event.clientY) * 0.008, 0.06, 1.48);
+  dirty = true;
+};
+canvas.onwheel = event => {
+  event.preventDefault();
+  camera.zoom = clamp(camera.zoom * Math.exp(-event.deltaY * 0.001), 0.5, 2.5);
+  dirty = true;
+};
+element('view').onclick = () => Object.assign(camera, { yaw: 0.85 - state.mass.yaw, tilt: 0.28, zoom: 1 });
+function draw() {
+  const { mass, support } = state;
+  const load = [0, 0];
+  for (const point of support.points) load[point.side] += point.normal;
+  const total = load[0] + load[1], percent = total ? Math.round(100 * load[0] / total) : 0;
+  element('left').textContent = 'Left · ' + Math.round(load[0]) + ' N';
+  element('right').textContent = 'Right · ' + Math.round(load[1]) + ' N';
+  element('loads').firstElementChild.style.width = percent + '%';
+  element('loads').classList.toggle('empty', !total);
+  element('status').textContent = state.fallen ? 'Fallen · reset to stand' : state.mode;
+  element('velocity').textContent = Math.hypot(mass.vx, mass.vz).toFixed(2) + ' m/s';
+  element('distance').textContent = distance.toFixed(1) + ' m';
+  element('steps').textContent = state.steps;
+  element('cost').textContent = cost.toFixed(2) + ' ms/tick';
+  element('support').textContent = !total ? 'None' : percent === 100 ? 'Left' : percent === 0 ? 'Right' : 'Both';
+  render(state, canvas.clientWidth, canvas.clientHeight, Math.min(1.5, devicePixelRatio));
+}
+new ResizeObserver(() => dirty = true).observe(canvas);
+window.addEventListener('change', () => dirty = true);
+window.addEventListener('click', () => dirty = true);
+let previous = performance.now();
+function animate(now) {
+  if (!paused) pending = Math.min(0.08, pending + (now - previous) / 1000);
+  previous = now;
+  const start = performance.now();
+  let ticks = 0;
+  while (pending >= state.dt) {
+    state.step();
+    if (!state.fallen) distance += Math.hypot(state.mass.vx, state.mass.vz) * state.dt;
+    pending -= state.dt;
+    ticks++;
+  }
+  if (ticks) cost = 0.94 * cost + 0.06 * (performance.now() - start) / ticks;
+  if (dirty || ticks) draw();
+  dirty = false;
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);

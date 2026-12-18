@@ -35,4 +35,4 @@ At 240 and 480 Hz, +32 and −30 N·s chest impulses recover in one step on the 
 
 The default target is 0.65 m forward and 1.18 m high. On each side the settled rendered palm misses it by about 1.5 mm unloaded and 10.5 mm with 4 kg attached. These are endpoint tests, not anatomical accuracy. On an i7-14700KF with Node 26.13.1 a local run over 600 frames gave 0.207 ms median and 0.230 ms p95 for four physics steps without rendering. Re-measure on the target hardware.
 
-Sideways motion, yaw, uneven ground, self-collision, free objects, finger contacts and getting up after a fall are not solved. Floor probes can miss local geometry. The older tissue experiments still use separate inertias. Extending this controller to lateral weight transfer needs 3D contact and a support polygon, not just another camera angle.
+This reach controller is planar. For sideways motion, yaw, support polygons and lateral weight transfer use the separate [3D walking lab](walking.md). Uneven ground, self-collision, free objects, finger contacts and getting up after a fall remain open. Floor probes can miss local geometry. The older tissue experiments still use separate inertias.
