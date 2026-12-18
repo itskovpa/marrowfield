@@ -118,7 +118,7 @@ export function walkingView(canvas, rig, cycle) {
       }
     }
     raster.begin(pixels, rows);
-    for (const box of state.control?.field.boxes ?? []) {
+    for (const box of state.control?.field?.boxes ?? []) {
       if (Math.hypot(box.x - mass.x, box.z - mass.z) < 12) drawObstacle(raster, view, scale * density, box);
     }
     draw((mesh, matrix, color) => raster.draw(mesh, compose(view, matrix), scale * density, color, 1),

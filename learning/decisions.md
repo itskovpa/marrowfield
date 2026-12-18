@@ -6,6 +6,8 @@
 
 ## L002
 
+**Muscle-driven balance · 2026-12-18.** A stable-looking stance can hide an incorrect load split. Average mirrored heel and toe positions and check each foot against half the standing load. With fast internal rotations, advancing pelvis velocity alone changed the summed momentum of the segments on ice. Advance total linear momentum from external impulses and recover the pelvis velocity using the new segment axes. Guard with [force-path and loss-of-drive tests](../tools/muscle-balance.mjs), including a frictionless hand push, removal of knee drive, hand contact before head impact and paired tick rates. Keep simulated muscle groups distinct from the anatomy displayed over them.
+
 **Limb motion and support · 2026-12-18.** Recentering every pose erased the weight shift caused by moving an arm. Measure the change relative to nominal motion before compensating, feed the gravity lever into limited support torque and verify both recovery and failure. In flight, test angular impulse and actual landing velocity together. A lean that helped during stance opposed the desired foot correction in flight. Guard the [hierarchy](../tools/hierarchy.mjs) and repeat [paired push timings](../tools/momentum.mjs).
 
 **Obstacle contact · 2026-12-18.** The finite difference at the transition to a brace included a pose change and could launch a heavy block. Use the tumbling body's velocity during the handoff. Check position separately from impulse so a prescribed brace cannot reach through a blocking face. Guard the block speed and segment clearance at both tick rates.

@@ -4,8 +4,57 @@ import { fallSurface, walkingFrames } from '../../src/anatomy/walking.mjs';
 import { anatomyLayers } from '../../src/render/layers.mjs';
 import { locomotion } from '../../src/motion/locomotion.mjs';
 import { recoveryController } from '../../src/motion/recovery.mjs';
+import { stance } from '../../src/motion/stance.mjs';
 import { walkingView } from '../../src/render/walking.mjs';
 import { createStudio, mint, amber } from './studio.mjs';
+
+export function stanceStory(recipe) {
+  const rig = buildRig(buildBody(recipe.body)), studio = createStudio();
+  const stage = new OffscreenCanvas(1080, 1020), view = walkingView(stage, rig);
+  const state = stance(rig);
+  for (let i = 0; i < 84; i++) state.step();
+  const restPressure = state.support.pressure.z;
+  const quad = state.muscles.pairs.find(p => p.joint.name === 'left:shin/pitch').units[1];
+  const cuts = [
+    ['Bend the knees', 'Watch the quadriceps pull', 'as the body lowers.'],
+    ['Stay upright', 'A small push shifts pressure', 'toward the toes.'],
+    ['Catch the fall', 'Triple the impulse.', 'The arms reach for the floor.'],
+    ['Switch off drive', 'Muscle tension fades.', 'The legs give way under gravity.'],
+  ];
+  let shot, tick;
+  return time => {
+    const index = Math.floor(time / 3), phase = time % 3;
+    const target = Math.round(30 + phase * [216, 112, 137, 147][index]);
+    if (shot !== index || target < tick) {
+      state.strength = 1;
+      state.reset();
+      tick = 0;
+      shot = index;
+    }
+    while (tick < target) {
+      if (tick === 84) {
+        if (!index) state.crouch = true;
+        else if (index === 3) state.strength = 0;
+        else state.control.disturb('chest', 'push', 0, index === 1 ? 15 : 45);
+      }
+      if (tick === 370) state.crouch = false;
+      state.step();
+      tick++;
+    }
+    studio.begin();
+    Object.assign(view.camera, { guides: index === 1, zoom: index === 2 ? .91 : 1,
+      tilt: .21, yaw: [1.12, 1.4, 1.2, .8][index], mode: !index ? 'muscles' : 'skin' });
+    view.render(state, 1080, 1020);
+    studio.context.drawImage(stage, 0, 348);
+    studio.text(['Left quadriceps', '15 N·s', '45 N·s', 'Muscle drive'][index], 86, 408, 40, amber);
+    const reading = !index ? Math.round(quad.tensionN) + ' N' :
+      index === 1 ? 'Pressure shift ' + Math.round(1000 * (state.support.pressure.z - restPressure)) + ' mm' :
+      index === 3 ? (state.strength ? 'On' : 'Off') : state.mode;
+    studio.text(reading, 940, 408, 40, mint, 600, 'right');
+    const [title, ...lines] = cuts[index];
+    return studio.finish(time, '35', title, lines, mint);
+  };
+}
 
 export function hierarchyStory(recipe) {
   const rig = buildRig(buildBody(recipe.body)), studio = createStudio();

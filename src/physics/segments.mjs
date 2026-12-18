@@ -27,6 +27,35 @@ export function segmentLayout(body) {
 
 const vector = () => new Float64Array(3);
 
+// For an articulated tree the velocity of each material vector is
+// available directly, including on the very first frame after an impulse.
+export function treeMomentum({ links, com }) {
+  const parts = links.map(({ name, kg }) => ({
+    name, kg, position: vector(), velocity: vector(), linear: vector(), angular: vector(), spin: vector(),
+  }));
+  const linear = vector(), angular = vector();
+  function sample() {
+    angular.fill(0);
+    linear.fill(0);
+    for (let i = 0; i < links.length; i++) {
+      const { site, kg, radii } = links[i], part = parts[i];
+      part.position.set(site.position);
+      part.velocity.set(site.velocity);
+      for (let k = 0; k < 3; k++) {
+        const a = (k + 1) % 3, b = (k + 2) % 3;
+        const orbital = (site.position[a] - com.position[a]) * site.velocity[b] -
+          (site.position[b] - com.position[b]) * site.velocity[a];
+        let spin = 0;
+        for (const p of radii) spin += p.position[a] * p.velocity[b] - p.position[b] * p.velocity[a];
+        part.spin[k] = kg * spin;
+        linear[k] += part.linear[k] = kg * site.velocity[k];
+        angular[k] += part.angular[k] = kg * (orbital + spin);
+      }
+    }
+  }
+  return { parts, kg: com.kg, center: com.position, linear, angular, sample };
+}
+
 // Each sample stores the center and three rotated covariance axes. Keeping
 // axes as vectors handles the mirrored frames on the right side as well.
 export function segmentMotion(body, kg) {

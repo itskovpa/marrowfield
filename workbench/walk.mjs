@@ -1,18 +1,20 @@
 import { buildBody } from '../src/anatomy/body.mjs';
 import { buildRig } from '../src/anatomy/rig.mjs';
 import { recoveryController } from '../src/motion/recovery.mjs';
+import { stance } from '../src/motion/stance.mjs';
 import { stepMetrics } from '../src/motion/step-metrics.mjs';
 import { walkingView } from '../src/render/walking.mjs';
 
 const element = id => document.getElementById(id);
 const input = JSON.parse(element('input').textContent);
-const rig = buildRig(buildBody(input.body)), state = recoveryController(rig, input.cycle, input.clips);
+const rig = buildRig(buildBody(input.body)), gait = recoveryController(rig, input.cycle, input.clips);
+const muscle = stance(rig);
+let state = gait, control = state.control;
 const canvas = element('stage'), { camera, render } = walkingView(canvas, rig, input.cycle);
 const controls = [...element('drive').children];
 const moves = [...element('acrobatics').children];
 const held = new Set(), toggled = new Set();
 const metrics = stepMetrics();
-const { control } = state;
 function showPanel(name) {
   for (const section of document.querySelectorAll('[data-group]')) section.hidden = section.dataset.group !== name;
   for (const tab of element('panels').children) tab.setAttribute('aria-pressed', tab.dataset.panel === name);
@@ -35,6 +37,61 @@ for (const part of state.momentum.parts) {
   for (const id of ['part', 'target']) element(id).add(new Option(partNames[part.name], part.name));
 }
 element('target').value = 'left:hand';
+for (const { joint } of muscle.muscles.pairs) {
+  const [part, axis] = joint.name.split('/');
+  const [side, bone] = part.split(':');
+  const names = { shin: 'knee', foot: 'ankle', thigh: 'hip', humerus: 'shoulder', ulna: 'elbow', hand: 'wrist' };
+  const label = bone ? (side === 'left' ? 'Left ' : 'Right ') + names[bone] : part === 'head' ? 'Neck' : 'Spine';
+  element('axis').add(new Option(label + ' · ' + axis, joint.name));
+}
+element('axis').value = 'left:shin/pitch';
+const jointPair = () => muscle.muscles.pairs[element('axis').selectedIndex];
+const degrees = radians => Math.round(radians * 180 / Math.PI);
+element('axis').onchange = () => {
+  const { joint } = jointPair();
+  element('angle').min = Math.ceil(joint.min * 180 / Math.PI);
+  element('angle').max = Math.floor(joint.max * 180 / Math.PI);
+  element('angle').value = degrees(joint.rest);
+  muscle.disabled = '';
+  muscle.goal = null;
+};
+element('axis').onchange();
+element('cut').onclick = () => muscle.disabled = muscle.disabled ? '' : jointPair().joint.name;
+element('freeTarget').onclick = () => muscle.goal = null;
+element('angle').oninput = event => {
+  muscle.goal = { joint: jointPair().joint, angle: Number(event.target.value) * Math.PI / 180 };
+  dirty = true;
+};
+function driveStrength() {
+  const value = Number(element('strength').value) / 100;
+  gait.control.balance.strength = value;
+  muscle.strength = element('release').getAttribute('aria-pressed') === 'true' ? 0 : value;
+}
+element('release').onclick = () => {
+  element('release').setAttribute('aria-pressed', element('release').getAttribute('aria-pressed') !== 'true');
+  driveStrength();
+};
+element('bend').onclick = () => muscle.crouch = !muscle.crouch;
+element('lightPush').onclick = () => muscle.control.disturb('chest', 'push', 0, 15);
+element('hardPush').onclick = () => muscle.control.disturb('chest', 'push', 0, 45);
+function controller(next) {
+  if (state === next) return;
+  state = next;
+  control = state.control;
+  const active = state === muscle;
+  document.body.classList.toggle('stance', active);
+  element('muscle').setAttribute('aria-pressed', active);
+  element('gait').setAttribute('aria-pressed', !active);
+  element('hint').textContent = 'Drag to orbit · Scroll to zoom · ' + (active ? 'L to bend' : 'Space to stop') + ' · P to pause';
+  document.querySelector('[data-panel="practice"]').disabled = active;
+  element('openTest').textContent = active ? 'Test balance' : 'Test balance & obstacles';
+  element('sequence').textContent = active ? 'Replay repeats the same pushes and joint targets.' : 'Replay repeats the same inputs at the original speed.';
+  element('repeat').disabled = true;
+  element('reset').click();
+  showPanel('motion');
+}
+element('muscle').onclick = () => controller(muscle);
+element('gait').onclick = () => controller(gait);
 for (const option of element('direction').options) element('aim').add(option.cloneNode(true));
 element('anticipate').onchange = e => control.anticipate = e.target.checked;
 function disturb(type) {
@@ -59,22 +116,25 @@ element('random').onchange = event => {
 };
 function startTrial(fresh) {
   if (fresh) {
-    const gait = element('trialGait').value;
+    const gait = state === muscle ? 'stance' : element('trialGait').value;
     trial = { seed: seed(), gait, speed: +(gait === 'run' ? element('runSpeed') : element('speed')).value,
       intensity: +element('excursion').value / 100 };
   }
   element('reset').click();
-  const slider = element(trial.gait === 'run' ? 'runSpeed' : 'speed');
-  slider.value = trial.speed;
-  slider.oninput();
-  element('trialGait').value = trial.gait;
+  if (state === gait) {
+    const slider = element(trial.gait === 'run' ? 'runSpeed' : 'speed');
+    slider.value = trial.speed;
+    slider.oninput();
+    element('trialGait').value = trial.gait;
+    toggled.add(trial.gait === 'run' ? 'r' : 'w');
+    steer();
+  }
   element('excursion').value = Math.round(trial.intensity * 100);
   element('excursion').oninput();
-  toggled.add(trial.gait === 'run' ? 'r' : 'w');
-  steer();
   element('random').checked = true;
   control.randomize(trial.seed, trial.intensity);
-  element('sequence').textContent = 'Trial ' + trial.seed + ' · ' + trial.speed + ' m/s · Replay keeps current grip and balance strength.';
+  element('sequence').textContent = 'Trial ' + trial.seed + (state === gait ? ' · ' + trial.speed + ' m/s' : '') +
+    ' · Replay keeps current grip and strength.';
   element('repeat').disabled = false;
 }
 element('newTrial').onclick = () => startTrial(true);
@@ -87,6 +147,7 @@ const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 element('cycle').textContent = input.cycle ? 'Upper-body motion from CMU walk 02_01.' : 'Procedural gait. No cached walk recording.';
 
 function steer() {
+  if (state === muscle) return;
   if (trialTick !== null) cancelTrial();
   const active = key => Number(held.has(key) || toggled.has(key));
   const stride = active('w') - active('s'), turn = active('a') - active('d'), step = active('q') - active('e');
@@ -156,6 +217,12 @@ window.addEventListener('keydown', event => {
     return stop();
   }
   if (event.repeat) return;
+  if (key === 'k') return controller(state === muscle ? gait : muscle);
+  if (state === muscle) {
+    if (key === 'l') return element('bend').click();
+    if (key === 'u') return element('release').click();
+    if (['g', 'h', 'b', 'x'].includes(key)) return;
+  }
   const shortcut = { m: 'movePart', f: 'shove', h: 'hurdle', b: 'block', x: 'clearBoxes',
     p: 'pause', 0: 'reset', g: 'rise', l: 'lower', n: 'random' }[key];
   if (shortcut) {
@@ -169,7 +236,7 @@ window.addEventListener('keydown', event => {
     dirty = true;
     return;
   }
-  if (state.busy()) return;
+  if (state === muscle || state.busy()) return;
   if (/^[1-6]$/.test(key)) return moves[+key - 1].click();
   if ('jwasdqer'.includes(key)) event.preventDefault();
   if (key === 'j') return runAndJump();
@@ -198,6 +265,10 @@ element('reset').onclick = () => {
   if (paused) element('pause').click();
   distance = pending = 0;
   metrics.reset();
+  if (state === muscle) {
+    element('release').setAttribute('aria-pressed', false);
+    driveStrength();
+  }
   state.reset();
 };
 element('recover').onchange = event => state.recover = event.target.checked;
@@ -208,6 +279,10 @@ element('apply').onclick = () => {
   cancelTrial();
   const angle = state.mass.yaw + Number(element('direction').value) * Math.PI / 180;
   const impulse = Number(element('push').value);
+  if (state === muscle) {
+    const direction = angle - state.mass.yaw;
+    return control.disturb('chest', 'push', impulse * Math.sin(direction), impulse * Math.cos(direction));
+  }
   state.push(impulse * Math.sin(angle), impulse * Math.cos(angle));
 };
 for (const [id, unit] of [['speed', ' m/s'], ['runSpeed', ' m/s'], ['push', ' N·s'], ['friction', ''],
@@ -216,12 +291,12 @@ for (const [id, unit] of [['speed', ' m/s'], ['runSpeed', ' m/s'], ['push', ' N�
   slider.oninput = () => {
     slider.style.setProperty('--progress', 100 * (slider.value - slider.min) / (slider.max - slider.min) + '%');
     element(id + 'Value').textContent = slider.value + unit;
-    if (id === 'strength') control.balance.strength = Number(slider.value) / 100;
+    if (id === 'strength') driveStrength();
     if (id === 'speed' || id === 'runSpeed') steer();
     if (id === 'friction') {
       cancelTrial();
-      state.friction = Number(slider.value);
-      state.runBlocked = false;
+      muscle.friction = gait.friction = Number(slider.value);
+      gait.runBlocked = false;
       dirty = true;
     }
   };
@@ -255,6 +330,32 @@ canvas.onwheel = event => {
   dirty = true;
 };
 element('view').onclick = () => Object.assign(camera, { yaw: 0.85 - state.mass.yaw, tilt: 0.28, zoom: 1 });
+function showMuscles() {
+  const pair = jointPair(), i = pair.joint.index;
+  const slider = element('angle');
+  if (!muscle.goal) slider.value = degrees(muscle.target[i]);
+  slider.style.setProperty('--progress', 100 * (slider.value - slider.min) / (slider.max - slider.min) + '%');
+  element('angleValue').textContent = slider.value + '° · Actual ' + degrees(muscle.model.q[i]) + '°';
+  element('freeTarget').disabled = !muscle.goal;
+  element('cut').setAttribute('aria-pressed', !!muscle.disabled);
+  element('cut').textContent = muscle.disabled ? 'Restore pair' : 'Disable pair';
+  slider.disabled = muscle.bracing || muscle.fallen;
+  for (const [i, id] of ['plus', 'minus'].entries()) {
+    const unit = pair.units[i];
+    element(id).textContent = unit.name;
+    element(id + 'Force').textContent = Math.round(unit.activation * 100) + '% · ' + Math.round(unit.tensionN) + ' N';
+    element(id + 'Level').value = unit.activation;
+  }
+  element('torque').textContent = pair.torque.toFixed(1) + ' N·m';
+  element('bend').setAttribute('aria-pressed', muscle.crouch);
+  for (const id of ['bend', 'lightPush', 'hardPush', 'release', 'apply']) element(id).disabled = muscle.fallen;
+  element('grip').hidden = !!muscle.friction;
+  element('grip').textContent = 'No grip. Horizontal pushes can cause a slide.';
+  element('status').textContent = muscle.mode;
+  element('response').textContent = muscle.fallen ? 'Reset · 0' :
+    'CoM ' + muscle.mass.y.toFixed(2) + ' m · ' + Math.round(muscle.strength * 100) + '% drive' +
+    (muscle.disabled ? ' · Pair off' : '');
+}
 function draw() {
   const { mass, support } = state;
   const { last, balance, field, contacts } = control;
@@ -262,19 +363,11 @@ function draw() {
   element('notice').textContent = event ? last.type + ' · ' + partNames[last.name] +
     (last.type === 'Move' ? '' : ' · ' + Math.hypot(last.x, last.z).toFixed(1) + ' N·s') : '';
   const tilt = Math.hypot(mass.pitch, mass.roll) * 180 / Math.PI;
-  const ahead = field.boxes.reduce((nearest, box) => {
-    const d = (box.x - mass.x) * Math.sin(mass.yaw) + (box.z - mass.z) * Math.cos(mass.yaw);
-    return d >= 0 ? Math.min(d, nearest) : nearest;
-  }, Infinity);
-  element('response').textContent = !state.fallen && !state.actionFrames ?
-    [(control.task || (Number.isFinite(ahead) ? 'Obstacle' : '')), Number.isFinite(ahead) ? ahead.toFixed(1) + ' m' : '',
-      tilt > 1 ? 'Lean ' + tilt.toFixed(1) + '°' : ''].filter(Boolean).join(' · ') : '';
+  if (state === muscle) showMuscles();
+  else showGait(tilt, field, contacts);
   element('balanceState').textContent = state.fallen ? 'Lost balance' : state.actionFrames ? 'Practice' :
     'Lean ' + tilt.toFixed(1) + '° · Mass shift ' + Math.round(1000 * Math.hypot(balance.x, balance.z)) + ' mm';
-  element('course').textContent = field.boxes.length + (field.boxes.length === 1 ? ' obstacle' : ' obstacles') +
-    ' · ' + contacts + (contacts === 1 ? ' contact impulse' : ' contact impulses');
   element('movePart').disabled = element('shove').disabled = !!(state.actionFrames || state.fallen);
-  element('hurdle').disabled = element('block').disabled = field.boxes.length >= 24;
   const load = [0, 0];
   for (const point of support.points) load[point.side] += point.normal;
   const total = load[0] + load[1], percent = total ? Math.round(100 * load[0] / total) : 0;
@@ -282,6 +375,21 @@ function draw() {
   element('right').textContent = 'Right · ' + Math.round(load[1]) + ' N';
   element('loads').firstElementChild.style.width = percent + '%';
   element('loads').classList.toggle('empty', !total);
+  showMetrics(mass, total, percent);
+  render(state, canvas.clientWidth, canvas.clientHeight, Math.min(1.5, devicePixelRatio));
+}
+function showGait(tilt, field, contacts) {
+  const { mass } = state;
+  const ahead = field.boxes.reduce((nearest, box) => {
+    const d = (box.x - mass.x) * Math.sin(mass.yaw) + (box.z - mass.z) * Math.cos(mass.yaw);
+    return d >= 0 ? Math.min(d, nearest) : nearest;
+  }, Infinity);
+  element('response').textContent = !state.fallen && !state.actionFrames ?
+    [(control.task || (Number.isFinite(ahead) ? 'Obstacle' : '')), Number.isFinite(ahead) ? ahead.toFixed(1) + ' m' : '',
+      tilt > 1 ? 'Lean ' + tilt.toFixed(1) + '°' : ''].filter(Boolean).join(' · ') : '';
+  element('course').textContent = field.boxes.length + (field.boxes.length === 1 ? ' obstacle' : ' obstacles') +
+    ' · ' + contacts + (contacts === 1 ? ' contact impulse' : ' contact impulses');
+  element('hurdle').disabled = element('block').disabled = field.boxes.length >= 24;
   const busy = state.busy();
   if ((busy || state.runBlocked) && (held.size || toggled.size)) stop();
   for (const control of [...controls, ...moves, element('run'), element('apply'), element('lower'), element('exercise'), element('stop')]) {
@@ -304,7 +412,6 @@ function draw() {
     !input.clips[selected] ? 'Procedural joint motion. Hold the low pose until you choose Get up.' :
     selected === 'lie' ? 'Recorded descent and rise from CMU.' :
     'CMU get-up motion. Practice plays it backward to lower the body.';
-  element('velocity').textContent = Math.hypot(mass.vx, mass.vz).toFixed(2) + ' m/s';
   const { cadence, speed, contact } = metrics.values;
   element('average').textContent = cadence ? speed.toFixed(2) + ' m/s' : '—';
   element('cadence').textContent = cadence ? Math.round(cadence) + ' / min' : '—';
@@ -314,6 +421,9 @@ function draw() {
     feedback ? 'Swing foot shift ' + Math.round(feedback.offset * 1000) + ' mm · Grip used ' +
       (state.running.airborne ? '—' : Math.round(feedback.effort * 100) + '%') :
       'Adjust foot placement and effort for pushes and grip.';
+}
+function showMetrics(mass, total, percent) {
+  element('velocity').textContent = Math.hypot(mass.vx, mass.vz).toFixed(2) + ' m/s';
   const tracked = state.momentum.parts.find(p => p.name === camera.part) ?? state.momentum;
   const playback = state.actionFrames && !state.aerial;
   element('kg').textContent = tracked.kg.toFixed(2) + ' kg';
@@ -324,7 +434,6 @@ function draw() {
   element('cost').textContent = cost.toFixed(2) + ' ms/tick';
   element('support').textContent = state.aerial?.support ?? (state.actionFrames ? 'Playback' : state.fallen ? 'Body' :
     state.running?.airborne ? 'Airborne' : !total ? 'None' : percent === 100 ? 'Left' : percent === 0 ? 'Right' : 'Both');
-  render(state, canvas.clientWidth, canvas.clientHeight, Math.min(1.5, devicePixelRatio));
 }
 new ResizeObserver(() => dirty = true).observe(canvas);
 window.addEventListener('change', () => dirty = true);
@@ -345,7 +454,7 @@ function animate(now) {
       element('trialStatus').textContent = state.fallen ? 'Lost balance after the push.' : 'Still running one second after the push.';
       trialTick = null;
     }
-    metrics.sample(state);
+    if (state === gait) metrics.sample(state);
     if (!state.fallen && !state.actionFrames) distance += Math.hypot(state.mass.vx, state.mass.vz) * state.dt;
     pending -= state.dt;
     ticks++;

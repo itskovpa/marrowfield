@@ -6,6 +6,8 @@ A physics-first toolkit for procedural characters and interactive 3D worlds. The
 
 ## Try 3D walking and balance
 
+Open the generated `out/walk.html` and press **K** for [muscle balance](docs/walking.md#muscle-balance). Use **L** to bend both knees, compare the two chest pushes, then **U** to relax or **0** to reset. Select any of 32 axes to compare target and actual angles, muscle tension and net torque. The standing experiment uses a floating pelvis and 15 dynamic segments. Travel uses the separate locomotion controller.
+
 Run `node tools/workbench.mjs` and open `out/walk.html`. Hold W to walk, A or D to turn and Q or E to sidestep. Try a sideways push from rest with recovery steps on and off. The [walking lab](docs/walking.md) combines 3D mass dynamics, foot placement and leg IK with optional captured upper-body motion.
 
 Hold **R** to run, steer with **A/D** and press **J** to jump in stride. Adjust walking (0.1–2.2 m/s) and running (1.5–8 m/s) independently. Compare step speed, cadence and contact time at the same target. **Running jump** also takes a run-up from rest. [Running and jumping](docs/walking.md#running-and-jumping) share a horizontal traction limit with the acrobatics controller.

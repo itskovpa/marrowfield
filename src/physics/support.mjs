@@ -4,6 +4,20 @@ export const footPivot = (body, pitch) => (pitch > 0 ? 0.201 : -0.07) * body.foo
 const turn = (start, end, point) =>
   (end.x - start.x) * (point.z - start.z) - (end.z - start.z) * (point.x - start.x);
 
+export function contactHull(points, hull) {
+  hull.length = 0;
+  points.sort((first, second) => first.x - second.x || first.z - second.z);
+  for (let pass = 0; pass < 2; pass++) {
+    const start = hull.length;
+    for (let index = 0; index < points.length; index++) {
+      const point = points[pass ? points.length - 1 - index : index];
+      while (hull.length >= start + 2 && turn(hull.at(-2), hull.at(-1), point) <= 0) hull.pop();
+      hull.push(point);
+    }
+    hull.pop();
+  }
+}
+
 export function soleSupport(body) {
   const scale = body.scale, length = body.footM / 0.25;
   const corners = Array.from({ length: 8 }, (_, index) => ({
@@ -30,16 +44,7 @@ export function soleSupport(body) {
     if (!points.length) return;
     center.x /= points.length;
     center.z /= points.length;
-    points.sort((first, second) => first.x - second.x || first.z - second.z);
-    for (let pass = 0; pass < 2; pass++) {
-      const start = hull.length;
-      for (let index = 0; index < points.length; index++) {
-        const point = points[pass ? points.length - 1 - index : index];
-        while (hull.length >= start + 2 && turn(hull.at(-2), hull.at(-1), point) <= 0) hull.pop();
-        hull.push(point);
-      }
-      hull.pop();
-    }
+    contactHull(points, hull);
   }
 
   function distribute(across, forward) {

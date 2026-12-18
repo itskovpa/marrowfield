@@ -54,6 +54,8 @@ These are gates, not calendar estimates. Do not call proxy geometry anatomically
 
 The [hierarchical controller](movement-control.md#hierarchical-controller) couples travel intent, obstacle anticipation, support, bounded posture correction and 15 segment targets. [Stress tests](walking.md#stress-test) cover impulses and internal movement during running flight. Compare ground transition loads, foot placement, trunk roll and recovery time with independent human perturbation trials before generalizing the tuned response.
 
+The [muscle balance experiment](walking.md#muscle-balance) solves 15 coupled inertias with 64 opposing muscle groups for stance and falls. Its [checks](../tools/muscle-balance.mjs) cover loss of drive, frictionless impulses and bracing. Extending this to travel requires a contact-aware step policy and validation against measured ground reactions and recovery timing.
+
 The [fall and recovery controller](walking.md#floor-practice) prescribes a directional brace while ground forces act on one dynamic body. Recorded and procedural get-ups do not yet solve joint torques or muscle activation. Next constrain palms, knees and feet during rising and measure slip and support loads. Couple reaching loads into spatial support before testing a freely movable object.
 
 The [acrobatics experiment](walking.md#jumps-and-acrobatics) solves center-of-mass flight and approximate transverse momentum during flips. [Running and jumping](walking.md#running-and-jumping) share a friction budget with these moves. Check failed launches and landings by removing grip. Vertical strength limits, contact-generated spin, disturbances during hand support and continuous deceleration from running into walking remain open.

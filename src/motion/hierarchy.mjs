@@ -1,3 +1,4 @@
+import { disturbanceSequence } from './disturbance.mjs';
 import { jointResponse } from './joint-response.mjs';
 import { postureControl } from './posture-control.mjs';
 import { obstacleField } from '../physics/obstacles.mjs';
@@ -11,7 +12,7 @@ export function movementControl(state, body) {
   const parts = new Map(momentum.parts.map(p => [p.name, p]));
   const balance = postureControl(state);
   const control = { joints, field, balance, anticipate: true, blocked: false, last: null, contacts: 0, task: '' };
-  let goal, low, sequence, clock = 0;
+  let goal, low, sequence;
   function command(...args) {
     goal = args;
     control.blocked = false;
@@ -49,18 +50,7 @@ export function movementControl(state, body) {
     return true;
   }
   function randomize(seed, intensity = .75) {
-    if (!Number.isInteger(seed) || !(intensity > 0 && intensity <= 1)) throw new RangeError('Invalid sequence');
-    let value = seed >>> 0;
-    const random = () => ((value = (Math.imul(value, 1664525) + 1013904223) >>> 0) / 4294967296);
-    sequence = () => {
-      const part = momentum.parts[Math.floor(random() * parts.size)];
-      const angle = random() * Math.PI * 2;
-      const type = random() < .6 ? 'move' : 'push';
-      const size = intensity * (.55 + .45 * random()) * (type === 'move' ? 1 : 21);
-      disturb(part.name, type, size * Math.cos(angle), size * Math.sin(angle));
-      clock += .68 + random() * 1.15;
-    };
-    clock = .48 + random() * .6;
+    sequence = disturbanceSequence(momentum.parts, disturb, seed, intensity);
   }
 
   function plan() {
@@ -113,7 +103,7 @@ export function movementControl(state, body) {
       control.task = '';
       return;
     }
-    if (sequence && (clock -= dt) <= 0) sequence();
+    sequence?.(dt);
     if (field.boxes.length || control.blocked || low) {
       field.advance(impulse);
       plan();

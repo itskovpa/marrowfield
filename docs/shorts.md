@@ -146,6 +146,8 @@ Cut 33 tracks hand and foot speeds, then replays a 20 N·s push at 2.325 s into 
 
 Cut 34 moves an upper arm during a run, clears a low hurdle and repeats a sliding block approach with look-ahead enabled and disabled. Use `node tools/shorts.mjs hierarchy --preview` and omit the flag for `out/clips/34-hierarchy.mp4`. The [hierarchy checks](../tools/hierarchy.mjs) exercise the same scenes. Include the [CMU credit](mocap.md#source) for the running reference.
 
+Cut 35 compares quadriceps tension during a knee bend, a 15 N·s forward chest push, bracing after 45 N·s and loss of drive. The pressure shift is the forward displacement of the measured center of sole pressure from rest. Use `node tools/shorts.mjs stance --preview` and omit the flag for `out/clips/35-muscle-balance.mp4`. The [stance checks](../tools/muscle-balance.mjs) run before rendering. All four scenes use the procedural body and simulated motion.
+
 ## Next milestone
 
 1. Save a reproducible baseline and note the revision, recipe, units and camera. Decide on a single change that can be seen in a short comparison.
