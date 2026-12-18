@@ -223,11 +223,18 @@ export function recoveryController(rig, cycle = null, clips = {}, hz = 240) {
     return true;
   }
 
+  function sliding() {
+    const stopSpeed = state.friction > 0 ? .04 * body.scale : 1e-9;
+    return state.fallen && !action && Math.hypot(mass.vx, mass.vz) >= stopSpeed;
+  }
+
   function advance() {
     if (!action) {
       step();
       if (state.fallen) {
-        if (state.fall.time > 1.6 && (pending === 'rise' || state.autoRise)) {
+        // A get-up clip resets horizontal velocity. Wait for ground contact
+        // to slow the slide first, including when automatic recovery is on.
+        if (state.fall.time > 1.6 && !sliding() && (pending === 'rise' || state.autoRise)) {
           const pelvis = walkingFrames(rig, state, cycle).pelvis;
           const name = Math.abs(pelvis[4]) > Math.abs(pelvis[6]) ? 'side' : pelvis[6] < 0 ? 'front' : 'back';
           pending = null;
@@ -267,7 +274,7 @@ export function recoveryController(rig, cycle = null, clips = {}, hz = 240) {
     Object.assign(state, { time, steps, catches, trail });
     clear();
   }
-  return Object.assign(state, { practice, autoRise: false, step: advance,
+  return Object.assign(state, { practice, autoRise: false, step: advance, sliding,
     reset() { clear(); reset(); },
     steer(...args) { if (!action && !pending && !state.fallen) steer(...args); },
     push(...args) { if (!action && !state.fallen) push(...args); },

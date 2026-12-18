@@ -42,7 +42,7 @@ export function locomotion(body, hz = 240, fallSurface = null) {
     reassess = 0;
     Object.assign(state, { active: true, fallen: false, fall: null, forward: 0, lateral: 0, turn: 0,
       time: 0, steps: 0, catches: 0, phase: 0, stride: 0, pace: 0, mode: 'Standing', capture: {}, trail: [],
-      running: null, jumpQueued: false, lostGrip: false });
+      running: null, jumpQueued: false, lostGrip: false, runBlocked: false });
     support.update(feet);
     support.distribute(mass.x, mass.z);
   }
@@ -283,7 +283,7 @@ export function locomotion(body, hz = 240, fallSurface = null) {
     lateral = bounded(lateral, -0.26, 0.26);
     turn = bounded(turn, -0.85, 0.85);
     if (forward === state.forward && turn === state.turn && lateral === state.lateral) return;
-    Object.assign(state, { forward, turn, lateral });
+    Object.assign(state, { forward, turn, lateral, runBlocked: false });
     requested = true;
   }
   function loseBalance(lostGrip = false) {
@@ -298,7 +298,8 @@ export function locomotion(body, hz = 240, fallSurface = null) {
     support.update([]);
   }
   function jump() {
-    if (state.fallen || state.forward <= 1.4 || state.running?.jumping || state.jumpQueued || state.running?.queued) return false;
+    if (state.fallen || state.friction <= 0 || state.forward <= 1.4 ||
+        state.running?.jumping || state.jumpQueued || state.running?.queued) return false;
     if (state.running) state.running.queued = true;
     else state.jumpQueued = true;
     return true;
@@ -310,6 +311,7 @@ export function locomotion(body, hz = 240, fallSurface = null) {
       state.mode = state.fall.time < 0.4 ? 'Bracing' : state.fall.time < 1.3 ? 'Landing' : 'Down';
       return;
     }
+    if (state.friction <= 0) state.jumpQueued = false;
     if (!state.running && state.forward > 1.4 && state.active && !queue[0]?.recovery && feet.every(foot => foot.planted)) {
       queue.length = 0;
       correction = null;
@@ -320,7 +322,18 @@ export function locomotion(body, hz = 240, fallSurface = null) {
     }
     if (state.running) {
       const result = state.running.advance();
-      if (result === 'slip' || result === 'fall' || !state.active) {
+      if (result === 'unsupported' && state.mode === 'Standing' && Math.hypot(mass.vx, mass.vz) < .001 * scale) {
+        // Still balanced on both feet. Reject an infeasible start without
+        // inventing a fall or leaving a jump queued for a later surface.
+        state.running = null;
+        steer(0);
+        state.runBlocked = true;
+      } else if (result === 'unsupported') {
+        // No powered impulse has been applied this tick. Advance the same
+        // interval under passive contact, preserving any existing momentum.
+        loseBalance(true);
+        state.fall.step(dt, state.gravity, state.friction);
+      } else if (result === 'slip' || result === 'fall' || !state.active) {
         loseBalance(result === 'slip');
       } else if (result === 'stop') {
         state.running = null;
@@ -331,7 +344,7 @@ export function locomotion(body, hz = 240, fallSurface = null) {
         requested = true;
         state.mode = 'Standing';
       }
-      return;
+      if (!state.runBlocked) return;
     }
     if (state.forward <= 1.4) state.jumpQueued = false;
     const omega = Math.sqrt(state.gravity / height);

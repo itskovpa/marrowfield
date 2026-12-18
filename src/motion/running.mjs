@@ -13,6 +13,7 @@ export function runner(body, state) {
   const ticks = seconds => Math.max(1, Math.round(seconds / dt));
   const contact = ticks(.2333), flight = ticks(.1167);
   let stance, frame, duration, air, leap, closing, start, target, yaw, startYaw;
+  let loading, brakeX, brakeZ, midX, midZ, releaseCost;
   let slipX, slipZ, swing, heel, entry, settling = false;
   let incoming = false;
   const speed = () => Math.hypot(mass.vx, mass.vz);
@@ -52,6 +53,13 @@ export function runner(body, state) {
     start = { x: mass.vx, z: mass.vz, vy: mass.vy, y: mass.y, pitch: feet[index].pitch };
     target = { x: Math.sin(yaw) * endSpeed, z: Math.cos(yaw) * endSpeed,
       vy: .5 * state.gravity * air * dt, y: closing ? dynamics.height : (leap ? .97 : .949) * scale };
+    loading = Math.min(1, v / (2 * scale));
+    const brake = closing ? 0 : .19 * scale * loading;
+    brakeX = Math.sin(startYaw) * brake;
+    brakeZ = Math.cos(startYaw) * brake;
+    midX = mix(start.x, target.x, .5) - brakeX;
+    midZ = mix(start.z, target.z, .5) - brakeZ;
+    releaseCost = Math.hypot(target.x - midX, target.z - midZ);
     swing = local(feet[1 - stance]);
     entry = state.stride;
     slipX = slipZ = 0;
@@ -62,6 +70,18 @@ export function runner(body, state) {
     begin(left.z >= right.z ? 0 : 1);
   }
 
+  // Braking and propulsion can cancel in the net impulse of a steady
+  // stride. Even then, reaching both midstance and toe-off costs grip.
+  // Compare a lower bound on that cost with the remaining normal impulse
+  // per kg. Re-evaluate during loading so a surface change cancels a jump.
+  function canFinishStance() {
+    const cost = frame * 2 < duration
+      ? Math.hypot(midX - mass.vx, midZ - mass.vz) + releaseCost
+      : Math.hypot(target.x - mass.vx, target.z - mass.vz);
+    const normal = state.gravity * (duration - frame) * dt + target.vy - mass.vy;
+    return cost <= state.friction * Math.max(0, normal) + 1e-10 * scale;
+  }
+
   // A cubic height curve between touchdown and toe-off gives a linear
   // normal load. Integrate it at the midpoint and limit horizontal impulse.
   function pushOff(u) {
@@ -70,11 +90,10 @@ export function runner(body, state) {
     const slope = 6 * (start.vy + target.vy - 2 * dy) / (h * h);
     const normal = Math.max(0, g + (6 * dy - 4 * start.vy - 2 * target.vy) / h + slope * (u * h - dt / 2));
     const vx = mass.vx, vz = mass.vz;
-    const loading = Math.min(1, Math.hypot(start.x, start.z) / (2 * scale));
-    const braking = closing ? 0 : .19 * scale * loading * Math.sin(Math.PI * u) ** 2;
+    const braking = Math.sin(Math.PI * u) ** 2;
     const drive = mix(ease(u), u, loading);
-    const dx = mix(start.x, target.x, drive) - Math.sin(startYaw) * braking - vx;
-    const dz = mix(start.z, target.z, drive) - Math.cos(startYaw) * braking - vz;
+    const dx = mix(start.x, target.x, drive) - brakeX * braking - vx;
+    const dz = mix(start.z, target.z, drive) - brakeZ * braking - vz;
     const grip = traction(mass, dx, dz, normal * dt, state.friction);
     mass.x += (vx + mass.vx) * .5 * dt;
     mass.z += (vz + mass.vz) * .5 * dt;
@@ -167,6 +186,7 @@ export function runner(body, state) {
   }
 
   function advance() {
+    if (state.friction <= 0) run.queued = false;
     if (frame === duration + air) {
       const landed = feet[1 - stance];
       landed.planted = true;
@@ -181,6 +201,7 @@ export function runner(body, state) {
       incoming = leap;
       begin(1 - stance);
     }
+    if (frame < duration && !canFinishStance()) return 'unsupported';
     frame++;
     const u = Math.min(1, frame / duration), f = frame > duration ? (frame - duration) / air : 0;
     run.airborne = f > 0;

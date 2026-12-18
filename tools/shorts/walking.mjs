@@ -7,6 +7,46 @@ import { recoveryController } from '../../src/motion/recovery.mjs';
 import { walkingView } from '../../src/render/walking.mjs';
 import { createStudio, mint, amber } from './studio.mjs';
 
+export function iceStory(recipe) {
+  const rig = buildRig(buildBody(recipe.body)), studio = createStudio();
+  const stage = new OffscreenCanvas(1080, 1020), view = walkingView(stage, rig);
+  const state = recoveryController(rig);
+  Object.assign(view.camera, { guides: false, tilt: .21, yaw: 1.16 });
+  const cuts = [
+    ['With grip', 'Run, jump and keep going.', 'The foot brakes, then pushes.'],
+    ['Grip lost', 'Keep running. Try to jump.', 'The next foot slips.'],
+    ['Already in flight', 'Grip disappears in midair.', 'The landing turns into a slide.'],
+  ];
+  let shot, tick;
+  return time => {
+    const index = Math.floor(time / 4), target = Math.round((time % 4) * .75 * 240);
+    if (shot !== index || target < tick) {
+      state.reset();
+      state.friction = .85;
+      state.steer(2.7);
+      shot = index;
+      tick = 0;
+    }
+    while (tick < target) {
+      if (tick === 240) {
+        if (index === 1) state.friction = 0;
+        state.jump();
+      }
+      if (index === 2 && state.running?.jumping && state.running.airborne) state.friction = 0;
+      state.step();
+      tick++;
+    }
+    studio.begin();
+    view.render(state, 1080, 1020);
+    studio.context.drawImage(stage, 0, 348);
+    const color = state.friction ? mint : amber;
+    studio.text('Friction  ' + state.friction.toFixed(2), 86, 408, 41, color);
+    studio.text(Math.hypot(state.mass.vx, state.mass.vz).toFixed(2) + ' m/s', 940, 408, 41, color, 600, 'right');
+    const [title, ...lines] = cuts[index];
+    return studio.finish(time, '32', title, lines, color);
+  };
+}
+
 export function runningStory(recipe, traction) {
   const rig = buildRig(buildBody(recipe.body)), studio = createStudio();
   const stage = new OffscreenCanvas(1080, 1020), view = walkingView(stage, rig);

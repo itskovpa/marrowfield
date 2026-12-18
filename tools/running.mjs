@@ -6,6 +6,7 @@ import { buildSkin } from '../src/anatomy/skin.mjs';
 import { walkingFrames } from '../src/anatomy/walking.mjs';
 import { transform } from '../src/geometry/frame.mjs';
 import { recoveryController } from '../src/motion/recovery.mjs';
+import { locomotion } from '../src/motion/locomotion.mjs';
 
 const body = buildBody(JSON.parse(await readFile('examples/lift.json')).body);
 const rig = buildRig(body), skin = buildSkin(rig);
@@ -125,25 +126,91 @@ for (const turn of [0, .7]) {
   near(a.x, b.x, turn ? .06 : .002);
   near(a.z, b.z, turn ? .06 : .002);
 }
-for (const hz of [240, 480]) {
-  for (const name of ['frontFlip', 'backFlip']) friction(hz, name);
-  for (const coast of [true, false]) {
-    const s = create(hz);
+// Drop grip immediately before every tick across a whole stride, queued
+// jump, loading, flight and landing. A flight already paid for may finish.
+function releaseSweep(hz) {
+  const rate = hz / 240;
+  for (let release = 504 * rate; release < 858 * rate; release++) {
+    const s = locomotion(body, hz);
+    s.standAt(1, -2, .7);
     s.steer(2.7);
-    if (coast) {
-      for (let i = 0; i < hz; i++) s.step();
-      s.steer(0);
-    } else assert(s.jump());
-    const before = speed(s.mass);
-    s.friction = 0;
-    for (let i = 0; i < hz && !s.fallen; i++) {
+    for (let i = 0; i < release; i++) {
+      if (i === 560 * rate) assert(s.jump());
       s.step();
-      near(speed(s.mass), before);
     }
-    assert(s.fallen && s.lostGrip);
+    assert(!s.fallen && s.running);
+    const { mass, dt } = s, { vx, vz } = mass;
+    s.friction = 0;
+    assert(!s.jump());
+    for (let i = 0; i <= .45 * hz && !s.fallen; i++) {
+      const { x, y, z, vy } = mass;
+      s.step();
+      near(mass.vx, vx);
+      near(mass.vz, vz);
+      near(mass.x, x + vx * dt);
+      near(mass.z, z + vz * dt);
+      if (!s.fallen) {
+        assert(s.running.airborne && !s.running.queued && !s.support.points.length);
+        near(mass.vy, vy - s.gravity * dt);
+        near(mass.y, y + (vy - .5 * s.gravity * dt) * dt);
+      }
+    }
+    assert(s.fallen && s.lostGrip && !s.running && !s.jumpQueued);
   }
 }
-console.log('Both flips require grip at launch and landing. Zero grip preserves horizontal momentum.');
+
+for (const hz of [240, 480]) {
+  for (const name of ['frontFlip', 'backFlip']) friction(hz, name);
+  releaseSweep(hz);
+  for (const queued of [true, false]) {
+    const s = create(hz);
+    s.steer(2.7);
+    if (queued) assert(s.jump());
+    s.friction = 0;
+    assert(!s.jump());
+    for (let i = 0; i < hz; i++) {
+      s.step();
+      assert(!s.fallen && !s.running && !s.jumpQueued && !s.steps);
+      near(speed(s.mass), 0);
+      near(s.mass.y, s.dynamics.height);
+    }
+    assert(s.runBlocked);
+    s.friction = .85;
+    s.step();
+    assert(!s.running && !s.jumpQueued);
+    s.steer(2.7);
+    s.step();
+    assert(s.running && !s.runBlocked);
+  }
+  for (const command of ['hold', 'jump', 'stop', 'queued']) {
+    const s = create(hz);
+    s.steer(2.7);
+    for (let i = 0; i < hz; i++) s.step();
+    const { vx, vz } = s.mass;
+    if (command === 'queued') assert(s.jump());
+    s.friction = 0;
+    if (command === 'stop') s.steer(0);
+    if (command === 'jump') assert(!s.practice('jump'));
+    s.autoRise = command === 'jump';
+    const ticks = s.autoRise ? 2 * hz : hz / 4;
+    for (let i = 0; i < ticks; i++) {
+      s.step();
+      near(s.mass.vx, vx);
+      near(s.mass.vz, vz);
+      assert(!s.running?.jumping && !s.actionFrames);
+    }
+    assert(s.lostGrip && s.fallen && s.fall.response);
+  }
+  for (const mu of [.05, .45]) {
+    const s = locomotion(body, hz);
+    s.steer(2.7);
+    for (let i = 0; i < hz; i++) s.step();
+    s.friction = mu;
+    for (let i = 0; i < hz; i++) s.step();
+    assert.equal(s.lostGrip, mu === .05);
+  }
+}
+console.log('Zero grip blocks new strides and jumps, preserves flight and sliding, and prevents both travelling flips.');
 
 // Pose and skin are checked separately from the point-mass physics.
 for (const velocity of [2.7, 3.2]) {

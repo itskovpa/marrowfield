@@ -122,7 +122,11 @@ for (const [id, unit] of [['speed', ' m/s'], ['push', ' N·s'], ['friction', '']
     slider.style.setProperty('--progress', 100 * (slider.value - slider.min) / (slider.max - slider.min) + '%');
     element(id + 'Value').textContent = slider.value + unit;
     if (id === 'speed') steer();
-    if (id === 'friction') state.friction = Number(slider.value);
+    if (id === 'friction') {
+      state.friction = Number(slider.value);
+      state.runBlocked = false;
+      dirty = true;
+    }
   };
   slider.oninput();
 }
@@ -153,19 +157,21 @@ function draw() {
   element('loads').firstElementChild.style.width = percent + '%';
   element('loads').classList.toggle('empty', !total);
   const busy = state.busy();
-  if (busy && (held.size || toggled.size)) stop();
+  if ((busy || state.runBlocked) && (held.size || toggled.size)) stop();
   for (const control of [...controls, ...moves, element('run'), element('apply'), element('lower'), element('exercise'), element('stop')]) {
     control.disabled = busy;
   }
   element('bound').disabled = !!(busy || state.jumpQueued || state.running?.queued || state.running?.jumping);
-  const grip = state.lostGrip ? 'Lost grip. Get up or reset to try again.' :
-    state.friction === 0 ? 'No grip. The floor can only push upward.' :
+  const grip = state.lostGrip && state.sliding() ? 'Lost grip. Sliding until the floor can slow the body.' :
+    state.lostGrip && !state.actionFrames ? 'Lost grip. Get up or reset to try again.' :
+    state.friction === 0 ? 'No grip. Raise friction to run or jump.' :
+    state.runBlocked ? 'Too little grip to start. Increase friction and try again.' :
     state.running?.slip > .001 || state.aerial?.slip > .001 ? 'Sliding on the floor.' : '';
   element('grip').hidden = !grip;
   if (element('grip').textContent !== grip) element('grip').textContent = grip;
   for (const button of moves) button.classList.toggle('playing', state.aerial?.name === button.dataset.move);
   element('rise').disabled = !state.getUpReady();
-  element('status').textContent = state.mode;
+  element('status').textContent = state.mode === 'Down' && state.sliding() ? 'Sliding' : state.mode;
   const selected = state.practiceMode ?? element('exercise').value;
   element('method').textContent = state.fallen && !state.actionFrames ?
     'Bracing and ground contact. Get up uses the landing orientation.' :

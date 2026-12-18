@@ -23,7 +23,9 @@ The [runner](../src/motion/running.mjs) enters at double support when the reques
 
 During stance a cubic height target determines a linear normal load. Horizontal braking, acceleration and changes of direction share the available friction. Unmet velocity accumulates as stance-foot slip. Beyond 7 cm at default scale the controller hands off to the fall solver. In flight, only gravity and explicit external impulses change linear momentum. Steering commands take effect on a subsequent contact. Tilt stabilization and yaw use a reduced controller. Knee lift, heel recovery, arm swing and trunk rotation are procedural. The stride period, flexed elbows and forward lean use [CMU](mocap.md#source) run 02_03 as a reference.
 
-In game code call `state.steer(2.7, turnRate)`, then `state.jump()` to queue a leap. The latter returns false for a duplicate or when no run is requested. The recovery controller also routes `state.practice('jump')` into that queue while running. Inspect `state.running?.airborne`, `state.running?.jumping`, `state.running?.slip` (m) and `state.lostGrip`. The latter persists through the fall until reset or recovery.
+Keep **Run** active and drag **Floor friction** to zero. A planted foot must brake before it propels the next stride, even at constant average speed. At each stance tick, compare the remaining velocity changes through midstance and toe-off with the available friction times the remaining normal impulse per kg. If that lower bound exceeds the budget, a stationary runner stays put and a moving runner loses support. A jump already in flight continues to touchdown. A queued jump is cancelled on loss of grip. While sliding, a queued or automatic get-up waits for ground forces to slow the body.
+
+In game code call `state.steer(2.7, turnRate)`, then `state.jump()` to queue a leap. The latter returns false for a duplicate, zero friction or when no run is requested. The recovery controller also routes `state.practice('jump')` into that queue while running. Inspect `state.running?.airborne`, `state.running?.jumping`, `state.running?.slip` (m), `state.runBlocked` and `state.lostGrip`. The latter persists through the fall until reset or recovery.
 
 ## Jumps and acrobatics
 
@@ -127,6 +129,6 @@ At 60 Hz the guard measures the peak absolute second difference of hip height an
 
 Run `node tools/recovery.mjs` for floor contact, four push directions, pose changes during falls, six low poses and their return to walking. Cached and fallback routes run separately when recordings are present.
 
-Run `node tools/running.mjs` to check alternating stance, per-contact friction, ballistic flight, pose continuity, floor clearance, walking transitions and 240/480 Hz agreement. Both flips repeat on the same controller with dry, low and zero grip and with grip removed in flight. A moving start on ice checks that the controller cannot erase momentum by requesting a stop.
+Run `node tools/running.mjs` to check alternating stance, per-contact friction, ballistic flight, pose continuity, floor clearance, walking transitions and 240/480 Hz agreement. Both flips repeat on the same controller with dry, low and zero grip and with grip removed in flight. Remove grip at every tick across a stride, jump and landing. Repeat with Run held, Stop requested, a queued or new jump and automatic recovery.
 
 This is a reduced model on a level plane. The simulated mass is a proxy, independent of the detailed limb inertias. Walking retains fixed planted anchors even at low friction. Running and acrobatics allow sliding. Uneven terrain, self-collision and muscle-driven locomotion remain open. The [planar reach lab](balance.md) still handles joint torques and loaded reaches separately.

@@ -6,6 +6,8 @@
 
 ## L002
 
+**Sustained motion · 2026-12-18.** In ed7693e a runner could keep striding and jump with zero friction because the stance slip reset each step. Testing a stop at the same time as removing grip masked this failure. Change one input at a time. Hold the movement command through grip loss, then vary pending and new requests. Check braking and propulsion separately even if their net impulse vanishes. Check release throughout every phase and follow velocity into recovery. Guard with the [release sweep](../tools/running.mjs).
+
 **Grip and playback · 2026-12-18.** In e9651d7 the travelling flips reached the same landing at zero and normal friction. Successful trajectory tests had missed a controller that wrote the pose directly. Verify both a feasible action and a negative control through the live controller. Remove grip before takeoff and again during flight. Check that the floor cannot supply horizontal impulse without friction, airborne momentum persists and a failed landing transfers velocity into the fall. Reuse the cached action across trials. Guard with [running and traction checks](../tools/running.mjs).
 
 **Takeoff and inversion · 2026-12-18.** A fixed toe can coexist with a sudden change in takeoff speed. Match center velocity at the support exchange and track the center of the whole body through flight. A tucked pelvis moves relative to that center. Check both feet even when the pose looks symmetric. Using anatomical rest width in a narrower walking stance shifted the far toe by 8 mm. Check both palm anchors through inversion, including thumb clearance. Guard with [the acrobatics checks](../tools/acrobatics.mjs).

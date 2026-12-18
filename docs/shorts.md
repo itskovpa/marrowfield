@@ -140,6 +140,8 @@ Cut 28 shows two-foot takeoff and both single-leg hops in slow motion. Cut 29 op
 
 Cut 30 shows a running start and a jump, then replays takeoff, flight and landing with the simulated horizontal speed. Cut 31 repeats a front flip with normal grip, zero grip and grip removed in flight. Both run the [contact checks](../tools/running.mjs) first. Use `node tools/shorts.mjs running --preview` and `node tools/shorts.mjs traction --preview`. Omit the preview flag to encode `out/clips/30-running.mp4` and `out/clips/31-traction.mp4`. Include the [CMU credit](mocap.md#source) for the running reference. The grip comparison tests horizontal impulse on a level floor.
 
+Cut 32 keeps Run active and requests a jump after one second. The three trials keep grip, remove it before the jump request or remove it in flight. The readouts show friction and horizontal speed at 75% playback speed. Run `node tools/shorts.mjs ice --preview` and omit the flag for `out/clips/32-ice.mp4`.
+
 ## Next milestone
 
 1. Save a reproducible baseline and note the revision, recipe, units and camera. Decide on a single change that can be seen in a short comparison.
