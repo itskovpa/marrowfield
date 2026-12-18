@@ -11,6 +11,7 @@ import { createStudio, ease, amber, mint, coral, paper, bone, orange, green } fr
 import { skinStory } from './skin.mjs';
 import { calibrationStory, tissueStory } from './tissue.mjs';
 import { muscleStory } from './muscles.mjs';
+import { balanceStory } from './balance.mjs';
 import { anchorStory } from './anchors.mjs';
 import { kickStory } from './kick.mjs';
 import { targetStory, handoffStory } from './target.mjs';
@@ -23,6 +24,7 @@ const colors = { radius: orange, ulna: green, humerus: bone };
 const pose = (arm, bend, turn) => poseArm(arm, 'left', bend * radians, turn * radians);
 
 export function createStory({ recipe, before, story, still }) {
+  if (story === 'balance') return balanceStory(recipe);
   if (story === 'collection') return collectionStory(before);
   if (story === 'transition') return transitionStory(before);
   if (story === 'posture') return postureStory(before);

@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { importMap } from './modules.mjs';
+import { reachTiming } from './reach-timing.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = path => readFile(new URL(path, root), 'utf8');
@@ -8,6 +9,15 @@ const template = (await read('workbench/index.html'))
   .replace('WORKBENCH_STYLES', await read('workbench/style.css'))
   .replace('WORKBENCH_MODULES', JSON.stringify({ imports }));
 await mkdir(new URL('out/', root), { recursive: true });
+const { body } = JSON.parse(await read('examples/lift.json'));
+const timing = await reachTiming(body);
+const balance = (await read('workbench/balance.html'))
+  .replace('WORKBENCH_STYLES', await read('workbench/style.css'))
+  .replace('BALANCE_STYLES', await read('workbench/balance.css'))
+  .replace('WORKBENCH_MODULES', JSON.stringify(await importMap('workbench/balance.mjs')))
+  .replace('BALANCE_INPUT', JSON.stringify({ body, timing }));
+await writeFile(new URL('out/balance.html', root), balance);
+console.log('out/balance.html: ' + (timing ? 'CMU reach timing' : 'procedural timing'));
 for (const name of ['workbench', 'target', 'landmarks', 'hands', 'muscles']) {
   const recipe = JSON.parse(await read(name === 'landmarks' ? 'examples/landmarks.json' : 'examples/muscle.json'));
   if (name === 'target') Object.assign(recipe.workbench, { take: 'target', selected: 'femur', frame: 145 });

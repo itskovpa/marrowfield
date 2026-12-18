@@ -6,6 +6,8 @@
 
 ## L002
 
+**Owner feedback and experiment · 2026-12-18 · coordinated movement.** Isolated limb actions looked unnatural. When a hand target or impulse changes balance, include the free pelvis, trunk, opposite arm, legs and ground reactions. A matching wrist or an upright drawing does not prove support. Verify free fall with no contacts, collapse with drive off and the same push with stepping enabled and disabled. A probe-only test missed fingers and torso below the floor; measure the posed skin too. Run `node tools/balance.mjs` and keep [the planar limits](../docs/balance.md#checks-and-boundaries) explicit. Captured timing can guide the action without overriding contact.
+
 **Experiment · 2026-12-13 · missing motion.** Matching the wrist did not animate the fingers. Both grouped finger channels were constant across 19 CMU takes; large thumb Euler changes could coexist with a stationary direction relative to the palm. Check parent-relative motion before trusting channel names or ranges. Preserve useful capture, allow per-joint overrides and label gesture and muscle-shape estimates separately. Keep them out of the reduced tissue solve. Guard both sides with `node tools/hands.mjs`, `node tools/enclosure.mjs --hands --full` and the [loaded transition](../docs/hands.md#checks).
 
 **Experiment · 2026-12-12 · stride handoff.** Match support phases before mixing clips. Different capture origins must not contribute to character velocity. Measure forward travel at the transformed hip center rather than the translation column of a rotating pelvis frame. `node tools/transition.mjs` checks both seams, regional isolation, time-step sensitivity and release against a no-torque take. This does not establish planted-foot accuracy.

@@ -112,6 +112,10 @@ The optional directory argument **executes the chosen checkout's local recipe lo
 
 `node tools/shorts.mjs muscles --still` draws `out/muscles.png`. The left panel disables the added paths on the same reduced lift at 3 s. The next two panels show the [expanded layer](musculature.md) from the front and back. Use `--preview` instead for the storyboard, then omit the flag to encode `out/clips/22-muscles.mp4`. The four cuts compare the reduced chest with the new pectorals, follow the back during the lift and show the hand study closing. The fingers are posed, not force-driven. Each command runs the sampled path checks first.
 
+## Active balance
+
+Run `node tools/shorts.mjs balance --preview` and omit the flag for `out/clips/23-balance.mp4`. Cut 23 runs the [balance checks](balance.md#checks-and-boundaries) before recording. It disables drive, reaches low, then applies the same 32 N·s chest impulse with recovery steps off and on. These are simulated planar trials, not full 3D balance or a recorded fall. The optional [CMU timing](balance.md#recorded-timing) only shapes the reach. Include the CMU credit when using that version.
+
 ## Next milestone
 
 1. Save a reproducible baseline and note the revision, recipe, units and camera. Decide on a single change that can be seen in a short comparison.

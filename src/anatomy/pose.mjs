@@ -72,7 +72,7 @@ export function poseRig({ body, arm, digits }, pose = {}) {
     poseDigits(digits, frames, side + ':', pose[side]);
     const thigh = joint(frames[`${side}:pelvis`], body.hip, -hip, 0, spread);
     const shin = joint(thigh, body.knee, knee);
-    const glide = 16 * unit * Math.max(0, (knee * 180 / Math.PI - 55) / 80) ** 2;
+    const glide = pose.hingeKnees ? 0 : 16 * unit * Math.max(0, (knee * 180 / Math.PI - 55) / 80) ** 2;
     if (glide) {
       for (const index of [3, 7, 11]) shin[index] += shin[index - 1] * glide;
     }

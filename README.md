@@ -4,6 +4,10 @@ A physics-first toolkit for procedural characters and interactive 3D worlds. The
 
 **Design rule:** record motion when the outcome is known; spend simulation time where the player can change it. A character has one body definition, not separate animation and physics versions.
 
+## Try active balance
+
+Run `node tools/workbench.mjs`, then open `out/balance.html`. Push the chest forward, reset, disable recovery steps and repeat. Drag the target to see the legs, trunk and arms work together. The [balance lab](docs/balance.md) solves forward and backward dynamics on a free pelvis, not full 3D balance. Cache the [reach recording](docs/balance.md#recorded-timing) before building to add captured timing.
+
 ## Play captured motion
 
 Run `node tools/mocap.mjs --download walk run cartwheel` for three animated GLBs in `out/mocap/`. Omit the names for all 19 takes. [Search the CMU catalog, rebuild offline and compare the character with the recordings](docs/mocap.md).
@@ -69,6 +73,6 @@ Use `node tools/verify.mjs --full` to check enclosure at rest and all 361 frames
 - [Working modes](AGENTS.md) — how to request autonomous, interactive, or steering work.
 - [Project memory](learning/README.md) — the current principles, why they exist, and what would change them.
 
-**Current scope:** gate 1 in progress, with a working reduced experiment through skin. Fourteen pitch coordinates use 52 ligament fibers and 48 contractile units. Their endpoints are attached to generated bone triangles, not measured insertion footprints. See the [shaft and leverage comparisons](docs/references.md) and [limits of the containment check](docs/tissue.md#enclosure). The [target kick](docs/target.md#regional-handoff) switches one leg automatically between recording and simulation. Fingers are articulated kinematically. The model lacks coupled inertia, articular contact, balance, muscle-driven fingers and face, and general multi-region scheduling.
+**Current scope:** gate 1 in progress, with a working reduced experiment through skin. Fourteen pitch coordinates use 52 ligament fibers and 48 contractile units. Their endpoints are attached to generated bone triangles, not measured insertion footprints. See the [shaft and leverage comparisons](docs/references.md) and [limits of the containment check](docs/tissue.md#enclosure). The [target kick](docs/target.md#regional-handoff) switches one leg automatically between recording and simulation. Fingers are articulated kinematically. Only the separate balance lab couples segment inertia and active stance. Full 3D balance, articular contact, muscle-driven fingers and face, and general multi-region scheduling remain open.
 
 This is a game-development project, not a medical model. Body proportions and mechanical properties start as explicit, editable approximations. The plan distinguishes those approximations from anatomy still to be researched and validated.

@@ -50,6 +50,8 @@ These are gates, not calendar estimates. Do not call proxy geometry anatomically
 
 **Experiments toward gates 5–7:** [Target kick](target.md) connects a supported leg to a ball with reaction impulses. A seeded lane shares height samples between terrain contact and drawing. The timed gust affects only the ball in the marked region. Replay with a sparse skin cache and a separate three-body export exercise the package boundary. These tests do not establish free balance, grasp, carry, general multi-region scheduling or real-time crowd throughput. Keep the earlier anatomical gates open.
 
+**Gate 5 balance experiment:** the [balance lab](balance.md) couples forward–vertical motion, foot friction, bilateral reaching, a moving floor and recovery steps. The same chest impulse must topple the character when a recovery step is prohibited. Coupled pitch dynamics do not establish lateral balance or grasp. Next compare against held-out reaches and add lateral load transfer before testing a freely movable object.
+
 ## Runtime fidelity is a budget, not a camera-distance switch
 
 Choose simulation authority **per connected region**; choose mesh and shading detail independently. A distant hand holding a gameplay object may need a physics solve. A close-up idle face may only need a detailed visual surface.
