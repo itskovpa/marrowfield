@@ -8,6 +8,7 @@ const input = JSON.parse(element('input').textContent);
 const rig = buildRig(buildBody(input.body)), state = recoveryController(rig, input.cycle, input.clips);
 const canvas = element('stage'), { camera, render } = walkingView(canvas, rig, input.cycle);
 const controls = [...element('drive').children];
+const moves = [...element('acrobatics').children];
 const held = new Set(), toggled = new Set();
 const opposite = { w: 's', s: 'w', q: 'e', e: 'q', a: 'd', d: 'a' };
 let paused = false, dirty = true, distance = 0, cost = 0, pending = 0;
@@ -37,6 +38,13 @@ for (const button of controls) {
   };
 }
 element('stop').onclick = stop;
+for (const button of moves) {
+  button.onclick = () => {
+    stop();
+    state.practice(button.dataset.move);
+    if (paused) element('pause').click();
+  };
+}
 element('lower').onclick = () => {
   stop();
   state.practice(element('exercise').value);
@@ -120,9 +128,10 @@ function draw() {
   element('loads').classList.toggle('empty', !total);
   const busy = state.busy();
   if (busy && (held.size || toggled.size)) stop();
-  for (const control of [...controls, element('apply'), element('lower'), element('exercise'), element('stop')]) {
+  for (const control of [...controls, ...moves, element('apply'), element('lower'), element('exercise'), element('stop')]) {
     control.disabled = busy;
   }
+  for (const button of moves) button.classList.toggle('playing', state.aerial?.name === button.dataset.move);
   element('rise').disabled = !state.getUpReady();
   element('status').textContent = state.mode;
   const selected = state.practiceMode ?? element('exercise').value;
@@ -135,8 +144,8 @@ function draw() {
   element('distance').textContent = distance.toFixed(1) + ' m';
   element('steps').textContent = state.steps;
   element('cost').textContent = cost.toFixed(2) + ' ms/tick';
-  element('support').textContent = state.actionFrames ? 'Playback' : state.fallen ? 'Body' :
-    !total ? 'None' : percent === 100 ? 'Left' : percent === 0 ? 'Right' : 'Both';
+  element('support').textContent = state.aerial?.support ?? (state.actionFrames ? 'Playback' : state.fallen ? 'Body' :
+    !total ? 'None' : percent === 100 ? 'Left' : percent === 0 ? 'Right' : 'Both');
   render(state, canvas.clientWidth, canvas.clientHeight, Math.min(1.5, devicePixelRatio));
 }
 new ResizeObserver(() => dirty = true).observe(canvas);
@@ -144,7 +153,7 @@ window.addEventListener('change', () => dirty = true);
 window.addEventListener('click', () => dirty = true);
 let previous = performance.now();
 function animate(now) {
-  if (!paused) pending = Math.min(0.08, pending + (now - previous) / 1000);
+  if (!paused) pending = Math.min(0.08, pending + (now - previous) * Number(element('rate').value) / 1000);
   previous = now;
   const start = performance.now();
   let ticks = 0;

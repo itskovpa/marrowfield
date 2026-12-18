@@ -6,6 +6,8 @@
 
 ## L002
 
+**Takeoff and inversion · 2026-12-18.** A fixed toe can coexist with a sudden change in takeoff speed. Match center velocity at the support exchange and track the center of the whole body through flight. A tucked pelvis moves relative to that center. Check both feet even when the pose looks symmetric. Using anatomical rest width in a narrower walking stance shifted the far toe by 8 mm. Check both palm anchors through inversion, including thumb clearance. Guard with [the acrobatics checks](../tools/acrobatics.mjs).
+
 **Footfall jitter · 2026-12-18.** A planted foot stayed fixed while the leg reach limit jolted the pelvis. Check the change between consecutive 60 Hz displacements of the hip and knees in world space before applying the camera. Start knee flexion before heel strike, blend reach limits and keep ankle rotation continuous through toe-off. Guard six speeds with [the walking checks](../docs/walking.md#checks-and-boundaries).
 
 **Falling and rising · 2026-12-18.** Refresh contacts as the brace changes shape. Converting overlap from pose changes into upward speed launched the torso. Correct the overlap geometrically and select the get-up from the landing orientation because the body can roll after impact. Distinguish prescribed poses from muscle or joint torque control. Guard four push directions, low holds and return to walking with [the recovery checks](../tools/recovery.mjs).

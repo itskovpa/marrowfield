@@ -132,6 +132,10 @@ Cut 26 compares heel strike, toe-off and upper body motion at 1 m/s. Cache the C
 
 Cut 27 applies a forward 70 N·s push, shows the brace and recorded face-down get-up, then demonstrates a procedural half kneel and rise. Cache the [floor tracks](walking.md#floor-practice) with `node tools/recovery.mjs --download`. Preview with `node tools/shorts.mjs recovery --preview`. Omit the flag for `out/clips/27-recovery.mp4`. Keep both cuts local for review and include the [CMU credit](mocap.md#source) when sharing.
 
+## Jumps and somersaults
+
+Cut 28 shows two-foot takeoff and both single-leg hops in slow motion. Cut 29 opens with a real-time handstand and shows the two somersaults in slow motion. Both exercise the [walking lab controller](walking.md#jumps-and-acrobatics) and run the headless acrobatics checks before rendering. Run `node tools/shorts.mjs jumps --preview` and `node tools/shorts.mjs flips --preview`. Omit the preview flag to encode `out/clips/28-jumps.mp4` and `out/clips/29-flips.mp4`. Include the [CMU credit](mocap.md#source) for the reference movements. The clips show procedural animation with simulated flight and prescribed landings.
+
 ## Next milestone
 
 1. Save a reproducible baseline and note the revision, recipe, units and camera. Decide on a single change that can be seen in a short comparison.

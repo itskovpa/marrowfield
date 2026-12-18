@@ -7,6 +7,43 @@ import { recoveryController } from '../../src/motion/recovery.mjs';
 import { walkingView } from '../../src/render/walking.mjs';
 import { createStudio, mint, amber } from './studio.mjs';
 
+export function acrobaticsStory(recipe, flips) {
+  const rig = buildRig(buildBody(recipe.body)), studio = createStudio();
+  const canvas = new OffscreenCanvas(1080, 1020), view = walkingView(canvas, rig);
+  const state = recoveryController(rig);
+  view.camera.guides = false;
+  view.camera.tilt = .13;
+  view.camera.zoom = 1.16;
+  const cuts = flips ? [
+    [0, 'handstand', 1, 1.14, 'Handstand', 'The legs split on the way up.', 'Both palms stay planted.'],
+    [5, 'frontFlip', .69, 1.36, 'Front somersault', 'The knees pull in.', 'The body turns faster.'],
+    [8.5, 'backFlip', .71, 1.38, 'Back somersault', 'The body opens before landing.', 'The knees bend on contact.'],
+  ] : [
+    [0, 'jump', .66, 1.14, 'Two-foot jump', 'The arms swing back.', 'Both feet push off together.'],
+    [4, 'hopLeft', .55, -.64, 'Left foot', 'Weight shifts over one foot.', 'The free knee lifts.'],
+    [8, 'hopRight', .55, .72, 'Right foot', 'The other leg takes the load.', 'Watch the ankle roll down.'],
+  ];
+  let last, tick;
+  return time => {
+    const cut = cuts.findLast(([start]) => time >= start);
+    const [start, name, rate, yaw, title, first, second] = cut;
+    const target = 1 + Math.round((time - start) * rate * 240);
+    if (cut !== last || target < tick) {
+      state.reset();
+      state.practice(name);
+      tick = 0;
+      last = cut;
+    }
+    while (tick < target) { state.step(); tick++; }
+    studio.begin();
+    view.camera.yaw = yaw + (name === 'handstand' ? -.75 * Math.sin(Math.PI * time / 5) ** 2 : 0);
+    view.render(state, 1080, 1020);
+    studio.context.drawImage(canvas, 0, 348);
+    studio.text(rate === 1 ? 'Real time' : 'Slow motion', 86, 408, 41, flips ? amber : mint);
+    return studio.finish(time, flips ? '29' : '28', title, [first, second], flips ? amber : mint);
+  };
+}
+
 export function recoveryStory(recipe) {
   const rig = buildRig(buildBody(recipe.body)), studio = createStudio();
   const canvas = new OffscreenCanvas(1080, 960), view = walkingView(canvas, rig, recipe.cycle);

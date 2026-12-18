@@ -50,11 +50,12 @@ export function walkingView(canvas, rig, cycle) {
     context.setTransform(density, 0, 0, density, 0, 0);
     context.clearRect(0, 0, width, height);
     const { mass, support } = state;
-    scale = Math.min(width / 1.94, height / 2.45) * camera.zoom;
+    const lift = state.aerial?.focus ?? 0;
+    scale = Math.min(width / 1.94, height / (2.45 + .62 * lift)) * camera.zoom;
     centerX = width / 2;
     centerY = height / 2;
     view = compose(rotate([1, 0, 0], camera.tilt), rotate([0, 1, 0], camera.yaw));
-    const origin = transform(view, [mass.x, Math.min(0.85, mass.y + 0.32), mass.z]);
+    const origin = transform(view, [mass.x, Math.min(0.85, mass.y + 0.32) + .27 * lift, mass.z]);
     for (let axis = 0; axis < 3; axis++) view[axis * 4 + 3] = -origin[axis];
     const across = Math.floor(mass.x), forward = Math.floor(mass.z);
     const shade = context.createLinearGradient(0, height * 0.12, 0, height * 0.95);
@@ -106,6 +107,13 @@ export function walkingView(canvas, rig, cycle) {
       }
       shadow(frames.pelvis, [0, body.hip[1], 0], 0.32);
       shadow(frames.chest, [0, body.shoulder[1] - 0.12, 0], 0.34);
+      if (state.aerial?.support === 'Airborne') {
+        const spot = project(mass.x, 0, mass.z);
+        context.beginPath();
+        context.ellipse(...spot, .25 * scale, .075 * scale, 0, 0, Math.PI * 2);
+        context.fillStyle = 'rgba(0,6,6,.22)';
+        context.fill();
+      }
     }
     raster.begin(pixels, rows);
     draw((mesh, matrix, color) => raster.draw(mesh, compose(view, matrix), scale * density, color, 1),

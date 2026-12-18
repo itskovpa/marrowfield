@@ -15,6 +15,28 @@ Build with `node tools/workbench.mjs` and open `out/walk.html` offline. The lab 
 - [Pose](../src/anatomy/walking.mjs) solves both hip–knee–ankle chains in world space with fixed segment lengths. Pelvis height is limited by leg reach. Trunk, head, arm swing, wrists and hand shape follow gait phase, speed or turning. Displayed muscle geometry follows the rig.
 - A push can trigger a catch step from rest or redirect a moving foot. The lab [tumbles](../src/physics/tumble.mjs) after excessive tilt or separation from support. [Bracing](../src/motion/brace.mjs) changes the joint pose during the fall. The solver refreshes the lowest skin vertices in eight regions, limits friction and damps rolling after contact. Shape corrections move the body clear of the floor without injecting bounce velocity. Omitting the surface callback retains the cheaper rigid fallback.
 
+## Jumps and acrobatics
+
+Choose a move under **Jumps & acrobatics**. Walking stops before takeoff. The character finishes facing the same way at the new location. **Playback speed** changes the clock for the entire lab, preserving the fixed physics step. Pause to orbit an inverted pose or inspect the skeleton. Reset cancels the move.
+
+| Button | `state.practice` argument | Motion at default height and gravity |
+|---|---|---|
+| Two-foot jump | `'jump'` | Countermovement and arm swing, 0.56 s of flight, 0.14 m forward |
+| Hop on left / right | `'hopLeft'`, `'hopRight'` | Weight shift, opposite knee lift and 0.27 s of flight, landing on the takeoff leg |
+| Handstand | `'handstand'` | Split kick, about 2.8 s on the palms, controlled descent |
+| Front flip | `'frontFlip'` | Forward tuck and extension, 0.62 s of flight, 0.94 m forward |
+| Backflip | `'backFlip'` | Arm swing, backward tuck and opening, 0.60 s of flight, 0.86 m backward |
+
+Use the [recovery controller](../src/motion/recovery.mjs) described below. During a move, `state.aerial` supplies the name, normalized progress and current support. For direct sampling, pass a rig and its local forward-facing standing frames to [aerialMotion](../src/motion/aerial.mjs). Its `sample(seconds)` returns joint frames, phase and support. The controller places those frames at the player's heading and caches each routine until gravity changes.
+
+The [motion profiles](../src/motion/acrobatics.mjs) use continuous pitch angles so a full turn survives interpolation. The toe stays planted through heel lift. At takeoff and landing a small linear solve adjusts thigh, shin and foot angular rates to match sagittal center velocity. During handstands the lead toe and palms exchange support where their heights meet. The wrists rotate around the shoulder centers to keep the hands at a fixed width. Fingers spread and the thumbs open before contact.
+
+The [flight model](../src/physics/flight.mjs) estimates the whole-body center from 15 weighted points. It solves launch velocity from the chosen travel, duration and grounded endpoint poses. Under constant gravity the center follows a parabola while the pelvis moves relative to it. On flips, 72 intervals estimate transverse angular momentum and inertia. A common pitch correction keeps the estimated momentum approximately constant without changing the endpoint orientations. A tight tuck then rotates faster than an open pose. Durations scale with the square root of relative body height divided by relative gravity.
+
+**Reference motion.** The curves are hand-tuned. CMU 02_04 (frames 15–265) and 49_02 (1008–1076) at 120 Hz informed the jump and left hop. The right hop mirrors that pattern. At 60 Hz, 87_04 (94–181) informed the backflip and 88_02 (680–820) the split entry to a handstand on a raised platform. The front flip is authored. The model uses a level floor and replaces noisy foot rotations, platform height and hand placement. Inspect zero-based source windows with `node tools/acrobatics-reference.mjs --download` once and omit the flag for cached runs. The tool prints source heights and projected retargeted angles at 20 Hz. See [CMU credit and terms](mocap.md#source).
+
+Run `node tools/acrobatics.mjs` to check flight acceleration, continuity at toe contact, turn direction, estimated momentum, palm and toe drift, skin clearance, mirrored hops and the return to walking at 240 and 480 Hz. At 60 Hz on the default rig the sampled skin reached less than 0.02 mm below the plane. The support labels describe geometric contacts. Grounded poses, handstand balance and landings are prescribed. The routine suspends the walking force display and rejects pushes during execution. Independent joint torques, self-collision, running takeoffs and failed landings are outside this model.
+
 ## Floor practice
 
 Select **Squat**, **Half kneel**, **Lie down**, **Face down**, **On side** or **On back**. **Go down** stops walking and lowers the character. The pose holds until **Get up**. Use **Reset** to interrupt. After losing balance you can queue **Get up** during the fall or enable **Get up after a fall**. After at least 1.6 seconds of falling the controller chooses a route from the current pelvis orientation. The landing side can differ from the original push direction.

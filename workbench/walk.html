@@ -20,6 +20,8 @@ BALANCE_STYLES
     .inspector section { gap: 11px; padding-block: 16px; }
     button:disabled, select:disabled { opacity: .56; cursor: default; }
     #rise:enabled { color: var(--mint); border-color: var(--mint); }
+    #acrobatics button { min-height: 38px; }
+    #acrobatics .playing { color: var(--mint); border-color: var(--mint); opacity: 1; }
     @media (max-width: 520px) { #status { font-size: 14px; max-width: 44%; } }
     @media (max-width: 520px) { header strong { display: none; } header .actions .balance-link { display: inline; } }
   </style>
@@ -50,6 +52,18 @@ BALANCE_STYLES
     <div class="hint">Drag to orbit · Scroll to zoom · Space to stop</div>
   </main>
   <aside class="inspector">
+    <section>
+      <h2>Jumps &amp; acrobatics</h2>
+      <div id="acrobatics" class="pair">
+        <button data-move="jump">Two-foot jump</button><button data-move="handstand">Handstand</button>
+        <button data-move="hopLeft">Hop on left</button><button data-move="hopRight">Hop on right</button>
+        <button data-move="frontFlip">Front flip</button><button data-move="backFlip">Backflip</button>
+      </div>
+      <label>Playback speed<select id="rate">
+        <option value="1">Normal</option><option value="0.5">Half speed</option><option value="0.25">Quarter speed</option>
+      </select></label>
+      <p>Each move starts from standing. Use Pause to inspect a pose or Reset to stop.</p>
+    </section>
     <section>
       <h2>Floor practice</h2>
       <label>Movement <select id="exercise">

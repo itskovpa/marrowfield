@@ -8,6 +8,8 @@ A physics-first toolkit for procedural characters and interactive 3D worlds. The
 
 Run `node tools/workbench.mjs` and open `out/walk.html`. Hold W to walk, A or D to turn and Q or E to sidestep. Try a sideways push from rest with recovery steps on and off. The [walking lab](docs/walking.md) combines 3D mass dynamics, foot placement and leg IK with optional captured upper-body motion.
 
+Under **Jumps & acrobatics**, jump from both feet, hop on either foot, kick up into a handstand or try a front or back somersault. Select quarter speed to inspect the tuck and landing. [All six moves](docs/walking.md#jumps-and-acrobatics) work offline without motion files.
+
 Run `node tools/gait.mjs --download` once for the [recorded gait comparison](docs/walking.md#gait-comparison). Rebuild the workbench to include the CMU walk cycle. The six comparison takes stay offline and out of the game.
 
 Try **Floor practice** in the same lab. Choose a squat, half kneel or floor position, press **Go down**, then **Get up**. Enable **Get up after a fall** and try a 70 N·s push. For recorded get-ups run `node tools/recovery.mjs --download` before rebuilding. See [fall responses and recovery](docs/walking.md#floor-practice).

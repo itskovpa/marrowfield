@@ -54,6 +54,8 @@ These are gates, not calendar estimates. Do not call proxy geometry anatomically
 
 The [fall and recovery controller](walking.md#floor-practice) prescribes a directional brace while ground forces act on one dynamic body. Recorded and procedural get-ups do not yet solve joint torques or muscle activation. Next constrain palms, knees and feet during rising and measure slip and support loads. Couple reaching loads into spatial support before testing a freely movable object.
 
+The [acrobatics experiment](walking.md#jumps-and-acrobatics) locks toe and palm contacts and solves center-of-mass flight and approximate transverse momentum during flips. Test force-limited push-off, disturbances during hand support and failed landings before assigning those outcomes to the dynamics controller.
+
 ## Runtime fidelity is a budget, not a camera-distance switch
 
 Choose simulation authority **per connected region**; choose mesh and shading detail independently. A distant hand holding a gameplay object may need a physics solve. A close-up idle face may only need a detailed visual surface.
