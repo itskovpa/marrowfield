@@ -2,6 +2,7 @@ import { compose, rotate, transform } from '../geometry/frame.mjs';
 import { walkingFrames } from '../anatomy/walking.mjs';
 import { anatomyLayers } from './layers.mjs';
 import { createRaster } from './raster.mjs';
+import { drawObstacle } from './obstacles.mjs';
 
 export const footColors = ['#84e1cb', '#ffb578'];
 
@@ -117,10 +118,30 @@ export function walkingView(canvas, rig, cycle) {
       }
     }
     raster.begin(pixels, rows);
+    for (const box of state.control?.field.boxes ?? []) {
+      if (Math.hypot(box.x - mass.x, box.z - mass.z) < 12) drawObstacle(raster, view, scale * density, box);
+    }
     draw((mesh, matrix, color) => raster.draw(mesh, compose(view, matrix), scale * density, color, 1),
       frames, 0, camera.mode);
     raster.finish();
     context.drawImage(layer, 0, 0, width, height);
+    const event = state.control?.last;
+    if (event && state.time - event.time < .8 && !state.actionFrames) {
+      const part = state.momentum.parts.find(p => p.name === event.name);
+      const [x, y, z] = part.position, s = Math.sin(mass.yaw), c = Math.cos(mass.yaw);
+      const length = .32 * state.scale / Math.hypot(event.x, event.z);
+      const a = project(x, y, z);
+      const b = project(x + length * (c * event.x + s * event.z), y, z + length * (c * event.z - s * event.x));
+      const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      const tip = t => [b[0] - 10 * Math.cos(angle + t), b[1] - 10 * Math.sin(angle + t)];
+      const color = event.type === 'Move' ? '#95ebd1' : '#ffae69';
+      context.globalAlpha = Math.min(1, (.8 - state.time + event.time) * 4);
+      path([a, b, tip(.48), b, tip(-.48)], '#162121', 6);
+      path([a, b, tip(.48), b, tip(-.48)], color, 3);
+      dot(a, 8, '#172121');
+      dot(a, 5, color);
+      context.globalAlpha = 1;
+    }
     if (camera.part && (!state.actionFrames || state.aerial)) {
       const part = state.momentum.parts.find(p => p.name === camera.part);
       const a = project(...part.position);

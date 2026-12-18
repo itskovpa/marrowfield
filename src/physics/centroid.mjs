@@ -24,15 +24,16 @@ export function centroid(body) {
     mass.wz += dw[2];
   }
 
-  function advance(dt, gravity, friction, command) {
+  function advance(dt, gravity, friction, command, balance) {
     const { points, pressure } = support;
     const { x, y, z, pitch, roll, yaw, wx, wy, wz } = mass;
     const normal = command && points.length ?
       kg * bounded(gravity + 240 * (command.height - y) - 25 * mass.vy, 0, 2 * gravity) : 0;
     let forceX = 0, forceZ = 0, torqueX = 0, torqueY = 0, torqueZ = 0;
     if (normal > 0) {
-      const pitchDemand = -tiltInertia * (92 * pitch + 18 * wx);
-      const rollDemand = -tiltInertia * (92 * roll + 18 * wz);
+      const response = balance?.solve(normal, 92, tiltInertia, tiltInertia);
+      const pitchDemand = response?.pitch ?? -tiltInertia * (92 * pitch + 18 * wx);
+      const rollDemand = response?.roll ?? -tiltInertia * (92 * roll + 18 * wz);
       support.distribute(command.x + rollDemand / normal, command.z - pitchDemand / normal);
       const desiredX = ((x - pressure.x) * normal + rollDemand) / y;
       const desiredZ = ((z - pressure.z) * normal - pitchDemand) / y;

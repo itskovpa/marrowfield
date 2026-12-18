@@ -22,6 +22,28 @@ The baseline tries to regain the original velocity before leaving the ground. It
 4. [Pose reconstruction](../src/anatomy/walking.mjs) adjusts the torso and solves both legs again with fixed ankle targets. Leg reach can prevent the grounded center from matching the requested height. In running flight the residual translation aligns the segment center with the ballistic path.
 5. [Airborne rotation](../src/physics/air-turn.mjs) predicts successive joint poses and solves a common rotation around the body center for each interval. A single takeoff angular momentum is chosen to reach the intended orientation at touchdown. Initializing from the planned motion preserves full turns. This is a boundary condition on a prescribed maneuver. The solver does not establish that the muscles or ground torques could produce that takeoff.
 
+## Hierarchical controller
+
+The [supervisor](../src/motion/hierarchy.mjs) retains the travel goal and checks obstacle distances before advancing the gait. It can temporarily request a stop on a straight approach to a block, increase swing clearance over a low obstacle or request a running jump at the next suitable stance. Turning and sidestepping remain under player control. The existing walking and running planners own stance duration and foot placement.
+
+The [joint layer](../src/motion/joint-response.mjs) tracks short regional changes to the nominal gait with critically damped second-order responses. The pose solver evaluates the nominal and perturbed centers before recentering. Their horizontal difference is the **Mass shift** readout. During support, this shift changes the gravity lever for [upright control](../src/motion/posture-control.mjs). Correction torque is bounded by normal load times a nominal 0.22 m effective lever times strength. This combined ankle and hip approximation is a tuning choice. The torso may tilt, trigger a recovery step or lose balance. The displayed **Lean** measures controller pitch and roll, excluding animated spine bend.
+
+The [obstacles](../src/physics/obstacles.mjs) are upright boxes with horizontal sliding and floor friction. The 3 kg hurdle is 115 mm high and the 55 kg block is 1.05 m high at default scale. Collision tests use 15 segment probes, an effective mass along the normal and a limb compliance estimate. An impulse on the box has an equal and opposite impulse on the character. During bracing the contact velocity comes from the tumbling body's motion. Position correction separates the probes by inverse mass. Probes can miss fingers or other extremities. The boxes do not tip, stack, support body weight or collide with each other. Scripted standing acrobatics and floor playback suspend these tests. Late placements, turns and poorly timed steps can still hit obstacles.
+
+Use the [stress test](walking.md#stress-test) or call these methods on a recovery controller. Input X is left and Z is forward in the character's heading when the event occurs. The two disturbance examples below are independent.
+
+```js
+state.control.field.add('hurdle', 3.55);
+state.control.disturb('left:hand', 'move', .6, .8);
+state.control.disturb('chest', 'push', 16, 0);
+state.control.balance.strength = .7;
+state.control.randomize(1337, .8);
+// Advance state.step() at the fixed rate. To end the sequence use
+// state.control.stopRandom(). Clear the course with state.control.field.clear().
+```
+
+Run `node tools/hierarchy.mjs` to check seeded replay, all 15 target paths, fall and recovery thresholds, hurdle clearance, braking and resumption, impact and bracing clearance. The running jump checks compare internal motion with an external hand push at two tick rates. In flight the change in angular momentum is the impulse moment about the measured center. The corrected foot locations carry into the landing.
+
 ## Reuse and checks
 
 ```js
@@ -39,8 +61,8 @@ const { parts, linear, angular, inertia } = state.momentum;
 
 All vectors use world axes, +X left at the initial heading, +Y up, +Z forward. Linear momentum is in kg·m/s, angular momentum in kg·m²/s and inertia in kg·m². Copy arrays to keep a historical sample. The live controller reuses them. Floor practice and recorded get-ups suspend measurement. The cheaper `locomotion(body)` path uses the reduced mass state without building the rig each tick.
 
-Run `node tools/momentum.mjs`. At both 240 and 480 Hz the default rig completed all 14 tested push timings with feedback, and 13 without it. For the 13 paired successes, root-mean-square roll over the second after each push decreased by 3.84% and 3.65% respectively. The sweep uses one lateral direction, one speed, one impulse and a flat floor. These are deterministic regression cases used during tuning. They establish the controller response in this scene. Human likeness still needs independent comparisons against captured perturbation trials.
+Run `node tools/momentum.mjs`. At both 240 and 480 Hz the default rig completed all 14 tested push timings with feedback, and 13 without it. For the 13 paired successes, root-mean-square roll over the second after each push decreased by 11.17% and 10.84% respectively. The sweep uses one lateral direction, one speed, one impulse and a flat floor. These are deterministic regression cases used during tuning. They establish the controller response in this scene. Human likeness still needs independent comparisons against captured perturbation trials.
 
-A separate spot check at 240 Hz used ±16 N·s across the chest after six completed steps. For 1.8 m/s, wait another 10, 18, 27, 38, 47, 56, 66 or 78 ticks before pushing. For 4.2 m/s, use 9, 16, 24, 34, 42, 50, 59 or 70 ticks. Over one second after each push the adaptive runner stayed upright in 32 of 32 cases, the baseline in 30 of 32. Both baseline falls occurred at 1.8 m/s. These are additional simulated cases on the same body.
+A historical spot check on revision f19f90c at 240 Hz used ±16 N·s across the chest after six completed steps. For 1.8 m/s, wait another 10, 18, 27, 38, 47, 56, 66 or 78 ticks before pushing. For 4.2 m/s, use 9, 16, 24, 34, 42, 50, 59 or 70 ticks. Over one second after each push the adaptive runner stayed upright in 32 of 32 cases, the baseline in 30 of 32. Both baseline falls occurred at 1.8 m/s. These are additional simulated cases on the same body.
 
-The automated check also exercises translation, spin, off-axis impulses, support anchors, sliding, flight and inversion. Constant three-axis angular momentum is checked between fully airborne samples of undisturbed flights. A push in midair changes velocity and joint targets while retaining the planned rotation corrections, so angular momentum after that push can deviate. Grounded locomotion, falls and handstands still use reduced dynamics. Flight planning adds work at release, particularly on long jumps. The controller adapts to current state and recent grip, with no training or persistent learning of gains.
+The automated check also exercises translation, spin, off-axis impulses, support anchors, sliding, flight and inversion. Constant three-axis angular momentum is checked between fully airborne samples of undisturbed flights. During a disturbed running flight the solver uses the most recent pose, the takeoff momentum and any applied impulse moments. Touchdown uses a small-angle correction and approximate foot contacts. Grounded locomotion, falls and handstands still use reduced dynamics. Flight planning adds work at release, particularly on long jumps. The controller adapts to current state and recent grip, with no training or persistent learning of gains.

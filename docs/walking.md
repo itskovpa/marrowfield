@@ -11,6 +11,28 @@ Build with `node tools/workbench.mjs` and open `out/walk.html` offline. The lab 
 
 See [movement control](movement-control.md) for the human and robot research, the paired trials and the limits of the model.
 
+## Stress test
+
+The stage stays visible as the side panel scrolls. Narrow screens put the controls below the stage. **Motion** sets speed, grip and playback rate. **Stress test** adds disturbances and obstacles. **Practice** contains acrobatics and floor exercises. **Inspect** includes momentum, pressure and the original chest push.
+
+| Keys | Action |
+|---|---|
+| W / S, A / D, Q / E | Walk forward or back, turn, sidestep |
+| R, J | Run, request a running jump |
+| Space or Escape, P, 0 | Stop travel, pause or resume, reset the scene |
+| [ and ], M, F | Cycle targets, move the selected part, push at its center |
+| N | Toggle random movements and pushes during the current run or walk |
+| H, B, X | Place a hurdle, place a block, clear the course |
+| 1 through 6 | Two-foot jump, handstand, left hop, right hop, front flip, backflip |
+| L, G | Lower into the selected floor pose, get up |
+
+Try these experiments on the default body.
+
+1. Click **Run**, select **Trunk** and move left. Watch the white center marker and the lean readout. Repeat with **Balance strength** at zero. The strength slider controls the upright torque available during support. The gait and leg targets remain active. A large enough push to the head can cause a fall even at full strength.
+2. Select **Left hand** and apply a forward push during a running jump. The arrow shows the input direction. A push delivers an external impulse in N·s. A move changes joint targets for 240 ms with a damped return. Excursion is a fraction of a region-specific range. A leg movement waits briefly for swing and respects a planted foot.
+3. Use **New trial** to start a randomized walk or run from rest on a clear course. **Replay trial** restores the seed, gait, speed and excursion. Keep grip and balance strength unchanged to reproduce it, or vary one to test recovery. Random pushes use the trial intensity with a maximum of 21 N·s. The push impulse slider sets manual pushes. The sequence pauses during falls and practice. Reset clears obstacles and the running sequence.
+4. Reset, place a hurdle 3.55 m ahead and run at 2.7 m/s. Repeat with a block, then switch off **Look ahead and react** and repeat. The panel counts individual contact impulses, including sustained contact. A clear path lets the runner resume after braking. Space or Escape cancels the travel request.
+
 ## How a step works
 
 - [Foot planning](../src/motion/locomotion.mjs) keeps the current step and looks ahead up to four more. It integrates the divergent component of motion backward from a future support target using the nominal pendulum frequency `sqrt(g / height)`. This lets the body shift weight before lifting a foot. Turning changes successive landings. A late stop or reversal can add a braking step.

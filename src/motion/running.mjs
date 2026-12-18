@@ -43,7 +43,8 @@ export function runner(body, state) {
     frame = 0;
     const drive = state.runRequested;
     closing = !drive && speed() < 1.08 * scale;
-    leap = drive && run.queued && speed() >= Math.min(1.65, state.forward * .95) * scale && !incoming;
+    leap = drive && (run.queued || state.control?.leap(speed()) || false) &&
+      speed() >= Math.min(1.65, state.forward * .95) * scale && !incoming;
     if (leap || !drive) run.queued = false;
     run.jumping = leap;
     run.airborne = false;
@@ -132,10 +133,12 @@ export function runner(body, state) {
     // Apply restoring torques only in stance. Let large pushes enter tumble.
     const moment = feedback.supportMoment(normal, u, startYaw);
     const inertia = state.momentum?.inertia;
-    mass.wx += (moment * Math.sin(startYaw) / (inertia?.[0] ?? dynamics.tiltInertia)
-      - 110 * mass.pitch - 18 * mass.wx) * dt;
-    mass.wz += (moment * Math.cos(startYaw) / (inertia?.[8] ?? dynamics.tiltInertia)
-      - 110 * mass.roll - 18 * mass.wz) * dt;
+    const ix = inertia?.[0] ?? dynamics.tiltInertia, iz = inertia?.[8] ?? dynamics.tiltInertia;
+    const response = state.control?.balance.solve(normal * dynamics.kg, 110, ix, iz);
+    const tx = response?.pitch ?? -ix * (110 * mass.pitch + 18 * mass.wx);
+    const tz = response?.roll ?? -iz * (110 * mass.roll + 18 * mass.wz);
+    mass.wx += (moment * Math.sin(startYaw) + tx) / ix * dt;
+    mass.wz += (moment * Math.cos(startYaw) + tz) / iz * dt;
     mass.wy *= Math.exp(-18 * grip * dt);
     const foot = feet[stance];
     const sx = mass.vx - vx - dx - driftX, sz = mass.vz - vz - dz - driftZ;
@@ -255,6 +258,7 @@ export function runner(body, state) {
     frame++;
     const u = Math.min(1, frame / duration), f = frame > duration ? (frame - duration) / air : 0;
     run.airborne = f > 0;
+    run.stanceWeight = f ? 0 : Math.sin(Math.PI * u) ** 2;
     run.airTick = frame - duration;
     run.airTicks = air;
     if (!f) run.disturbed = false;

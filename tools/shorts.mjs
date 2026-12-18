@@ -26,7 +26,7 @@ const names = { arm: '01-arm', elbow: '02-elbow', body: '03-body', passive: '04-
   posture: '18-posture', hands: '19-hands', fist: '20-fist', wrap: '21-wrap', muscles: '22-muscles', balance: '23-balance',
   walking: '24-walking', gait: '25-gait', contact: '26-contact', recovery: '27-recovery',
   jumps: '28-jumps', flips: '29-flips', running: '30-running', traction: '31-traction', ice: '32-ice',
-  feedback: '33-feedback' };
+  feedback: '33-feedback', hierarchy: '34-hierarchy' };
 if (story === 'kick' || story === 'target') recipe.workbench.take = story;
 if (story === 'handoff' || story === 'export') recipe.workbench.take = 'target';
 const fps = 30, seconds = 12;
@@ -44,6 +44,7 @@ if (story === 'snapshot' && path) {
   if (!preview && !still && existsSync(`${output}.mp4`)) throw new Error(`Archive ${output}.mp4 before rendering again`);
   let before = story === 'elbow' ? JSON.parse(await readFile(path, 'utf8')) : null;
   if (story === 'feedback') execFileSync(process.execPath, ['tools/momentum.mjs'], { stdio: 'inherit' });
+  if (story === 'hierarchy') execFileSync(process.execPath, ['tools/hierarchy.mjs'], { stdio: 'inherit' });
   if (['running', 'traction', 'ice'].includes(story)) {
     execFileSync(process.execPath, ['tools/running.mjs'], { stdio: 'inherit' });
   }

@@ -12,6 +12,14 @@ const controls = [...element('drive').children];
 const moves = [...element('acrobatics').children];
 const held = new Set(), toggled = new Set();
 const metrics = stepMetrics();
+const { control } = state;
+function showPanel(name) {
+  for (const section of document.querySelectorAll('[data-group]')) section.hidden = section.dataset.group !== name;
+  for (const tab of element('panels').children) tab.setAttribute('aria-pressed', tab.dataset.panel === name);
+  document.querySelector('.inspector').scrollTop = 0;
+}
+for (const tab of element('panels').children) tab.onclick = () => showPanel(tab.dataset.panel);
+element('openTest').onclick = () => showPanel('test');
 const trialHint = element('trialStatus').textContent;
 let trialTick = null;
 function cancelTrial() {
@@ -20,10 +28,57 @@ function cancelTrial() {
 }
 const labels = { pelvis: 'Pelvis', chest: 'Trunk', head: 'Head', thigh: 'thigh', shin: 'shin', foot: 'foot',
   humerus: 'upper arm', ulna: 'forearm', hand: 'hand' };
+const partNames = {};
 for (const part of state.momentum.parts) {
   const [side, bone] = part.name.split(':');
-  element('part').add(new Option(bone ? (side === 'left' ? 'Left ' : 'Right ') + labels[bone] : labels[side], part.name));
+  partNames[part.name] = bone ? (side === 'left' ? 'Left ' : 'Right ') + labels[bone] : labels[side];
+  for (const id of ['part', 'target']) element(id).add(new Option(partNames[part.name], part.name));
 }
+element('target').value = 'left:hand';
+for (const option of element('direction').options) element('aim').add(option.cloneNode(true));
+element('anticipate').onchange = e => control.anticipate = e.target.checked;
+function disturb(type) {
+  cancelTrial();
+  const angle = +element('aim').value * Math.PI / 180;
+  const size = type === 'move' ? +element('excursion').value / 100 : +element('impact').value;
+  control.disturb(element('target').value, type, size * Math.sin(angle), size * Math.cos(angle));
+}
+element('movePart').onclick = () => disturb('move');
+element('shove').onclick = () => disturb('push');
+for (const kind of ['hurdle', 'block']) element(kind).onclick = () => {
+  cancelTrial();
+  control.field.add(kind, +element('ahead').value);
+};
+element('clearBoxes').onclick = () => control.field.clear();
+const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+let trial;
+element('random').onchange = event => {
+  cancelTrial();
+  if (event.target.checked) control.randomize(seed(), +element('excursion').value / 100);
+  else control.stopRandom();
+};
+function startTrial(fresh) {
+  if (fresh) {
+    const gait = element('trialGait').value;
+    trial = { seed: seed(), gait, speed: +(gait === 'run' ? element('runSpeed') : element('speed')).value,
+      intensity: +element('excursion').value / 100 };
+  }
+  element('reset').click();
+  const slider = element(trial.gait === 'run' ? 'runSpeed' : 'speed');
+  slider.value = trial.speed;
+  slider.oninput();
+  element('trialGait').value = trial.gait;
+  element('excursion').value = Math.round(trial.intensity * 100);
+  element('excursion').oninput();
+  toggled.add(trial.gait === 'run' ? 'r' : 'w');
+  steer();
+  element('random').checked = true;
+  control.randomize(trial.seed, trial.intensity);
+  element('sequence').textContent = 'Trial ' + trial.seed + ' · ' + trial.speed + ' m/s · Replay keeps current grip and balance strength.';
+  element('repeat').disabled = false;
+}
+element('newTrial').onclick = () => startTrial(true);
+element('repeat').onclick = () => startTrial(false);
 element('part').onchange = event => camera.part = event.target.value;
 element('adaptive').onchange = event => state.adaptive = event.target.checked;
 const opposite = { w: 's', s: 'w', q: 'e', e: 'q', a: 'd', d: 'a' };
@@ -94,13 +149,29 @@ element('lower').onclick = () => {
 element('rise').onclick = () => state.practice('rise');
 element('autoRise').onchange = event => state.autoRise = event.target.checked;
 window.addEventListener('keydown', event => {
-  if (event.ctrlKey || event.metaKey || event.altKey || event.target.matches('input:not([type=range]),select')) return;
+  if (event.ctrlKey || event.metaKey || event.altKey || event.target.matches('input[type=text],textarea')) return;
   const key = event.key.toLowerCase();
-  if (key === ' ' && !event.target.matches('button')) {
+  if (key === 'Escape' || key === ' ' && (held.size || toggled.size || !event.target.matches('button,select,input[type=checkbox]'))) {
     event.preventDefault();
-    stop();
+    return stop();
   }
-  if (event.repeat || state.busy()) return;
+  if (event.repeat) return;
+  const shortcut = { m: 'movePart', f: 'shove', h: 'hurdle', b: 'block', x: 'clearBoxes',
+    p: 'pause', 0: 'reset', g: 'rise', l: 'lower', n: 'random' }[key];
+  if (shortcut) {
+    event.preventDefault();
+    return element(shortcut).click();
+  }
+  if (key === '[' || key === ']') {
+    const part = element('target');
+    part.selectedIndex = (part.selectedIndex + (key === '[' ? -1 : 1) + part.length) % part.length;
+    showPanel('test');
+    dirty = true;
+    return;
+  }
+  if (state.busy()) return;
+  if (/^[1-6]$/.test(key)) return moves[+key - 1].click();
+  if ('jwasdqer'.includes(key)) event.preventDefault();
   if (key === 'j') return runAndJump();
   if (!(key in opposite) && key !== 'r') return;
   selectGait(key);
@@ -121,6 +192,7 @@ element('pause').onclick = () => {
   element('pause').textContent = paused ? 'Resume' : 'Pause';
 };
 element('reset').onclick = () => {
+  element('random').checked = false;
   cancelTrial();
   stop();
   if (paused) element('pause').click();
@@ -138,11 +210,13 @@ element('apply').onclick = () => {
   const impulse = Number(element('push').value);
   state.push(impulse * Math.sin(angle), impulse * Math.cos(angle));
 };
-for (const [id, unit] of [['speed', ' m/s'], ['runSpeed', ' m/s'], ['push', ' N·s'], ['friction', '']]) {
+for (const [id, unit] of [['speed', ' m/s'], ['runSpeed', ' m/s'], ['push', ' N·s'], ['friction', ''],
+  ['impact', ' N·s'], ['strength', '%'], ['excursion', '%'], ['ahead', ' m']]) {
   const slider = element(id);
   slider.oninput = () => {
     slider.style.setProperty('--progress', 100 * (slider.value - slider.min) / (slider.max - slider.min) + '%');
     element(id + 'Value').textContent = slider.value + unit;
+    if (id === 'strength') control.balance.strength = Number(slider.value) / 100;
     if (id === 'speed' || id === 'runSpeed') steer();
     if (id === 'friction') {
       cancelTrial();
@@ -183,6 +257,24 @@ canvas.onwheel = event => {
 element('view').onclick = () => Object.assign(camera, { yaw: 0.85 - state.mass.yaw, tilt: 0.28, zoom: 1 });
 function draw() {
   const { mass, support } = state;
+  const { last, balance, field, contacts } = control;
+  const event = last && state.time - last.time < 1.4 && !state.actionFrames;
+  element('notice').textContent = event ? last.type + ' · ' + partNames[last.name] +
+    (last.type === 'Move' ? '' : ' · ' + Math.hypot(last.x, last.z).toFixed(1) + ' N·s') : '';
+  const tilt = Math.hypot(mass.pitch, mass.roll) * 180 / Math.PI;
+  const ahead = field.boxes.reduce((nearest, box) => {
+    const d = (box.x - mass.x) * Math.sin(mass.yaw) + (box.z - mass.z) * Math.cos(mass.yaw);
+    return d >= 0 ? Math.min(d, nearest) : nearest;
+  }, Infinity);
+  element('response').textContent = !state.fallen && !state.actionFrames ?
+    [(control.task || (Number.isFinite(ahead) ? 'Obstacle' : '')), Number.isFinite(ahead) ? ahead.toFixed(1) + ' m' : '',
+      tilt > 1 ? 'Lean ' + tilt.toFixed(1) + '°' : ''].filter(Boolean).join(' · ') : '';
+  element('balanceState').textContent = state.fallen ? 'Lost balance' : state.actionFrames ? 'Practice' :
+    'Lean ' + tilt.toFixed(1) + '° · Mass shift ' + Math.round(1000 * Math.hypot(balance.x, balance.z)) + ' mm';
+  element('course').textContent = field.boxes.length + (field.boxes.length === 1 ? ' obstacle' : ' obstacles') +
+    ' · ' + contacts + (contacts === 1 ? ' contact impulse' : ' contact impulses');
+  element('movePart').disabled = element('shove').disabled = !!(state.actionFrames || state.fallen);
+  element('hurdle').disabled = element('block').disabled = field.boxes.length >= 24;
   const load = [0, 0];
   for (const point of support.points) load[point.side] += point.normal;
   const total = load[0] + load[1], percent = total ? Math.round(100 * load[0] / total) : 0;

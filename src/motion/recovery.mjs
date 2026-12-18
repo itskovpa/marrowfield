@@ -4,6 +4,7 @@ import { buildSkin } from '../anatomy/skin.mjs';
 import { alignPose, interpolatePose, posture, reconstruct } from '../anatomy/posture.mjs';
 import { fallSurface, walkingFrames } from '../anatomy/walking.mjs';
 import { locomotion } from './locomotion.mjs';
+import { movementControl } from './hierarchy.mjs';
 import { ease } from './brace.mjs';
 import { aerialMotion } from './aerial.mjs';
 import { maneuvers } from './acrobatics.mjs';
@@ -11,7 +12,7 @@ import { bodyCenter } from '../physics/flight.mjs';
 import { footPivot } from '../physics/support.mjs';
 import { contactPlan, followPlan } from '../physics/traction.mjs';
 import { segmentMotion } from '../physics/segments.mjs';
-import { flightTurns, turnAboutCenter } from '../physics/air-turn.mjs';
+import { disturbedTurn, flightTurns, turnAboutCenter } from '../physics/air-turn.mjs';
 
 const down = { squat: 'Squatting', kneel: 'Kneeling', front: 'Face down', back: 'On back', side: 'On side', lie: 'Lying down' };
 const up = { squat: 'Rising', kneel: 'Rising from knee', front: 'Pushing up', back: 'Sitting up', side: 'Rolling up', lie: 'Sitting up' };
@@ -51,8 +52,9 @@ function exercises(rig) {
 // getting up use playback. A real fall remains under the contact solver.
 export function recoveryController(rig, cycle = null, clips = {}, hz = 240) {
   const { body } = rig, state = locomotion(body, hz, fallSurface(rig, cycle));
-  const { reset, standAt, step, steer, push, mass, dt } = state;
+  const { reset, standAt, step, push, mass, dt } = state;
   const momentum = state.momentum = segmentMotion(body, state.dynamics.kg);
+  const control = state.control = movementControl(state, body);
   const neutral = locomotion(body), fallback = exercises(rig);
   const routines = new Map();
   let skin, action, pending, held;
@@ -228,7 +230,7 @@ export function recoveryController(rig, cycle = null, clips = {}, hz = 240) {
       if (held) { start(held, true); held = null; return true; }
       if (!state.fallen || action || pending === 'rise') return false;
     } else if (action || pending || state.fallen) return false;
-    steer(0);
+    control.command(0);
     pending = name;
     return true;
   }
@@ -284,7 +286,29 @@ export function recoveryController(rig, cycle = null, clips = {}, hz = 240) {
     Object.assign(state, { time, steps, catches, trail });
     clear();
   }
-  function measure(seconds) {
+  let scratch;
+  function landDisturbed(run, frames, turn) {
+    // Keep the new horizontal foot locations. Reusing the planned ones
+    // here can snap a displaced foot by many centimetres in a single tick.
+    const axis = [turn[9] - turn[6], turn[2] - turn[8], turn[4] - turn[1]];
+    const sine = Math.hypot(...axis) * .5;
+    const gain = sine > 1e-8 ? Math.atan2(sine, (turn[0] + turn[5] + turn[10] - 1) / 2) / (2 * sine) : .5;
+    mass.pitch += axis[0] * gain;
+    mass.yaw += axis[1] * gain;
+    mass.roll += axis[2] * gain;
+    for (const [i, foot] of state.feet.entries()) {
+      const frame = frames[i ? 'right:foot' : 'left:foot'];
+      const [x, y, z] = transform(frame, body.ankle);
+      foot.yaw = mass.yaw;
+      const advance = body.ankle[1] * Math.sin(foot.pitch) +
+        footPivot(body, foot.pitch) * (1 - Math.cos(foot.pitch));
+      foot.x = x - Math.sin(foot.yaw) * advance;
+      foot.z = z - Math.cos(foot.yaw) * advance;
+      if (foot.y > .1 * body.scale) foot.y = Math.max(0, y - body.ankle[1] * Math.cos(foot.pitch));
+    }
+    run.replan = false;
+  }
+  function measure(seconds, previous) {
     state.segmentFrames = null;
     // Floor practice deforms the full skin to find the support surface.
     // Its playback does not participate in the momentum controller.
@@ -292,25 +316,38 @@ export function recoveryController(rig, cycle = null, clips = {}, hz = 240) {
     const frames = walkingFrames(rig, state, cycle);
     const run = state.running;
     if (run?.airTick === 0 && run.airTicks) {
+      run.release ??= new Float64Array(3);
+      run.replan = false;
+      const predict = control.joints.drives.size ? control.joints.predict() : null;
       run.turns = flightTurns(body, momentum.kg, frames, run.airTicks,
-        i => walkingFrames(rig, run.flightPose(i), cycle));
+        i => {
+          const forecast = run.flightPose(i);
+          if (predict) forecast.drives = predict();
+          return walkingFrames(rig, forecast, cycle);
+        }, run.release);
     } else if (run?.airborne) {
-      turnAboutCenter(frames, run.turns[run.airTick], bodyCenter(body, frames));
+      const turn = run.replan ? disturbedTurn(scratch ??= segmentMotion(body, momentum.kg),
+        previous, frames, run.release) : run.turns[run.airTick];
+      turnAboutCenter(frames, turn, bodyCenter(body, frames));
+      if (run.replan && run.airTick === run.airTicks) landDisturbed(run, frames, turn);
     }
+    if (state.fallen && control.field.boxes.length) control.field.separate(frames);
     momentum.sample(frames, seconds);
     state.segmentFrames = frames;
   }
   measure(0);
   return Object.assign(state, { practice, autoRise: false, sliding,
     step() {
+      const previous = state.segmentFrames;
       state.segmentFrames = null;
       const playback = state.actionFrames && !state.aerial;
+      control.advance(!action && !pending);
       advance();
-      measure(playback ? 0 : dt);
+      measure(playback ? 0 : dt, previous);
     },
-    standAt(...args) { clear(); standAt(...args); measure(0); },
-    reset() { clear(); reset(); measure(0); },
-    steer(...args) { if (!action && !pending && !state.fallen) steer(...args); },
+    standAt(...args) { clear(); control.reset(); standAt(...args); measure(0); },
+    reset() { clear(); control.reset(); reset(); measure(0); },
+    steer(...args) { if (!action && !pending && !state.fallen) control.command(...args); },
     push(...args) { if (!action && !state.fallen) push(...args); },
     busy: () => !!(pending || action || state.fallen),
     getUpReady: () => !!held || (state.fallen && !action && pending !== 'rise'),

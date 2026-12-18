@@ -246,6 +246,7 @@ export function locomotion(body, hz = 240, fallSurface = null) {
     const blend = 0.035 * scale * arc ** 2;
     foot.y = floor + 0.5 * (difference + Math.hypot(difference, blend));
     foot.planted = fraction === 0 || fraction === 1;
+    state.control?.lift(foot, fraction);
     state.mode = step.recovery ? 'Recovery step' : step.close ? 'Stopping' : 'Walking';
     state.phase = step.index + phase;
     if (phase < 1) return;
@@ -266,8 +267,15 @@ export function locomotion(body, hz = 240, fallSurface = null) {
     if (!step.close) plan();
   }
 
-  function push(across, forward, above = 0.27 * scale) {
-    dynamics.push(across, forward, above, 0, 0, state.momentum?.inertia);
+  function push(across, forward, above = 0.27 * scale, offsetX = 0, offsetZ = 0) {
+    dynamics.push(across, forward, above, offsetX, offsetZ, state.momentum?.inertia);
+    const run = state.running;
+    if (run?.release && run.airTick >= 0 && run.airTick < run.airTicks) {
+      run.release[0] += above * forward * dt;
+      run.release[1] += (offsetZ * across - offsetX * forward) * dt;
+      run.release[2] -= above * across * dt;
+      run.replan = true;
+    }
     state.running?.perturb(across, forward);
     const step = queue[0];
     if (!step || wait || step.recovery || !state.recover || step.duration - elapsed < 0.08) return;
@@ -379,7 +387,7 @@ export function locomotion(body, hz = 240, fallSurface = null) {
     const pace = Math.abs(mass.vx * Math.sin(mass.yaw) + mass.vz * Math.cos(mass.yaw)) / scale;
     state.pace += (pace - state.pace) * 5 * dt;
     preview(omega);
-    dynamics.advance(dt, state.gravity, state.friction, state.active && !state.fallen ? command : null);
+    dynamics.advance(dt, state.gravity, state.friction, state.active && !state.fallen ? command : null, state.control?.balance);
     const distance = Math.hypot(mass.x - support.center.x, mass.z - support.center.z);
     const overreach = !queue.length && distance > 0.32 * scale;
     if (!state.active || overreach || distance > 0.55 * scale || Math.hypot(mass.pitch, mass.roll) > 0.8) {

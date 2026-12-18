@@ -46,7 +46,10 @@ export function stepFeedback(state) {
     const goal = side * bounded(side * excess, -.033 * scale, .135 * scale);
     const gain = (1 - Math.exp(-dt / .055)) * bounded(remaining / .075, 0, 1);
     response.offset += (goal - response.offset) * gain;
-    response.lean += (bounded(.42 * excess / height, -.14, .14) - response.lean) * gain;
+    // In flight there is no support torque. Counter-rotate the torso
+    // against the moving leg so the foot can actually reach the target.
+    const leanGain = state.running?.airTick >= 0 ? -.38 : .42;
+    response.lean += (bounded(leanGain * excess / height, -.14, .14) - response.lean) * gain;
   }
   function supportMoment(normal, phase, yaw) {
     if (!state.adaptive || !response.planted) return 0;

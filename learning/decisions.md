@@ -6,6 +6,10 @@
 
 ## L002
 
+**Limb motion and support · 2026-12-18.** Recentering every pose erased the weight shift caused by moving an arm. Measure the change relative to nominal motion before compensating, feed the gravity lever into limited support torque and verify both recovery and failure. In flight, test angular impulse and actual landing velocity together. A lean that helped during stance opposed the desired foot correction in flight. Guard the [hierarchy](../tools/hierarchy.mjs) and repeat [paired push timings](../tools/momentum.mjs).
+
+**Obstacle contact · 2026-12-18.** The finite difference at the transition to a brace included a pose change and could launch a heavy block. Use the tumbling body's velocity during the handoff. Check position separately from impulse so a prescribed brace cannot reach through a blocking face. Guard the block speed and segment clearance at both tick rates.
+
 **Adaptive control · 2026-12-18.** Changing the landing position alone sometimes increased sway after an early push. Reduce the support moment as the trunk recovers. A late push may exceed the remaining grip budget for regaining the original velocity while there is still enough grip for propulsion. Carry that disturbance into the next step. Count falls separately from sway in paired successes. Guard with the [timing sweep](../tools/momentum.mjs) at both update rates.
 
 **Segment momentum · 2026-12-18.** A constant angular momentum and matching endpoint orientations can pass even when a correction cancels a complete somersault. Seed the airborne solve from the planned turn, check inversion and signed momentum on the live rig and distinguish release intervals from fully unsupported ones. Verify isolated spin and common translation before checking the sum of moving parts. See [movement control](../docs/movement-control.md).
@@ -103,3 +107,7 @@
 **Experiment · 2026-12-12 · multi-joint paths.** A muscle crossing several joints has one tension, not a fresh force budget at each joint. On the supported kick, verify every axis against the derivative of the independently posed span sum. The patella turns at half knee speed: both tendon spans need that chain-rule factor. The first routing passed neutral leverage but crossed the thigh panels in flexion. Run `node tools/legs.mjs --full` and `node tools/enclosure.mjs --kick --full` together. Recheck if the knee slide enters the solved range.
 
 **Experiment · 2026-12-12 · motion coverage.** The kick alone never reached the extension angles at which two hamstring guides reversed leverage. Test each modeled axis through its declared range independently of the visible takes. Keep both that sweep and the combined moving poses in `tools/legs.mjs`.
+
+## L012
+
+**Owner direction · 2026-12-18 · simulation tools.** Keep the live model visible while changing controls. Scroll the inspector independently, including on narrow screens. Give motion controls discoverable hotkeys. Check the stage bounds after scrolling to the last setting in portrait and landscape. Verify the same actions from keys and buttons on a live run.

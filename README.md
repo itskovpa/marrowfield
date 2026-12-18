@@ -12,6 +12,8 @@ Hold **R** to run, steer with **A/D** and press **J** to jump in stride. Adjust 
 
 Try **Replay side push** twice, toggling **Adaptive running** between runs. Under **Momentum**, track a hand, foot or the whole body. The [movement control notes](docs/movement-control.md) connect human balance studies and robot controllers to the 15-segment model and its limits.
 
+Open **Stress test** while moving. Choose a body part, press **M** to move it or **F** to shove it. **N** mixes unexpected movements and pushes, **H** places a low hurdle and **B** places a sliding block. Change balance strength or disable look-ahead to test failure. See the [keyboard map and repeatable trials](docs/walking.md#stress-test).
+
 Under **Jumps & acrobatics**, jump from both feet, hop on either foot, kick up into a handstand or try a front or back somersault. Select quarter speed to inspect the tuck and landing. Try a flip with floor friction at 0.85, reset, then repeat at zero. Watch for a slip before takeoff. [All six moves](docs/walking.md#jumps-and-acrobatics) work offline without motion files.
 
 Run `node tools/gait.mjs --download` once for the [recorded gait comparison](docs/walking.md#gait-comparison). Rebuild the workbench to include the CMU walk cycle. The six comparison takes stay offline and out of the game.

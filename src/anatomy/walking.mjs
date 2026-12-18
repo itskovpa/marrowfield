@@ -158,8 +158,18 @@ export function walkingFrames(rig, state, cycle = null) {
       wrist: mix(-.08 * gain * signal, -.09 * drive), ...handShape(.24 + mix(.07 * gain * signal, .18 * drive)),
     };
   }
+  const joints = state.control?.joints;
+  const drives = state.drives ?? joints?.drives;
+  let reference;
+  if (drives?.size && !state.drives) {
+    const nominal = poseRig(rig, pose);
+    for (const [index, foot] of legs.entries()) leg(body, nominal, foot, index, thigh, shin);
+    reference = bodyCenter(body, nominal);
+  }
+  if (drives?.size) joints.poseTargets(pose, legs, pose.root, state.adaptive, drives);
   const frames = poseRig(rig, pose);
   for (const [index, foot] of legs.entries()) leg(body, frames, foot, index, thigh, shin);
+  if (state.control && !state.drives) state.control.balance.measure(reference && bodyCenter(body, frames), reference);
   if (state.momentum && stride > 0 && !state.fall) {
     // Keep both ankle targets fixed as the torso compensates for limb
     // movement. Only the two leg chains need rebuilding in this solve.
@@ -167,6 +177,13 @@ export function walkingFrames(rig, state, cycle = null) {
     const shifts = [0, 0, 0];
     const center = bodyCenter(body, frames);
     const desired = [mass.x, mass.y, mass.z].map((x, i) => center[i] + stride * (x - center[i]));
+    if (reference) {
+      // Leave the shape-induced shift visible during support. Taper it
+      // before release so internal movements cannot propel a flight.
+      const weight = run ? run.stanceWeight ?? 0 : stride;
+      desired[0] += weight * (center[0] - reference[0]);
+      desired[2] += weight * (center[2] - reference[2]);
+    }
     const reach2 = (thigh + shin - .001 * scale) ** 2;
     for (let iteration = 0; iteration < 6; iteration++) {
       const current = iteration ? bodyCenter(body, frames) : center;

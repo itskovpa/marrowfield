@@ -26,7 +26,7 @@ function increment(C, R, impulse) {
 
 // Solve a single takeoff momentum that reaches the planned touchdown
 // orientation. Only internal joint motion is prescribed between contacts.
-export function flightTurns(body, kg, start, count, sample) {
+export function flightTurns(body, kg, start, count, sample, release) {
   const model = segmentMotion(body, kg), steps = [];
   model.sample(start);
   for (let i = 1; i <= count; i++) {
@@ -65,7 +65,17 @@ export function flightTurns(body, kg, start, count, sample) {
   }
   const path = [identity];
   integrate(impulse, path);
+  release?.set(impulse);
   return path;
+}
+
+// An unexpected joint target invalidates the remaining predicted frames.
+// Solve from the last actual pose and the released angular momentum times dt.
+export function disturbedTurn(model, previous, frames, impulse) {
+  const correlation = new Float64Array(9);
+  model.sample(previous);
+  model.sample(frames, 0, correlation);
+  return increment(correlation, identity, impulse);
 }
 
 export function turnAboutCenter(frames, turn, center) {

@@ -8,6 +8,7 @@
 BALANCE_STYLES
     #stage { cursor: grab; }
     #stage:active { cursor: grabbing; }
+    .toolbar button { pointer-events: auto; }
     #drive { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
     #drive button { padding: 8px 3px; touch-action: manipulation; }
     button[aria-pressed=true] { color: var(--mint); border-color: var(--mint); background: #25423e; }
@@ -30,7 +31,38 @@ BALANCE_STYLES
     #acrobatics button { min-height: 38px; }
     #acrobatics .playing { color: var(--mint); border-color: var(--mint); opacity: 1; }
     @media (max-width: 520px) { #status { font-size: 14px; max-width: 44%; } }
-    @media (max-width: 520px) { header strong { display: none; } header .actions .balance-link { display: inline; } }
+    body { overflow: hidden; height: 100dvh; }
+    .inspector { display: block; min-width: 0; overflow-y: auto; overscroll-behavior: contain; }
+    #panels { display: flex; padding: 0 8px; position: sticky; top: 0; background: var(--panel); z-index: 1; border-bottom: 1px solid var(--line); }
+    #panels button { padding: 10px 0; flex: 1; color: var(--subtle); border: 0; border-radius: 0; background: transparent; }
+    #panels [aria-pressed=true] { box-shadow: inset 0 -2px var(--mint); color: var(--mint); }
+    .inspector section[hidden] { display: none; }
+    .inspector { scroll-padding-top: 45px; }
+    .inspector select { min-width: 0; max-width: 65%; }
+    #response { color: var(--mint); font-weight: 550; font-size: 13px; }
+    #notice { color: var(--amber); }
+    #report { position: absolute; top: 64px; left: var(--gap); pointer-events: none; font-size: 13px; text-shadow: 0 1px 3px #101718; }
+    #report span { display: block; }
+    #hint { pointer-events: none; }
+    #tools { display: flex; flex-wrap: wrap; gap: 5px; }
+    #tools button { flex: 1; padding-inline: 5px; }
+    #hotkeys { font-size: 13px; color: var(--subtle); line-height: 1.65; }
+    #hotkeys strong { color: var(--text); }
+    @media (max-width: 860px) {
+      body { grid-template: 'head' 48px 'view' minmax(0, 43dvh) 'foot' 51px 'info' minmax(0,1fr) / 100%; }
+      .inspector section { border-top: 0; }
+      .hint { display: none; }
+      .toolbar { top: 6px; }
+      #report { top: 46px; font-size: 12px; }
+      header strong { display: none; }
+      h1 { padding: 0; margin: 0; border: 0; }
+    }
+    @media (max-height: 550px) and (min-width: 600px) {
+      body { grid-template: 'head head' 44px 'view info' minmax(0,1fr) 'foot info' 48px / minmax(0,1fr) 276px; }
+      .hint, footer div:last-child { display: none; }
+      footer strong { font-size: 13px; }
+    }
+    @media (max-width: 365px) { .actions .balance-link { display: none; } }
   </style>
   <script type="importmap">WORKBENCH_MODULES</script>
   <script type="application/json" id="input">WALK_INPUT</script>
@@ -56,10 +88,17 @@ BALANCE_STYLES
         </select>
       </div>
     </div>
-    <div class="hint">Drag to orbit · Scroll to zoom · Space to stop</div>
+    <div id="report"><span id="notice"></span><span id="response"></span></div>
+    <div class="hint" id="hint">Drag to orbit · Scroll to zoom · Space to stop · P to pause</div>
   </main>
   <aside class="inspector">
-    <section>
+    <div id="panels" aria-label="Lab controls">
+      <button data-panel="motion" aria-pressed="true">Motion</button>
+      <button data-panel="test" aria-pressed="false">Stress test</button>
+      <button data-panel="practice" aria-pressed="false">Practice</button>
+      <button data-panel="inspect" aria-pressed="false">Inspect</button>
+    </div>
+    <section data-group="motion">
       <h2>Walk &amp; run</h2>
       <label>Walk speed <output id="speedValue"></output><input id="speed" type="range" min="0.1" max="2.2" step="0.05" value="0.9"></label>
       <label>Run speed <output id="runSpeedValue"></output><input id="runSpeed" type="range" min="1.5" max="8" step="0.1" value="2.7"></label>
@@ -76,13 +115,43 @@ BALANCE_STYLES
       </div>
       <label>Floor friction <output id="frictionValue"></output><input id="friction" type="range" min="0" max="1" step="0.05" value="0.85"></label>
       <p id="grip" role="status"></p>
+      <label>Playback speed<select id="rate">
+        <option value="1">Normal</option><option value="0.5">Half speed</option><option value="0.25">Quarter speed</option>
+      </select></label>
+      <button id="openTest">Test balance &amp; obstacles</button>
       <label><input id="adaptive" type="checkbox" checked> Adaptive running</label>
       <p id="adjustment"></p>
       <button id="trial">Replay side push</button>
       <p id="trialStatus" role="status">Reset to 2.7 m/s and 0.85 friction. Compare the same 20 N·s push with feedback on and off.</p>
-      <p>Click to toggle or hold W / S to walk, R to run, A / D to steer and Q / E to sidestep. Press J for a running jump.</p>
+      <div id="hotkeys"><strong>W/S</strong> walk · <strong>R</strong> run · <strong>A/D</strong> turn · <strong>Q/E</strong> sidestep · <strong>J</strong> running jump · <strong>Space</strong> stop<br>
+      <strong>1–6</strong> practice moves · <strong>L/G</strong> lower or rise · <strong>P</strong> pause · <strong>0</strong> reset</div>
     </section>
-    <section>
+    <section data-group="test" hidden>
+      <h2>Disturb movement</h2>
+      <label>Body part<select id="target"></select></label>
+      <label>Direction<select id="aim"></select></label>
+      <label>Excursion <output id="excursionValue"></output><input id="excursion" type="range" min="10" max="100" step="5" value="90"></label>
+      <label>Push impulse <output id="impactValue"></output><input id="impact" type="range" min="2" max="90" value="16"></label>
+      <div class="pair"><button id="movePart">Move · M</button><button id="shove">Push · F</button></div>
+      <p>Move changes a joint target. Push adds momentum at that part. Use [ and ] to switch parts.</p>
+      <label>Balance strength <output id="strengthValue"></output><input id="strength" type="range" min="0" max="100" step="5" value="100"></label>
+      <p id="balanceState"></p>
+    </section>
+    <section data-group="test" hidden>
+      <h2>Obstacles</h2>
+      <label>Distance ahead <output id="aheadValue"></output><input id="ahead" type="range" min=".65" max="10" step=".05" value="3.55"></label>
+      <div id="tools"><button id="hurdle">Hurdle · H</button><button id="block">Block · B</button><button id="clearBoxes">Clear · X</button></div>
+      <label><input id="anticipate" type="checkbox" checked> Look ahead and react</label>
+      <p id="course">Add obstacles while moving or before starting.</p>
+    </section>
+    <section data-group="test" hidden>
+      <h2>Random disturbances</h2>
+      <label><input id="random" type="checkbox"> Mix moves and pushes · N</label>
+      <label>Trial gait<select id="trialGait"><option value="run">Run</option><option value="walk">Walk</option></select></label>
+      <div class="pair"><button id="newTrial">New trial</button><button id="repeat" disabled>Replay trial</button></div>
+      <p id="sequence">Start from rest on a clear floor. Replay repeats the same inputs at the original speed.</p>
+    </section>
+    <section data-group="inspect" hidden>
       <h2>Momentum</h2>
       <label>Track<select id="part"><option value="">Whole body</option></select></label>
       <div id="momentum">
@@ -92,30 +161,27 @@ BALANCE_STYLES
       </div>
       <p>Magnitudes in world space. Angular momentum includes spin and motion around the whole body’s center. The mint arrow shows the selected part’s velocity.</p>
     </section>
-    <section>
+    <section data-group="practice" hidden>
       <h2>Jumps &amp; acrobatics</h2>
       <div id="acrobatics" class="pair">
-        <button data-move="jump">Two-foot jump</button><button data-move="handstand">Handstand</button>
-        <button data-move="hopLeft">Hop on left</button><button data-move="hopRight">Hop on right</button>
-        <button data-move="frontFlip">Front flip</button><button data-move="backFlip">Backflip</button>
+        <button data-move="jump">Two-foot jump · 1</button><button data-move="handstand">Handstand · 2</button>
+        <button data-move="hopLeft">Hop on left · 3</button><button data-move="hopRight">Hop on right · 4</button>
+        <button data-move="frontFlip">Front flip · 5</button><button data-move="backFlip">Backflip · 6</button>
       </div>
-      <label>Playback speed<select id="rate">
-        <option value="1">Normal</option><option value="0.5">Half speed</option><option value="0.25">Quarter speed</option>
-      </select></label>
       <p>These moves start from standing. Pause to inspect a pose or reset to stop.</p>
     </section>
-    <section>
+    <section data-group="practice" hidden>
       <h2>Floor practice</h2>
       <label>Movement <select id="exercise">
         <option value="squat">Squat</option><option value="kneel">Half kneel</option>
         <option value="lie">Lie down</option><option value="front">Face down</option>
         <option value="side">On side</option><option value="back">On back</option>
       </select></label>
-      <div class="pair"><button id="lower">Go down</button><button id="rise" disabled>Get up</button></div>
+      <div class="pair"><button id="lower">Go down · L</button><button id="rise" disabled>Get up · G</button></div>
       <label><input id="autoRise" type="checkbox"> Get up after a fall</label>
       <p id="method"></p>
     </section>
-    <section>
+    <section data-group="inspect" hidden>
       <h2>Balance</h2>
       <div id="split"><span id="left"></span><span id="right"></span></div>
       <div id="loads"><div></div></div>
@@ -127,7 +193,7 @@ BALANCE_STYLES
       <button id="apply">Push chest</button>
       <label><input id="recover" type="checkbox" checked> Allow recovery steps</label>
     </section>
-    <section>
+    <section data-group="inspect" hidden>
       <label><input id="guides" type="checkbox" checked> Show footprints and forces</label>
       <p id="cycle"></p>
       <p>White tracks mass. Gold marks pressure. Force lines show foot loads during balance, walking and running. Muscle shapes follow the pose.</p>

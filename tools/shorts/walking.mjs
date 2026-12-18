@@ -7,6 +7,46 @@ import { recoveryController } from '../../src/motion/recovery.mjs';
 import { walkingView } from '../../src/render/walking.mjs';
 import { createStudio, mint, amber } from './studio.mjs';
 
+export function hierarchyStory(recipe) {
+  const rig = buildRig(buildBody(recipe.body)), studio = createStudio();
+  const stage = new OffscreenCanvas(1080, 1020), view = walkingView(stage, rig);
+  const state = recoveryController(rig);
+  const cuts = [
+    ['Break the stride', 'Move one arm mid-run.', 'Watch the torso respond.'],
+    ['Look ahead', 'A low hurdle changes', 'the next push-off.'],
+    ['Brake early', 'A heavier block ahead.', 'The runner slows to a stop.'],
+    ['Too late', 'Turn off the look-ahead.', 'Contact tips the runner over.'],
+  ];
+  let shot, tick;
+  return time => {
+    const index = Math.floor(time / 3), phase = time % 3;
+    const target = Math.round([448, 288, 157, 265][index] + phase * [94, 68, 155, 140][index]);
+    if (shot !== index || target < tick) {
+      state.reset();
+      state.control.anticipate = index !== 3;
+      state.steer(2.7);
+      if (index) state.control.field.add(index === 1 ? 'hurdle' : 'block', 3.55);
+      shot = index;
+      tick = 0;
+    }
+    while (tick < target) {
+      if (!index && tick === 504) state.control.disturb('left:humerus', 'move', .8, .6);
+      state.step();
+      tick++;
+    }
+    studio.begin();
+    Object.assign(view.camera, { guides: false, zoom: [.98, .87, .77, .77][index],
+      tilt: [.18, .16, .28, .28][index], yaw: [.28, 1.15, 1.22, 1.22][index] });
+    view.render(state, 1080, 1020);
+    studio.context.drawImage(stage, 0, 348);
+    const label = ['Left arm', 'Hurdle', 'Look ahead on', 'Look ahead off'][index];
+    studio.text(label, 86, 408, 41, amber);
+    studio.text(state.mode, 940, 408, 41, mint, 600, 'right');
+    const [title, ...lines] = cuts[index];
+    return studio.finish(time, '34', title, lines, mint);
+  };
+}
+
 export function feedbackStory(recipe) {
   const rig = buildRig(buildBody(recipe.body)), studio = createStudio();
   const stage = new OffscreenCanvas(1080, 1020), view = walkingView(stage, rig);

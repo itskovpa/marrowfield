@@ -144,6 +144,8 @@ Cut 32 keeps Run active and requests a jump after one second. The three trials k
 
 Cut 33 tracks hand and foot speeds, then replays a 20 N·s push at 2.325 s into the same 2.7 m/s run with adaptive feedback off and on. The last two shots play at half speed. Run `node tools/shorts.mjs feedback --preview` and omit the flag for `out/clips/33-feedback.mp4`. The [momentum checks](../tools/momentum.mjs) run before rendering. Include the [CMU credit](mocap.md#source) for the running reference.
 
+Cut 34 moves an upper arm during a run, clears a low hurdle and repeats a sliding block approach with look-ahead enabled and disabled. Use `node tools/shorts.mjs hierarchy --preview` and omit the flag for `out/clips/34-hierarchy.mp4`. The [hierarchy checks](../tools/hierarchy.mjs) exercise the same scenes. Include the [CMU credit](mocap.md#source) for the running reference.
+
 ## Next milestone
 
 1. Save a reproducible baseline and note the revision, recipe, units and camera. Decide on a single change that can be seen in a short comparison.
