@@ -120,6 +120,12 @@ Run `node tools/shorts.mjs balance --preview` and omit the flag for `out/clips/2
 
 Run `node tools/shorts.mjs walking --preview` and omit the flag for `out/clips/24-walking.mp4`. Cut 24 runs the [walking checks](walking.md#checks-and-boundaries) before recording first steps, left and right foot loads, a turn and a 32 N·s lateral recovery. The load bars show simulated ground forces. Include the [CMU credit](mocap.md#source) if the build uses the cached walk cycle.
 
+## Gait comparison
+
+Cut 25 compares a94f5b7 with the updated [walking controller](walking.md#gait-comparison). Both use the same body, 1 m/s command, CMU 02_01 source and cameras. Each shot starts at the fourth landing and plays three seconds at real speed. The poses diverge as cadence changes.
+
+Use the earlier revision with the current benchmark script as described in the gait comparison. From the project root pass `--snapshot out/qa/gait-a94f5b7.json` to that copy of the script with the walk cached. Run `node tools/shorts.mjs gait --preview` in the current revision, then omit the flag to render `out/clips/25-gait.mp4`. Keep the snapshot and reel local. Include the [CMU credit](mocap.md#source) when sharing.
+
 ## Next milestone
 
 1. Save a reproducible baseline and note the revision, recipe, units and camera. Decide on a single change that can be seen in a short comparison.

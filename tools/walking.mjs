@@ -15,6 +15,7 @@ const cycle = await walkCycle(dimensions), collider = fallSurface(rig, cycle);
 const delta = (first, last) => Math.hypot(...first.map((value, index) => value - last[index]));
 const create = (hz = 240) => locomotion(body, hz, collider);
 let worst = 0, drift = 0, maxFall = 0;
+const pivots = new Set();
 
 function inspect(state, recording = cycle) {
   const frames = walkingFrames(rig, state, recording);
@@ -37,6 +38,12 @@ function inspect(state, recording = cycle) {
     assert(Math.abs(delta(hip, knee) - delta(body.hip, body.knee)) < 1e-8);
     assert(Math.abs(delta(knee, ankle) - delta(body.knee, body.ankle)) < 1e-8);
     if (!foot.planted) continue;
+    if (foot.rock) {
+      pivots.add(Math.sign(foot.rock));
+      const contacts = state.support.points.filter(point => point.side === index);
+      assert.equal(contacts.length, 2);
+      for (const point of contacts) assert(point.along * foot.rock > 0);
+    }
     const contact = transform(frames[key + 'foot'], [body.ankle[0], 0, foot.rock]);
     const expected = [foot.x + Math.sin(foot.yaw) * foot.rock, 0, foot.z + Math.cos(foot.yaw) * foot.rock];
     drift = Math.max(drift, delta(contact, expected));
@@ -107,6 +114,7 @@ function trial(hz, command, check) {
     for (const [side, foot] of state.feet.entries()) if (!foot.planted) stance.add(side);
   }
   assert(stance.size === 2 && state.mode === 'Standing' && state.steps >= 8);
+  assert(state.feet.every(foot => foot.planted && Math.abs(foot.pitch) < 1e-8));
   assert(Math.hypot(state.mass.vx, state.mass.vz) < 0.005);
   return state;
 }
@@ -119,6 +127,7 @@ for (const command of [[1, 0, 0], [-0.6, 0, 0], [0, 0, 0.22], [0, 0, -0.22], [0,
   else assert(z * Math.sign(command[0]) > 2);
   console.log(`Requested ${command.join(', ')}: ${first.steps} steps, final X ${x.toFixed(2)} m, Z ${z.toFixed(2)} m, yaw ${yaw.toFixed(2)} rad`);
 }
+assert(pivots.has(-1) && pivots.has(1), 'Expected both heel and toe support');
 for (let stop = 900; stop <= 1150; stop += 10) {
   const state = create();
   state.steer(0.9, 0.7, 0.22);
@@ -128,16 +137,23 @@ for (let stop = 900; stop <= 1150; stop += 10) {
   }
   assert(!state.fallen && state.mode === 'Standing');
 }
-// An abrupt reversal late in swing needs braking room before backing into a turn.
-for (let change = 500; change < 750; change += 10) {
-  const state = create();
-  state.steer(1);
-  for (let index = 0; index < 2000; index++) {
-    if (index === change) state.steer(-0.6, 0.7, 0.22);
-    if (index === 1250) state.steer(0);
-    state.step();
+// Sweep a full stride. Braking and widening the stance before turning depend on support phase.
+for (const speed of [0.35, 0.6, 0.8, 0.9, 1, 1.1]) {
+  for (const command of [[0], [speed, 0.7], [-0.6, 0.7, 0.22]]) {
+    for (let change = 500; change < 800; change += 10) {
+      const state = create();
+      state.steer(speed);
+      for (let index = 0; index < 2000; index++) {
+        if (index === change) state.steer(...command);
+        if (index === 1250) state.steer(0);
+        state.step();
+        const [left, right] = state.feet;
+        assert(Math.hypot(left.x - right.x, left.z - right.z) > 0.105);
+      }
+      assert(!state.fallen && state.mode === 'Standing');
+      if (command[1]) assert(state.mass.yaw > 0.6);
+    }
   }
-  assert(!state.fallen && state.mode === 'Standing' && state.mass.yaw > 1);
 }
 for (const [across, forward] of [[32, 0], [-32, 0], [0, 32], [0, -30], [23, 23], [-23, 23]]) {
   const state = create();
@@ -156,6 +172,10 @@ for (const [impulse, recover] of [[32, false], [70, true]]) {
   assert(state.fallen && state.mass.y < 0.4);
 }
 const moving = create();
+const gentle = create();
+gentle.steer(0.9, 0.18);
+for (let index = 0; index < 2400; index++) tick(gentle);
+assert(!gentle.fallen && Math.abs(gentle.mass.yaw - 9 * 0.18) < 0.1);
 moving.steer(0.8);
 for (let index = 0; index < 1800; index++) {
   if (index === 500) moving.push(-15, 0);

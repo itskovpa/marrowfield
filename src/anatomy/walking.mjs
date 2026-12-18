@@ -63,7 +63,8 @@ function leg(body, frames, foot, index, thigh, shin) {
 function gait(phase, cycle) {
   const angle = phase * Math.PI, swing = Math.cos(angle);
   if (!cycle) return [0.09 * swing, 0.046 * swing, -0.07 * swing, 0.04, 0.08, 0,
-    0.29 * swing, 0.4 + 0.19 * swing, -0.29 * swing, 0.4 - 0.19 * swing];
+    0.29 * swing, 0.4 + 0.19 * swing, -0.29 * swing, 0.4 - 0.19 * swing,
+    0.03 * Math.sin(angle), 0];
   const sample = phase * cycle.length / 2, start = Math.floor(sample);
   const first = cycle[start % cycle.length], second = cycle[(start + 1) % cycle.length];
   return first.map((value, index) => value + (second[index] - value) * (sample - start));
@@ -74,7 +75,7 @@ export function walkingFrames(rig, state, cycle = null) {
   const mass = state.fall?.origin ?? state.mass;
   const motion = gait(phase, cycle);
   const speed = mass.vx * Math.sin(mass.yaw) + mass.vz * Math.cos(mass.yaw);
-  const gain = stride * Math.min(1, Math.abs(speed) / scale + 0.13);
+  const gain = stride * Math.min(1, state.pace + 0.13);
   const pelvisYaw = mass.yaw + motion[0] * gain;
   const orientation = compose(rotate(forward, mass.roll), compose(rotate(right, mass.pitch),
     compose(rotate(up, pelvisYaw), rotate(forward, motion[1] * gain))));
@@ -91,16 +92,29 @@ export function walkingFrames(rig, state, cycle = null) {
     root[1] = Math.min(root[1], ankle[1] - socket[1] + Math.sqrt(Math.max(0.01 * scale ** 2, available)));
     return { ...foot, ankle };
   });
-  const lean = 0.026 + gain * (motion[3] - 0.026) + 0.055 * speed / scale;
+  const lean = 0.026 + gain * (motion[3] - 0.026) + 0.016 * speed / scale;
   const twist = (motion[2] - motion[0]) * gain + 0.12 * mass.wy;
   const pose = {
     root: place(orientation, [0, body.hip[1], 0], root), lean, twist,
+    sway: ((motion[10] ?? 0) - motion[1]) * gain,
+    tilt: ((motion[11] ?? 0) - (motion[10] ?? 0)) * gain,
     nod: 0.025 + motion[4] * gain - lean, look: (motion[5] - motion[2]) * gain + 0.16 * mass.wy,
   };
+  // Wrists pass one another earlier in a slow step. Sample ahead without
+  // changing foot contact timing or driving the arms from instantaneous speed.
+  const slow = Math.max(0, Math.min(1, (1.1 - state.pace) / 0.22));
+  const armMotion = gait(phase + 0.09 + 0.2 * slow, cycle);
+  const swing = gain * (1 - 0.5 * slow);
   for (const [index, side] of ['left', 'right'].entries()) {
-    const signal = motion[6 + 2 * index];
+    const signal = armMotion[6 + 2 * index];
+    const bend = 0.24 + 0.78 * swing * (armMotion[7 + 2 * index] - 0.24);
+    // Project the recorded shoulder-to-wrist vector onto the sagittal plane.
+    // Remove the forearm's contribution before rotating the upper arm.
+    const wrist = armMotion[12 + index];
+    const reach = wrist == null ? signal : wrist + lean -
+      Math.atan2(body.forearmM * Math.sin(bend), body.shoulder[1] - body.elbow[1] + body.forearmM * Math.cos(bend));
     pose[side] = {
-      reach: -0.06 + gain * (signal + 0.06), bend: 0.24 + 0.61 * gain * (motion[7 + 2 * index] - 0.24),
+      reach: -0.06 + swing * (reach + 0.06), bend,
       raise: 0.02 + 0.06 * gain + Math.min(0.6, Math.abs(mass.vx * Math.cos(mass.yaw) - mass.vz * Math.sin(mass.yaw)) * 0.7),
       turn: 1.18 + 0.18 * gain * signal, wrist: -0.08 * gain * signal, ...handShape(0.24 + 0.07 * gain * signal),
     };

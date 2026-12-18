@@ -6,6 +6,8 @@
 
 ## L002
 
+**Gait comparison · 2026-12-18.** Separate arm timing from swing size. In a slow walk, adjusting amplitude alone left the wrists passing late. Compare signed wrist and ankle separation at the same normalized step phases and check cadence separately. Record the speed cap. Keep a separate performer out of tuning and report residuals even when the average improves. Guard with [the gait comparison](../docs/walking.md#gait-comparison) and the planted-foot and steering checks.
+
 **Walking and balance · 2026-12-18.** Sweep input changes across the stride. Reversing into a diagonal turn late in swing caused falls at two of 25 release times until a braking step was allowed. Preserve steering input through a catch step. Check that the swing foot carries zero load, the planted anchor stays fixed through heel lift and the posed skin clears the floor even during a fall. Run `node tools/walking.mjs`. Stability alone leaves human timing and style [unverified](../docs/walking.md#checks-and-boundaries).
 
 **Owner feedback and experiment · 2026-12-18 · coordinated movement.** Isolated limb actions looked unnatural. When a hand target or impulse changes balance, include the free pelvis, trunk, opposite arm, legs and ground reactions. A matching wrist or an upright drawing does not prove support. Verify free fall with no contacts, collapse with drive off and the same push with stepping enabled and disabled. A probe-only test missed fingers and torso below the floor; measure the posed skin too. Run `node tools/balance.mjs` and keep [the planar limits](../docs/balance.md#checks-and-boundaries) explicit. Captured timing can guide the action without overriding contact.

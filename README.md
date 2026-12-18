@@ -8,6 +8,8 @@ A physics-first toolkit for procedural characters and interactive 3D worlds. The
 
 Run `node tools/workbench.mjs` and open `out/walk.html`. Hold W to walk, A or D to turn and Q or E to sidestep. Try a sideways push from rest with recovery steps on and off. The [walking lab](docs/walking.md) combines 3D mass dynamics, foot placement and leg IK with optional captured upper-body motion.
 
+Run `node tools/gait.mjs --download` once for the [recorded gait comparison](docs/walking.md#gait-comparison). Rebuild the workbench to include the CMU walk cycle. The six comparison takes stay offline and out of the game.
+
 ## Try reaching under load
 
 Run `node tools/workbench.mjs`, then open `out/balance.html`. Push the chest forward, reset, disable recovery steps and repeat. Drag the target to see the legs, trunk and arms work together. The [balance lab](docs/balance.md) solves forward and backward dynamics on a free pelvis, not full 3D balance. Cache the [reach recording](docs/balance.md#recorded-timing) before building to add captured timing.

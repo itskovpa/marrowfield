@@ -20,6 +20,8 @@ Search matches a phrase or ID in the [CMU catalog](https://mocap.cs.cmu.edu/sear
 | Athletics | jump, hop, balance, exercise, dribble, soccer |
 | Dance and acrobatics | pirouette, cartwheel |
 
+The [walking benchmark](walking.md#gait-comparison) pins six more comparison trials outside the export catalog. These files are optional and share the same source terms.
+
 ## What survives transfer
 
 `src/io/acclaim.mjs` accepts the selected CMU full-frame, degree-based ASF/AMC convention, not every Acclaim variant. Apply each bone's ordered rotations in its ASF basis and compose through the hierarchy. Convert [CMU units](https://mocap.cs.cmu.edu/faqs.php) to metres (0.056444 per unit). `src/motion/retarget.mjs` maps world rotations onto the body's own segment lengths, recenters horizontal travel and scales the hip trajectory by leg length. The target uses +Y up, +Z forward. Keep both sides distinct. The GLBs retain travel and original duration; they are not seamless loops. The original 120 Hz samples are baked at 60 Hz plus the final key if necessary. Check rates before adding clips: some catalog entries use 60 Hz.

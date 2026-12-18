@@ -1,9 +1,47 @@
 import { buildBody } from '../../src/anatomy/body.mjs';
 import { buildRig } from '../../src/anatomy/rig.mjs';
-import { fallSurface } from '../../src/anatomy/walking.mjs';
+import { fallSurface, walkingFrames } from '../../src/anatomy/walking.mjs';
+import { anatomyLayers } from '../../src/render/layers.mjs';
 import { locomotion } from '../../src/motion/locomotion.mjs';
 import { walkingView } from '../../src/render/walking.mjs';
 import { createStudio, mint, amber } from './studio.mjs';
+
+export function gaitStory(recipe, before) {
+  const studio = createStudio(), rig = buildRig(buildBody(recipe.body)), draw = anatomyLayers(rig);
+  const state = locomotion(rig.body), after = [];
+  state.steer(1);
+  while (state.steps < 4 && state.time < 5) state.step();
+  for (let frame = 0; frame < 90; frame++) {
+    after.push({ mass: { ...state.mass }, frames: walkingFrames(rig, state, recipe.cycle) });
+    for (let tick = 0; tick < 8; tick++) state.step();
+  }
+  const shots = [
+    ['Stride timing', 'Both aim for 1 metre per second.', 'Watch the feet change pace.', 75, 0.85, 450],
+    ['Foot placement', 'The feet land closer together.', 'Watch the heel roll down.', 12, 0.43, 620],
+    ['Arm swing', 'Watch the wrists pass the hips', 'as the opposite leg swings.', 62, 1.16, 620],
+    ['Head and torso', 'The pelvis tilts as weight shifts.', 'The neck steadies the head.', 4, 1.25, 602],
+  ];
+  return time => {
+    const shot = Math.floor(time / 3), index = Math.floor(time * 30 + 0.001) % 90;
+    const [title, first, second, yaw, height, scale] = shots[shot];
+    studio.begin();
+    const view = studio.view([0, height, 0], scale, yaw, 0, shot === 1 ? 12 : 0);
+    for (const [i, sample] of [before[index], after[index]].entries()) {
+      const { x, z } = sample.mass;
+      const side = (i ? 245 : -245) / scale;
+      const shift = [Math.cos(yaw * Math.PI / 180) * side - x, 0, Math.sin(yaw * Math.PI / 180) * side - z];
+      draw((mesh, frame, color) => view.draw(mesh, frame, color, shift), sample.frames, index, 'skin');
+    }
+    view.paint();
+    if (shot === 1) {
+      studio.context.fillStyle = '#122425';
+      for (const x of [295, 785]) studio.context.fillRect(x - 100, 383, 200, 66);
+    }
+    studio.text('Before', 295, 430, 42, amber, 600, 'center');
+    studio.text('Updated', 785, 430, 42, mint, 600, 'center');
+    return studio.finish(time, '25', title, [first, second], mint);
+  };
+}
 
 export function walkingStory(recipe) {
   const studio = createStudio(), rig = buildRig(buildBody(recipe.body));

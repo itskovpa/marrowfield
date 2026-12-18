@@ -23,7 +23,7 @@ export function locomotion(body, hz = 240, fallSurface = null) {
     forward: 0, lateral: 0, turn: 0, active: true, recover: true };
   const center = () => midpoint(feet[0], feet[1]);
   const sole = foot => offset(foot, 0, lead);
-  let next, wait, elapsed, phase, pivot, requested, settling, correction;
+  let next, wait, elapsed, phase, pivot, requested, settling, correction, reassess;
   function reset() {
     dynamics.reset();
     for (const [index, foot] of feet.entries()) {
@@ -35,8 +35,9 @@ export function locomotion(body, hz = 240, fallSurface = null) {
     pivot = sole(center());
     requested = false;
     correction = null;
+    reassess = 0;
     Object.assign(state, { active: true, fallen: false, fall: null, forward: 0, lateral: 0, turn: 0,
-      time: 0, steps: 0, catches: 0, phase: 0, stride: 0, mode: 'Standing', capture: {}, trail: [] });
+      time: 0, steps: 0, catches: 0, phase: 0, stride: 0, pace: 0, mode: 'Standing', capture: {}, trail: [] });
     support.update(feet);
     support.distribute(mass.x, mass.z);
   }
@@ -64,8 +65,12 @@ export function locomotion(body, hz = 240, fallSurface = null) {
     if (!moving && last?.close) return;
     const maxSpeed = 1.13 - Math.abs(state.lateral) * (0.6 + Math.abs(state.turn) * 1.3);
     const speed = bounded(state.forward, -0.64, maxSpeed);
-    const duration = 0.54 - 0.09 * Math.min(1, Math.abs(speed));
-    if ((!moving || speed < 0) && last?.speed > 0.65 && last.duration - elapsed < 0.32) {
+    // Lengthen the stride on straight walks. Reserve room for crossover and braking on turns.
+    const straight = bounded(speed / 0.7, 0, 1) * (1 - bounded(Math.abs(state.turn) / 0.6 + Math.abs(state.lateral) / 0.2, 0, 1));
+    const width = half - straight * 0.038 * scale;
+    const duration = mix(0.54 - 0.09 * Math.min(1, Math.abs(speed)), Math.min(0.68, 0.98 - 0.38 * speed), straight);
+    const braking = (!moving && last?.speed > 0.65) || (speed < 0 && last?.speed > 0);
+    if (braking && last.duration - elapsed < 0.32) {
       const brakeShift = side(index) * last.lateral > 0 ? 0.5 * last.lateral * scale : 0;
       anchor = offset(anchor, brakeShift, last.speed * scale * 0.21);
       const to = offset(anchor, side(index) * half, 0);
@@ -76,13 +81,14 @@ export function locomotion(body, hz = 240, fallSurface = null) {
     }
     while (queue.length < 5) {
       const rate = !last && !queue.length ? 0.65 : 1;
-      const yaw = anchor.yaw + state.turn * duration;
+      const enteringTurn = queue.length === 1 && last?.narrow && last.turn !== state.turn;
+      const yaw = anchor.yaw + state.turn * duration * (enteringTurn ? 0.45 : 1);
       const shift = side(index) * state.lateral > 0 ? 2 * duration * state.lateral : 0;
       const advance = rate * duration * speed;
       anchor = offset(anchor, shift * scale, advance * scale, yaw);
-      const to = offset(anchor, side(index) * half, 0);
+      const to = offset(anchor, side(index) * width, 0);
       queue.push({ index, anchor, from: planned[index], to, pressure: sole(planned[1 - index]),
-        duration, transfer: 0.115, speed, lateral: state.lateral, close: !moving });
+        duration, transfer: 0.115, speed, lateral: state.lateral, turn: state.turn, narrow: straight > 0.5, close: !moving });
       planned[index] = to;
       if (!moving) break;
       index = 1 - index;
@@ -130,10 +136,21 @@ export function locomotion(body, hz = 240, fallSurface = null) {
     const blend = first && !wait ? (first.transfer ? Math.min(1, elapsed / first.transfer) : 1) : 0;
     const reference = first ? first.pressure : pivot;
     const decay = Math.exp(-omega * wait);
+    // At toe-off, compensate for residual lateral momentum that the last
+    // landing couldn't absorb without crossing the legs.
+    if (reassess && first && !wait && elapsed >= first.transfer && elapsed - dt < first.transfer) {
+      reassess--;
+      const error = (state.capture.x - across) * Math.cos(first.to.yaw)
+        - (state.capture.z - forward) * Math.sin(first.to.yaw);
+      if (!correction && Math.abs(error) > 0.012 * scale) {
+        const shift = bounded(error * Math.exp(omega * (first.duration - elapsed)), -0.18 * scale, 0.18 * scale);
+        redirect(first, Math.cos(first.to.yaw) * shift, -Math.sin(first.to.yaw) * shift);
+      }
+    }
     const gain = 3.4;
     command.x = mix(pivot.x, reference.x, blend) + gain * (mass.x + mass.vx / omega - mix(pivot.x, across, decay));
     command.z = mix(pivot.z, reference.z, blend) + gain * (mass.z + mass.vz / omega - mix(pivot.z, forward, decay));
-    command.height = height + state.stride * 0.013 * scale * Math.sin(2 * Math.PI * phase);
+    command.height = height + state.stride * scale * (0.017 * Math.sin(2 * Math.PI * (phase - 0.1)) - 0.009);
     command.yaw = (feet[0].yaw + feet[1].yaw) / 2;
   }
 
@@ -155,38 +172,62 @@ export function locomotion(body, hz = 240, fallSurface = null) {
       correction.done += change;
       for (let index = 0; index < queue.length; index++) {
         const entry = queue[index];
-        entry.to.x += change * correction.x;
-        entry.to.z += change * correction.z;
+        // Keep the first landing clear of the stance leg. Take the residual
+        // displacement with the opposite foot on the following step.
+        entry.to.x += change * (index ? correction.x : correction.firstX);
+        entry.to.z += change * (index ? correction.z : correction.firstZ);
         entry.anchor.x += change * correction.x;
         entry.anchor.z += change * correction.z;
         if (index > 0) {
-          entry.pressure.x += change * correction.x;
-          entry.pressure.z += change * correction.z;
+          entry.pressure.x += change * (index === 1 ? correction.firstX : correction.x);
+          entry.pressure.z += change * (index === 1 ? correction.firstZ : correction.z);
         }
       }
     }
     phase = Math.min(1, elapsed / step.duration);
     const fraction = bounded((elapsed - step.transfer) / (step.duration - step.transfer), 0, 1);
-    const travel = smooth(fraction), foot = feet[step.index];
+    const foot = feet[step.index];
+    const travel = smooth(fraction * (1 - 0.35 * (1 - fraction) * bounded(step.speed || 0, 0, 1)));
     const span = Math.hypot(step.to.x - step.from.x, step.to.z - step.from.z);
     const arc = Math.sin(Math.PI * fraction);
-    const clearance = Math.min(0.098 * scale, 0.045 * scale + 0.06 * span);
+    const clearance = Math.min(0.075 * scale, 0.045 * scale + 0.04 * span);
     foot.yaw = mix(step.from.yaw, step.to.yaw, travel);
-    const outward = side(step.index) * arc ** 2 * (0.016 + 0.055 * Math.abs(step.to.yaw - step.from.yaw)) * scale;
+    const outward = side(step.index) * arc ** 2 * (0.016 + 0.092 * Math.abs(step.to.yaw - step.from.yaw)) * scale;
     foot.x = mix(step.from.x, step.to.x, travel) + Math.cos(foot.yaw) * outward;
     foot.z = mix(step.from.z, step.to.z, travel) - Math.sin(foot.yaw) * outward;
     const advance = (step.to.z - step.from.z) * Math.cos(foot.yaw) + (step.to.x - step.from.x) * Math.sin(foot.yaw);
     const drive = bounded(advance / (0.9 * scale), 0, 1);
     const roll = step.transfer ? smooth(bounded((elapsed / step.transfer - 0.24) / 0.76, 0, 1)) * drive : 0;
-    foot.pitch = 0.245 * roll * (1 - smooth(fraction)) + 0.36 * Math.sin(2 * Math.PI * fraction) * arc * drive;
+    const lift = smooth(bounded(fraction / 0.32, 0, 1));
+    const lower = smooth(bounded((fraction - 0.32) / 0.6, 0, 1));
+    foot.pitch = mix(0.36 * roll + 0.5 * drive * lift, step.close ? 0 : -0.26 * drive, lower);
+    const stance = feet[1 - step.index];
+    // Let a recovery step cross the midline only after it passes the stance foot.
+    if (step.crossing && fraction > 0 && fraction < 1) {
+      const sine = Math.sin(stance.yaw), cosine = Math.cos(stance.yaw);
+      const dx = foot.x - stance.x, dz = foot.z - stance.z;
+      const along = dx * sine + dz * cosine;
+      const lateral = side(step.index) * (dx * cosine - dz * sine);
+      const margin = 0.11 * scale * (1 - smooth(bounded((along / scale - 0.18) / 0.18, 0, 1)));
+      const extra = side(step.index) * Math.max(0, margin - lateral) *
+        (1 - smooth(bounded((along / scale - 0.27) / 0.13, 0, 1)));
+      foot.x += cosine * extra;
+      foot.z -= sine * extra;
+    }
+    // Roll the other foot down from heel strike while both feet share the load.
+    if (stance.pitch < 0) {
+      stance.pitch = stance.landing * (1 - smooth(Math.min(1, elapsed / 0.09)));
+      stance.rock = stance.pitch < 0 ? -0.07 * body.footM / 0.25 : 0;
+      stance.y = stance.rock * Math.sin(stance.pitch);
+    }
     const pivotM = (foot.pitch > 0 ? 0.193 : -0.07) * body.footM / 0.25;
-    foot.rock = fraction === 0 && roll > 0 ? pivotM : 0;
+    foot.rock = (fraction === 0 && roll > 0) || (fraction === 1 && foot.pitch < 0) ? pivotM : 0;
     foot.y = Math.max(clearance * arc ** 2, pivotM * Math.sin(foot.pitch) + 0.018 * scale * arc ** 2);
     foot.planted = fraction === 0 || fraction === 1;
     state.mode = step.recovery ? 'Recovery step' : step.close ? 'Stopping' : 'Walking';
     state.phase = step.index + phase;
     if (phase < 1) return;
-    Object.assign(foot, step.to, { y: 0, pitch: 0, planted: true, rock: 0 });
+    Object.assign(foot, step.to, { landing: foot.pitch, planted: true });
     state.trail.push({ ...step.from, index: step.index });
     if (state.trail.length > 14) state.trail.shift();
     next = 1 - step.index;
@@ -199,6 +240,7 @@ export function locomotion(body, hz = 240, fallSurface = null) {
     elapsed = 0;
     pivot = step.close ? sole(center()) : step.pressure;
     queue.shift();
+    if (!queue.length) reassess = 0;
     if (!step.close) plan();
   }
 
@@ -209,10 +251,18 @@ export function locomotion(body, hz = 240, fallSurface = null) {
     const omega = Math.sqrt(state.gravity / height);
     const gain = (1 + above / height) * Math.exp(omega * (step.duration - elapsed)) / (kg * omega);
     const length = Math.min(gain, 0.31 * scale / Math.max(1e-6, Math.hypot(across, forward)));
+    redirect(step, across * length, forward * length);
+    reassess = 2;
+  }
+
+  function redirect(step, x, z) {
     const cosine = Math.cos(step.to.yaw), sine = Math.sin(step.to.yaw);
-    const lateral = side(step.index) * (across * cosine - forward * sine) * length;
-    const limit = Math.max(0, -0.074 * scale - lateral) * side(step.index);
-    correction = { start: elapsed, done: 0, x: across * length + cosine * limit, z: forward * length - sine * limit };
+    const lateral = side(step.index) * (x * cosine - z * sine);
+    const other = feet[1 - step.index];
+    const advance = (step.to.x - other.x) * sine + (step.to.z - other.z) * cosine;
+    step.crossing = step.narrow && advance > 0.42 * scale && lateral < -0.04 * scale;
+    const limit = Math.max(0, -(step.crossing ? 0.2 : 0.074) * scale - lateral) * side(step.index);
+    correction = { start: elapsed, done: 0, x, z, firstX: x + cosine * limit, firstZ: z - sine * limit };
   }
 
   function steer(forward, turn = 0, lateral = 0) {
@@ -246,6 +296,8 @@ export function locomotion(body, hz = 240, fallSurface = null) {
     support.update(feet);
     const target = queue.length && !wait && !queue[0].recovery ? 1 : 0;
     state.stride += (target - state.stride) * 9 * dt;
+    const pace = Math.abs(mass.vx * Math.sin(mass.yaw) + mass.vz * Math.cos(mass.yaw)) / scale;
+    state.pace += (pace - state.pace) * 5 * dt;
     preview(omega);
     dynamics.advance(dt, state.gravity, state.friction, state.active && !state.fallen ? command : null);
     const distance = Math.hypot(mass.x - support.center.x, mass.z - support.center.z);

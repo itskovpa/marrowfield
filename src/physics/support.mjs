@@ -15,7 +15,7 @@ export function soleSupport(body) {
       point.normal = point.fx = point.fz = point.weight = 0;
       const foot = feet[point.side];
       if (!foot?.planted) continue;
-      if (foot.rock && point.along < 0) continue;
+      if (foot.rock && point.along * foot.rock < 0) continue;
       const sine = Math.sin(foot.yaw), cosine = Math.cos(foot.yaw);
       const along = foot.rock || point.along;
       point.x = foot.x + cosine * point.across + sine * along;

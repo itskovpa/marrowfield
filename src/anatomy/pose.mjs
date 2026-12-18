@@ -27,7 +27,7 @@ function joint(parent, pivot, pitch = 0, yaw = 0, roll = 0) {
 }
 
 export function poseRig({ body, arm, digits }, pose = {}) {
-  const { lean = 0, twist = 0, nod = 0, look = 0, jaw = 0, root = identity } = pose;
+  const { lean = 0, twist = 0, sway = 0, nod = 0, look = 0, tilt = 0, jaw = 0, root = identity } = pose;
   const unit = body.scale / 1000;
   const frames = { pelvis: root };
   let spine = root;
@@ -35,14 +35,14 @@ export function poseRig({ body, arm, digits }, pose = {}) {
   if (reduced) frames[reducedPose] = true;
   for (let index = 5; index >= 1; index--) {
     const pivot = spinePivot('L', index, unit);
-    if (!reduced) spine = joint(spine, pivot, lean / 5, twist / 5);
+    if (!reduced) spine = joint(spine, pivot, lean / 5, twist / 5, sway / 5);
     else if (index === 3) spine = joint(spine, reduced.lean, lean);
     frames[`L${index}`] = spine;
   }
   frames.chest = spine;
   for (let index = 7; index >= 1; index--) {
     const pivot = spinePivot('C', index, unit);
-    if (!reduced) spine = joint(spine, pivot, nod / 7, look / 7);
+    if (!reduced) spine = joint(spine, pivot, nod / 7, look / 7, tilt / 7);
     else if (index === 4) spine = joint(spine, reduced.nod, nod);
     frames[`C${index}`] = spine;
   }
