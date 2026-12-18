@@ -10,6 +10,7 @@ import { shaftIds } from '../src/anatomy/arm.mjs';
 import { importMap } from './modules.mjs';
 import { reachTiming } from './reach-timing.mjs';
 import { walkCycle } from './walk-cycle.mjs';
+import { floorClips } from './floor-clips.mjs';
 
 const [story, ...options] = process.argv.slice(2);
 const preview = options.includes('--preview');
@@ -23,7 +24,7 @@ const names = { arm: '01-arm', elbow: '02-elbow', body: '03-body', passive: '04-
   anchors: '07-anchors', calibration: '08-calibration', kick: '09-kick', target: '10-target', handoff: '11-handoff', export: '12-export',
   gap: '13-gap', landmarks: '14-landmarks', mocap: '15-mocap', collection: '16-collection', transition: '17-transition',
   posture: '18-posture', hands: '19-hands', fist: '20-fist', wrap: '21-wrap', muscles: '22-muscles', balance: '23-balance',
-  walking: '24-walking', gait: '25-gait' };
+  walking: '24-walking', gait: '25-gait', contact: '26-contact', recovery: '27-recovery' };
 if (story === 'kick' || story === 'target') recipe.workbench.take = story;
 if (story === 'handoff' || story === 'export') recipe.workbench.take = 'target';
 const fps = 30, seconds = 12;
@@ -40,13 +41,19 @@ if (story === 'snapshot' && path) {
   const output = `out/clips/${names[story]}`;
   if (!preview && !still && existsSync(`${output}.mp4`)) throw new Error(`Archive ${output}.mp4 before rendering again`);
   let before = story === 'elbow' ? JSON.parse(await readFile(path, 'utf8')) : null;
-  if (story === 'walking' || story === 'gait') {
+  if (story === 'recovery') {
+    execFileSync(process.execPath, ['tools/recovery.mjs'], { stdio: 'inherit' });
+    recipe.clips = await floorClips(recipe.body);
+    if (!recipe.clips.front) throw new Error('Cache face-down recovery with node tools/recovery.mjs --download first');
+    recipe.cycle = await walkCycle(recipe.body);
+  }
+  if (story === 'walking' || story === 'gait' || story === 'contact') {
     execFileSync(process.execPath, ['tools/walking.mjs'], { stdio: 'inherit' });
     recipe.cycle = await walkCycle(recipe.body);
   }
-  if (story === 'gait') {
+  if (story === 'gait' || story === 'contact') {
     if (!recipe.cycle) throw new Error('Cache the CMU walk with node tools/gait.mjs --download first');
-    before = JSON.parse(await readFile(path ?? 'out/qa/gait-a94f5b7.json', 'utf8'));
+    before = JSON.parse(await readFile(path ?? (story === 'contact' ? 'out/qa/gait-beb02fd.json' : 'out/qa/gait-a94f5b7.json'), 'utf8'));
     if (before.length !== 90 || !before[0].frames?.pelvis) throw new Error('Expected the previous 90 walking poses');
   }
   if (story === 'balance') {

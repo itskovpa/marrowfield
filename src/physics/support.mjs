@@ -1,3 +1,6 @@
+// Roll about the outside of the sole, including soft tissue over the toe.
+export const footPivot = (body, pitch) => (pitch > 0 ? 0.201 : -0.07) * body.footM / 0.25;
+
 const turn = (start, end, point) =>
   (end.x - start.x) * (point.z - start.z) - (end.z - start.z) * (point.x - start.x);
 

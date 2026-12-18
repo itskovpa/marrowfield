@@ -81,10 +81,14 @@ async function compare(id, start, end) {
   const a = clip.rootAt(start), b = clip.rootAt(end);
   const yaw = Math.atan2(b[0] - a[0], b[2] - a[2]);
   const ref = strides(Array.from({ length: end - start + 1 }, (_, i) => sample(map(clip.pose(start + i)), yaw)));
-  const sim = simulate(Math.min(1.1, ref.speed));
+  const sim = simulate(Math.min(1.4, ref.speed));
   if (process.argv.includes('--detail')) {
     for (const source of [ref, sim]) {
-      console.log('Wrist separation (m)', source.channels.arms.filter((_, i) => i % 4 === 0).map(v => v.toFixed(2)).join(' '));
+      for (const name of ['lead', 'arms', 'knees', 'feet']) {
+        const distance = name === 'lead' || name === 'arms';
+        console.log(name, distance ? 'mm' : 'deg', source.channels[name].filter((_, i) => i % 2 === 0)
+          .map(v => Math.round(v * (distance ? 1000 : 180 / Math.PI))).join(' '));
+      }
     }
   }
   const errors = {};

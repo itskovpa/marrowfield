@@ -65,14 +65,14 @@ export function walkingView(canvas, rig, cycle) {
       path([project(column, 0, forward - 12), project(column, 0, forward + 12)], shade);
       path([project(across - 12, 0, row), project(across + 12, 0, row)], shade);
     }
-    if (camera.guides) {
+    if (camera.guides && !state.actionFrames) {
       for (const foot of state.trail) print(foot, foot.index, false);
       if (support.hull.length) {
         path(support.hull.map(point => project(point.x, 0, point.z)), '#d3ecdf8c', 1, '#d3ecdf1a');
       }
     }
     for (const [index, foot] of state.feet.entries()) {
-      if (state.fallen) break;
+      if (state.fallen || state.actionFrames) break;
       const shadow = project(foot.x, 0, foot.z);
       context.beginPath();
       context.ellipse(...shadow, scale * 0.15, scale * 0.043, 0, 0, Math.PI * 2);
@@ -81,12 +81,38 @@ export function walkingView(canvas, rig, cycle) {
       if (camera.guides && foot.planted) print(foot, index, true);
     }
     const frames = walkingFrames(rig, state, cycle);
+    if (state.actionFrames || state.fallen) {
+      const { body } = rig;
+      const shadow = (frame, site, radius) => {
+        const [x, y, z] = transform(frame, site);
+        if (y > 0.45) return;
+        const [u, v] = project(x, 0, z);
+        const size = radius * scale, gradient = context.createRadialGradient(u, v, 0, u, v, size);
+        gradient.addColorStop(0, 'rgba(0,6,6,' + 0.6 * (1 - y / 0.45) + ')');
+        gradient.addColorStop(1, 'rgba(0,6,6,0)');
+        context.save();
+        context.translate(0, v);
+        context.scale(1, Math.max(0.18, Math.sin(camera.tilt)));
+        context.translate(0, -v);
+        context.fillStyle = gradient;
+        context.fillRect(u - size, v - size, 2 * size, 2 * size);
+        context.restore();
+      };
+      for (const key of ['left:', 'right:']) {
+        shadow(frames[key + 'foot'], body.ankle, 0.17);
+        shadow(frames[key + 'foot'], [body.ankle[0], 0.02, 0.15], 0.13);
+        shadow(frames[key + 'hand'], [0, -body.forearmM - 0.07, 0], 0.13);
+        shadow(frames[key + 'shin'], body.knee, 0.14);
+      }
+      shadow(frames.pelvis, [0, body.hip[1], 0], 0.32);
+      shadow(frames.chest, [0, body.shoulder[1] - 0.12, 0], 0.34);
+    }
     raster.begin(pixels, rows);
     draw((mesh, matrix, color) => raster.draw(mesh, compose(view, matrix), scale * density, color, 1),
       frames, 0, camera.mode);
     raster.finish();
     context.drawImage(layer, 0, 0, width, height);
-    if (!camera.guides || state.fallen) return;
+    if (!camera.guides || state.fallen || state.actionFrames) return;
     const center = project(mass.x, mass.y, mass.z), base = project(mass.x, 0, mass.z);
     context.setLineDash([4, 5]);
     path([center, base], '#edf8ebcc', 1.4);

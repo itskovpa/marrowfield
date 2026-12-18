@@ -2,12 +2,14 @@ import { compose, rotate, transform } from '../geometry/frame.mjs';
 import { handShape } from '../motion/gesture.mjs';
 import { poseRig } from './pose.mjs';
 import { buildSkin } from './skin.mjs';
+import { fallResponse } from '../motion/brace.mjs';
+import { footPivot } from '../physics/support.mjs';
 
 export function fallSurface(rig, cycle) {
   let skin;
   return state => {
     skin ??= buildSkin(rig);
-    return skin.deform(walkingFrames(rig, state, cycle)).positions;
+    return fallResponse(rig, state, walkingFrames(rig, state, cycle), skin);
   };
 }
 
@@ -17,6 +19,11 @@ const unit = vector => {
   const length = Math.hypot(...vector);
   return vector.map(value => value / length);
 };
+function softMinimum(a, b, width) {
+  if (!width) return Math.min(a, b);
+  const overlap = Math.max(0, width - Math.abs(a - b));
+  return Math.min(a, b) - overlap * overlap / (4 * width);
+}
 const cross = (first, second) => [
   first[1] * second[2] - first[2] * second[1],
   first[2] * second[0] - first[0] * second[2],
@@ -71,6 +78,12 @@ function gait(phase, cycle) {
 }
 
 export function walkingFrames(rig, state, cycle = null) {
+  if (state.actionFrames) return state.actionFrames();
+  if (state.fall?.response) {
+    const rotation = state.fall.frame(), frames = {};
+    for (const [name, frame] of Object.entries(state.fall.response.frames)) frames[name] = compose(rotation, frame);
+    return frames;
+  }
   const { body } = rig, { feet, stride, scale, phase } = state;
   const mass = state.fall?.origin ?? state.mass;
   const motion = gait(phase, cycle);
@@ -80,16 +93,21 @@ export function walkingFrames(rig, state, cycle = null) {
   const orientation = compose(rotate(forward, mass.roll), compose(rotate(right, mass.pitch),
     compose(rotate(up, pelvisYaw), rotate(forward, motion[1] * gain))));
   const root = [mass.x - 0.032 * scale * Math.sin(mass.yaw), mass.y - 0.077 * scale, mass.z - 0.032 * scale * Math.cos(mass.yaw)];
+  // Begin loading the knee before heel strike. Otherwise the hard leg reach
+  // limit switches sides in a single frame and kicks the pelvis upward.
+  const loading = Math.max(0, Math.min(1, (state.pace - 0.55) / 0.85));
+  root[1] -= stride * scale * 0.052 * loading * ((1 + Math.cos(phase * 2 * Math.PI)) / 2) ** 1.5;
   const thigh = Math.hypot(...difference(body.knee, body.hip)), shin = Math.hypot(...difference(body.ankle, body.knee));
   const legs = feet.map((foot, index) => {
     const angle = foot.pitch, advance = body.ankle[1] * Math.sin(angle) +
-      (angle > 0 ? 0.193 : -0.07) * body.footM / 0.25 * (1 - Math.cos(angle));
+      footPivot(body, angle) * (1 - Math.cos(angle));
     const ankle = [foot.x + advance * Math.sin(foot.yaw), foot.y + body.ankle[1] * Math.cos(angle),
       foot.z + advance * Math.cos(foot.yaw)];
     const socket = transform(orientation, [(index ? -1 : 1) * body.hip[0], 0, 0], 0);
     const squared = (ankle[0] - root[0] - socket[0]) ** 2 + (ankle[2] - root[2] - socket[2]) ** 2;
     const available = (thigh + shin - 0.002 * scale) ** 2 - squared;
-    root[1] = Math.min(root[1], ankle[1] - socket[1] + Math.sqrt(Math.max(0.01 * scale ** 2, available)));
+    const ceiling = ankle[1] - socket[1] + Math.sqrt(Math.max(0.01 * scale ** 2, available));
+    root[1] = softMinimum(root[1], ceiling, 0.014 * scale * stride);
     return { ...foot, ankle };
   });
   const lean = 0.026 + gain * (motion[3] - 0.026) + 0.016 * speed / scale;

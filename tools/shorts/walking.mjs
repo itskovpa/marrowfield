@@ -3,10 +3,45 @@ import { buildRig } from '../../src/anatomy/rig.mjs';
 import { fallSurface, walkingFrames } from '../../src/anatomy/walking.mjs';
 import { anatomyLayers } from '../../src/render/layers.mjs';
 import { locomotion } from '../../src/motion/locomotion.mjs';
+import { recoveryController } from '../../src/motion/recovery.mjs';
 import { walkingView } from '../../src/render/walking.mjs';
 import { createStudio, mint, amber } from './studio.mjs';
 
-export function gaitStory(recipe, before) {
+export function recoveryStory(recipe) {
+  const rig = buildRig(buildBody(recipe.body)), studio = createStudio();
+  const canvas = new OffscreenCanvas(1080, 960), view = walkingView(canvas, rig, recipe.cycle);
+  const state = recoveryController(rig, recipe.cycle, recipe.clips);
+  view.camera.guides = false;
+  let last = -1, tick = 0;
+  return time => {
+    const fall = time < 7, target = Math.round((fall ? time : time - 7) * 240);
+    if (last !== fall || target < tick) {
+      state.reset();
+      state.autoRise = true;
+      if (fall) state.push(0, 70);
+      else state.practice('kneel');
+      last = fall;
+      tick = 0;
+    }
+    while (tick < target) {
+      if (!fall && tick >= 560 && state.getUpReady()) state.practice('rise');
+      state.step();
+      tick++;
+    }
+    studio.begin();
+    view.camera.yaw = fall ? 1.12 : 0.94;
+    view.camera.tilt = 0.22;
+    view.camera.zoom = fall ? 1.03 : 1.16;
+    view.render(state, 1080, 960);
+    studio.context.drawImage(canvas, 0, 385);
+    const [title, ...lines] = time < 2 ? ['Brace for impact', 'A push tips the body forward.', 'Arms reach out. Knees bend.'] :
+      fall ? ['From the floor', 'The body lands face down.', 'A recorded push-up follows.'] :
+      ['Half kneel', 'One foot stays in place', 'as the other knee lowers.'];
+    return studio.finish(time, '27', title, lines, fall ? amber : mint);
+  };
+}
+
+export function gaitStory(recipe, before, contact = false) {
   const studio = createStudio(), rig = buildRig(buildBody(recipe.body)), draw = anatomyLayers(rig);
   const state = locomotion(rig.body), after = [];
   state.steer(1);
@@ -15,7 +50,12 @@ export function gaitStory(recipe, before) {
     after.push({ mass: { ...state.mass }, frames: walkingFrames(rig, state, recipe.cycle) });
     for (let tick = 0; tick < 8; tick++) state.step();
   }
-  const shots = [
+  const shots = contact ? [
+    ['Heel strike', 'A small jolt at every step', 'travelled up to the head.', 74, 0.85, 445],
+    ['Toe-off', 'The ankle keeps rotating', 'as the foot leaves the floor.', 65, 0.46, 535],
+    ['Softer steps', 'The knees start to bend', 'before the heel lands.', 74, 0.64, 535],
+    ['Steadier stride', 'Same walking command.', 'Watch the head and shoulders.', 20, 1.18, 580],
+  ] : [
     ['Stride timing', 'Both aim for 1 metre per second.', 'Watch the feet change pace.', 75, 0.85, 450],
     ['Foot placement', 'The feet land closer together.', 'Watch the heel roll down.', 12, 0.43, 620],
     ['Arm swing', 'Watch the wrists pass the hips', 'as the opposite leg swings.', 62, 1.16, 620],
@@ -33,13 +73,13 @@ export function gaitStory(recipe, before) {
       draw((mesh, frame, color) => view.draw(mesh, frame, color, shift), sample.frames, index, 'skin');
     }
     view.paint();
-    if (shot === 1) {
+    if (shot === 1 || (contact && shot === 2)) {
       studio.context.fillStyle = '#122425';
       for (const x of [295, 785]) studio.context.fillRect(x - 100, 383, 200, 66);
     }
     studio.text('Before', 295, 430, 42, amber, 600, 'center');
     studio.text('Updated', 785, 430, 42, mint, 600, 'center');
-    return studio.finish(time, '25', title, [first, second], mint);
+    return studio.finish(time, contact ? '26' : '25', title, [first, second], mint);
   };
 }
 

@@ -6,6 +6,10 @@
 
 ## L002
 
+**Footfall jitter · 2026-12-18.** A planted foot stayed fixed while the leg reach limit jolted the pelvis. Check the change between consecutive 60 Hz displacements of the hip and knees in world space before applying the camera. Start knee flexion before heel strike, blend reach limits and keep ankle rotation continuous through toe-off. Guard six speeds with [the walking checks](../docs/walking.md#checks-and-boundaries).
+
+**Falling and rising · 2026-12-18.** Refresh contacts as the brace changes shape. Converting overlap from pose changes into upward speed launched the torso. Correct the overlap geometrically and select the get-up from the landing orientation because the body can roll after impact. Distinguish prescribed poses from muscle or joint torque control. Guard four push directions, low holds and return to walking with [the recovery checks](../tools/recovery.mjs).
+
 **Gait comparison · 2026-12-18.** Separate arm timing from swing size. In a slow walk, adjusting amplitude alone left the wrists passing late. Compare signed wrist and ankle separation at the same normalized step phases and check cadence separately. Record the speed cap. Keep a separate performer out of tuning and report residuals even when the average improves. Guard with [the gait comparison](../docs/walking.md#gait-comparison) and the planted-foot and steering checks.
 
 **Walking and balance · 2026-12-18.** Sweep input changes across the stride. Reversing into a diagonal turn late in swing caused falls at two of 25 release times until a braking step was allowed. Preserve steering input through a catch step. Check that the swing foot carries zero load, the planted anchor stays fixed through heel lift and the posed skin clears the floor even during a fall. Run `node tools/walking.mjs`. Stability alone leaves human timing and style [unverified](../docs/walking.md#checks-and-boundaries).

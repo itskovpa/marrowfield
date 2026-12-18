@@ -18,6 +18,9 @@ BALANCE_STYLES
     #loads div { height: 100%; background: var(--mint); }
     #loads.empty { background: var(--rim); }
     .inspector section { gap: 11px; padding-block: 16px; }
+    button:disabled, select:disabled { opacity: .56; cursor: default; }
+    #rise:enabled { color: var(--mint); border-color: var(--mint); }
+    @media (max-width: 520px) { #status { font-size: 14px; max-width: 44%; } }
     @media (max-width: 520px) { header strong { display: none; } header .actions .balance-link { display: inline; } }
   </style>
   <script type="importmap">WORKBENCH_MODULES</script>
@@ -48,6 +51,17 @@ BALANCE_STYLES
   </main>
   <aside class="inspector">
     <section>
+      <h2>Floor practice</h2>
+      <label>Movement <select id="exercise">
+        <option value="squat">Squat</option><option value="kneel">Half kneel</option>
+        <option value="lie">Lie down</option><option value="front">Face down</option>
+        <option value="side">On side</option><option value="back">On back</option>
+      </select></label>
+      <div class="pair"><button id="lower">Go down</button><button id="rise" disabled>Get up</button></div>
+      <label><input id="autoRise" type="checkbox"> Get up after a fall</label>
+      <p id="method"></p>
+    </section>
+    <section>
       <h2>Walk & turn</h2>
       <div id="drive">
         <button data-key="q">Step left</button><button class="primary" data-key="w">Forward</button><button data-key="e">Step right</button>
@@ -55,7 +69,7 @@ BALANCE_STYLES
       </div>
       <button id="stop">Stop</button>
       <p>Click to toggle. Hold W / S to walk, A / D to steer, Q / E to sidestep.</p>
-      <label>Walk speed <output id="speedValue"></output><input id="speed" type="range" min="0.35" max="1.1" step="0.05" value="0.9"></label>
+      <label>Walk speed <output id="speedValue"></output><input id="speed" type="range" min="0.35" max="1.4" step="0.05" value="0.9"></label>
       <p id="cycle"></p>
     </section>
     <section>
@@ -73,7 +87,7 @@ BALANCE_STYLES
     </section>
     <section>
       <label><input id="guides" type="checkbox" checked> Show footprints and forces</label>
-      <p>The white dot tracks mass. Gold marks the center of pressure. Lines show the ground forces under each foot.</p>
+      <p>White tracks mass. Gold marks pressure. Force lines apply during balance and walking. The muscle view shows shape, not measured activation.</p>
     </section>
   </aside>
   <footer>

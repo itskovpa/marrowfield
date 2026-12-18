@@ -118,7 +118,7 @@ function trial(hz, command, check) {
   assert(Math.hypot(state.mass.vx, state.mass.vz) < 0.005);
   return state;
 }
-for (const command of [[1, 0, 0], [-0.6, 0, 0], [0, 0, 0.22], [0, 0, -0.22], [0, 0.7, 0], [0.9, 0.7, 0], [0.9, 0.7, 0.22]]) {
+for (const command of [[1, 0, 0], [1.4, 0, 0], [-0.6, 0, 0], [0, 0, 0.22], [0, 0, -0.22], [0, 0.7, 0], [0.9, 0.7, 0], [0.9, 0.7, 0.22]]) {
   const first = trial(240, command, true), second = trial(480, command, false);
   const { x, z, yaw } = first.mass;
   assert(Math.hypot(x - second.mass.x, z - second.mass.z, yaw - second.mass.yaw) < 0.01);
@@ -128,6 +128,28 @@ for (const command of [[1, 0, 0], [-0.6, 0, 0], [0, 0, 0.22], [0, 0, -0.22], [0,
   console.log(`Requested ${command.join(', ')}: ${first.steps} steps, final X ${x.toFixed(2)} m, Z ${z.toFixed(2)} m, yaw ${yaw.toFixed(2)} rad`);
 }
 assert(pivots.has(-1) && pivots.has(1), 'Expected both heel and toe support');
+// Compare successive 60 Hz displacements, independent of orbit or rasterization.
+for (const speed of [0.6, 0.9, 1, 1.1, 1.25, 1.4]) {
+  const state = create();
+  state.steer(speed);
+  let prior, previous, hip = 0, knee = 0;
+  for (let tick = 0; tick < 1400; tick++) {
+    state.step();
+    if (tick < 480 || tick % 4) continue;
+    const pose = walkingFrames(rig, state, cycle);
+    const next = [transform(pose.pelvis, [0, body.hip[1], 0])[1],
+      ...['left:thigh', 'right:thigh'].map(key => transform(pose[key], body.knee)[2])];
+    if (prior) {
+      const change = next.map((value, i) => Math.abs(value - 2 * previous[i] + prior[i]));
+      hip = Math.max(hip, change[0]);
+      knee = Math.max(knee, change[1], change[2]);
+    }
+    prior = previous;
+    previous = next;
+  }
+  console.log(speed, 'm/s, peak change in 60 Hz displacement (mm), hip and knees', (1000 * hip).toFixed(2), (1000 * knee).toFixed(2));
+  assert(hip < (speed <= 1.1 ? 0.003 : 0.0045) && knee < 0.025);
+}
 for (let stop = 900; stop <= 1150; stop += 10) {
   const state = create();
   state.steer(0.9, 0.7, 0.22);
@@ -138,7 +160,7 @@ for (let stop = 900; stop <= 1150; stop += 10) {
   assert(!state.fallen && state.mode === 'Standing');
 }
 // Sweep a full stride. Braking and widening the stance before turning depend on support phase.
-for (const speed of [0.35, 0.6, 0.8, 0.9, 1, 1.1]) {
+for (const speed of [0.35, 0.6, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4]) {
   for (const command of [[0], [speed, 0.7], [-0.6, 0.7, 0.22]]) {
     for (let change = 500; change < 800; change += 10) {
       const state = create();
@@ -195,7 +217,7 @@ for (let index = 0; index < 1200; index++) {
 }
 assert(!restart.fallen && restart.catches === 1 && restart.mass.z > 2);
 console.log(`Peak planted anchor drift ${(drift * 1000).toFixed(5)} mm, sampled skin below ground: walking ${(worst * 1000).toFixed(2)} mm, falls ${(maxFall * 1000).toFixed(2)} mm`);
-assert(drift < 1e-7 && worst < 0.005 && maxFall < 0.01);
+assert(drift < 1e-7 && worst < 0.001 && maxFall < 0.001);
 
 const live = create();
 live.steer(0.9, 0.4);

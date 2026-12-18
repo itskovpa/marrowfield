@@ -4,7 +4,7 @@ Build with `node tools/workbench.mjs` and open `out/walk.html` offline. The lab 
 
 1. Click **Forward** and then **Turn left**. Watch the pressure marker move between the feet before each swing. Click **Stop** and watch the character finish the current step and brake.
 2. Hold **W/S** to travel, **A/D** to turn or **Q/E** to sidestep. Combine directions to walk a curve or move diagonally. Clicking a direction toggles it. Drag to orbit and scroll to zoom.
-3. **Reset** and try **Push chest** toward the left at 32 N·s with floor friction 0.85. Reset, disable recovery steps and repeat. Try a smaller push during a stride to see the landing change. Reset to stand after falling.
+3. **Reset** and try **Push chest** toward the left at 32 N·s with floor friction 0.85. Reset, disable recovery steps and repeat. Try a smaller push during a stride to see the landing change. Choose **Get up** after falling.
 4. Switch between skin, muscles and skeleton. White tracks the simulated mass and its floor projection. Gold marks the center of pressure. Mint and orange show the left and right ground forces. The bar compares vertical loads in newtons. Distance integrates horizontal speed until a fall.
 
 ## How a step works
@@ -13,7 +13,26 @@ Build with `node tools/workbench.mjs` and open `out/walk.html` offline. The lab 
 - [Support](../src/physics/support.mjs) takes the convex hull of rotated sole corners in the XZ plane. A forward step lands on the heel edge and rolls flat over 90 ms. Heel lift leaves the front edge at the toe pivot. The requested pressure point is projected into the hull and expressed as nonnegative weights. An airborne foot contributes no load.
 - [Dynamics](../src/physics/centroid.mjs) integrate three linear and three angular velocities at 240 Hz. Gravity, a chest impulse and the forces at loaded corners change momentum. Each corner limits tangential force to friction times its normal load, including the traction used to turn. The nominal mass is 72.2 kg. The upright controller uses fixed approximate inertias and small-angle tilt dynamics.
 - [Pose](../src/anatomy/walking.mjs) solves both hip–knee–ankle chains in world space with fixed segment lengths. Pelvis height is limited by leg reach. Trunk, head, arm swing, wrists and hand shape follow gait phase, speed or turning. Displayed muscle geometry follows the rig.
-- A push can trigger a catch step from rest or redirect a moving foot. The lab [tumbles](../src/physics/tumble.mjs) after excessive tilt or separation from support. It freezes the joint pose and uses the lowest skin vertices in eight regions for rigid ground contact. Omitting the optional surface callback uses cheaper approximate probes.
+- A push can trigger a catch step from rest or redirect a moving foot. The lab [tumbles](../src/physics/tumble.mjs) after excessive tilt or separation from support. [Bracing](../src/motion/brace.mjs) changes the joint pose during the fall. The solver refreshes the lowest skin vertices in eight regions, limits friction and damps rolling after contact. Shape corrections move the body clear of the floor without injecting bounce velocity. Omitting the surface callback retains the cheaper rigid fallback.
+
+## Floor practice
+
+Select **Squat**, **Half kneel**, **Lie down**, **Face down**, **On side** or **On back**. **Go down** stops walking and lowers the character. The pose holds until **Get up**. Use **Reset** to interrupt. After losing balance you can queue **Get up** during the fall or enable **Get up after a fall**. After at least 1.6 seconds of falling the controller chooses a route from the current pelvis orientation. The landing side can differ from the original push direction.
+
+For optional recordings run `node tools/recovery.mjs --download`, then `node tools/workbench.mjs`. The [extractor](../tools/floor-clips.mjs) verifies CMU files, trims long holds and keeps every fifth frame at 24 Hz. Ranges are inclusive zero-based samples in the original 120 Hz takes.
+
+| Route | CMU trial | Samples |
+|---|---|---|
+| Face down | 140_01 | 120–575 |
+| Side | 140_03 | 75–750 |
+| Back | 140_08 | 65–675 |
+| Lie down and rise | 113_08 | 75–530 down, 1210–1665 up |
+
+The three isolated get-ups play in reverse for a deliberate descent. A real fall uses the bracing controller, then the forward get-up. Squats and half kneels are procedural. Each missing recording has a procedural fallback. The [pose adapter](../src/anatomy/posture.mjs) removes the right-side reflection for quaternion interpolation and rebuilds the joint anchors at the rig's segment lengths. Get-ups align the starting pose with the fallen character and return control at the new location. The low pose uses a skin-based floor adjustment. Hand and foot contacts can slide during playback.
+
+Use `recoveryController(rig, cycle, clips)` from [recovery.mjs](../src/motion/recovery.mjs) for the combined interface. Its fixed-step and display API matches locomotion. Use `state.practice('kneel')`, wait for `state.getUpReady()`, then call `state.practice('rise')`. Other routes are `squat`, `front`, `back`, `side` and `lie`. Set `state.autoRise = true` for automatic recovery after a fall. While `state.busy()` is true the practice controller owns movement. Use `state.reset()` to return immediately to the start.
+
+The character uses a single dynamic body with an articulated surface in a fall. Bracing and rising specify joint motion. They do not solve individual joint torques or muscle contractions. The muscle layer displays posed anatomy. The walking lab suspends foot loads during practice and get-ups.
 
 ## Recorded motion
 
@@ -27,25 +46,25 @@ The cycle includes chest and head roll. The lumbar and cervical chains distribut
 
 ## Gait comparison
 
-Run `node tools/gait.mjs --download` once. The existing [CMU loader](../tools/captures.mjs) checks each file's SHA-256 digest. Run `node tools/gait.mjs` to compare cached trials offline. Add `--detail` for signed wrist separation samples. Missing trials are reported and skipped offline. The calibration assertions run with the full calibration group and the 02_01 cycle. The additional takes never enter the workbench.
+Run `node tools/gait.mjs --download` once. The existing [CMU loader](../tools/captures.mjs) checks each file's SHA-256 digest. Run `node tools/gait.mjs` to compare cached trials offline. Add `--detail` for signed ankle, wrist, knee and foot samples. Missing trials are reported and skipped offline. The calibration assertions run with the full calibration group and the 02_01 cycle. The six comparison takes never enter the workbench.
 
 The comparison uses retargeted 120 Hz poses. It projects motion along each take's direction of travel and pairs successive maxima of absolute front-to-back ankle separation. These are repeatable gait events, not measured force contacts. Each step is sampled at 32 normalized phases. Left and right steps are sign-aligned after removing channel means. The report averages each trial equally.
 
 - Calibration used 14 steps from 02_02, 07_01, 07_04 and the straight portion of 81_04 (frames 420–740). These informed tuning. The file for 07_12 ended mid-frame and was excluded.
-- The separate test used nine steps from 08_01 and 08_04 after tuning. Both builds used the same target speed per trial, capped at 1.1 m/s. The retargeted test speeds were 1.68 and 1.11 m/s. The test measures resemblance at the available speeds, not exact replay or a population estimate.
+- The separate test used nine steps from 08_01 and 08_04 after initial tuning. The retargeted test speeds were 1.68 and 1.11 m/s. The previous builds capped target speed at 1.1 m/s. The current controller allows 1.4 m/s straight ahead and slows for turns. These results include the change of speed. They measure resemblance at the available speeds, not exact replay or a population estimate.
 
-| Error on the separate performer | a94f5b7 | Updated |
-|---|---:|---:|
-| Mean absolute step duration | 128 ms | 78 ms |
-| Mean absolute ankle spacing across travel at peak separation | 77 mm | 23 mm |
-| Fore-aft ankle separation RMS | 190 mm | 88 mm |
-| Fore-aft wrist separation RMS | 331 mm | 183 mm |
-| Left minus right knee bend RMS | 21.0° | 17.8° |
-| Left minus right foot pitch RMS | 41.2° | 30.8° |
-| Chest roll RMS | 3.75° | 2.22° |
-| Head roll RMS | 2.56° | 0.84° |
+| Error on the separate performer | a94f5b7 | beb02fd | Current |
+|---|---:|---:|---:|
+| Mean absolute step duration | 128 ms | 78 ms | 53 ms |
+| Mean absolute ankle spacing across travel at peak separation | 77 mm | 23 mm | 23 mm |
+| Fore-aft ankle separation RMS | 190 mm | 88 mm | 69 mm |
+| Fore-aft wrist separation RMS | 331 mm | 183 mm | 180 mm |
+| Left minus right knee bend RMS | 21.0° | 17.8° | 16.3° |
+| Left minus right foot pitch RMS | 41.2° | 30.8° | 18.4° |
+| Chest roll RMS | 3.75° | 2.22° | 2.20° |
+| Head roll RMS | 2.56° | 0.84° | 0.85° |
 
-For comparison with the earlier revision, extract its `src` and `tools/walk-cycle.mjs` into an ignored directory. Copy the current `tools/gait.mjs` and `tools/captures.mjs` into its `tools` directory. From the project root run that copy of the gait script with `--report-only` to report the old measurements without applying the new thresholds.
+To reproduce beb02fd, extract its `src` and `tools` directories into an ignored directory. For a94f5b7, use its `src` and `tools/walk-cycle.mjs` with the benchmark and capture loader from beb02fd. Keep the 1.1 m/s limit in that historical benchmark. From the project root run the extracted `tools/gait.mjs` with `--report-only` so it uses the shared cache and skips calibration assertions.
 
 ## Game integration
 
@@ -66,6 +85,10 @@ Advance once per `state.dt` seconds and pose at display frequency. At the initia
 
 ## Checks and boundaries
 
-Run `node tools/walking.mjs`. Seven travel commands run for five seconds plus three seconds to settle at both 240 and 480 Hz. The checks cover momentum, friction, heel and toe support, alternating contacts, joint continuity, planted anchors, sampled skin depth, 26 diagonal stop times, recovery, failed balance and input during recovery. An additional 540 trials exercise stopping, entering turns and reversing at six speeds and 30 points in the stride. The timing sample excludes pose and drawing.
+Run `node tools/walking.mjs`. Eight travel commands run for five seconds plus three seconds to settle at both 240 and 480 Hz. The checks cover momentum, friction, heel and toe support, alternating contacts, joint continuity, planted anchors, sampled skin depth, 26 diagonal stop times, recovery, failed balance and input during recovery. An additional 810 trials exercise stopping, entering turns and reversing at nine speeds and 30 points in the stride. The timing sample excludes pose and drawing.
 
-This is a reduced model on a level plane. The simulated mass is a proxy, independent of the detailed limb inertias. Planted feet have fixed anchors even at low friction, where the controller can lose traction and fall. There is no sliding-foot solver, uneven terrain, limb self-collision, articulated fall, automatic stand-up or muscle-driven locomotion. A stable trial alone cannot establish natural human timing. The [planar reach lab](balance.md) still handles joint torques and loaded reaches separately.
+At 60 Hz the guard measures the peak absolute second difference of hip height and fore-aft knee position after two seconds of walking. At 0.9 m/s with the CMU cycle the hip result was 12.03 mm in beb02fd and 1.67 mm after smoothing. The controller starts to flex before landing, blends leg reach limits and keeps ankle rotation continuous through toe-off. A separate check verifies that planted pivots stay fixed.
+
+Run `node tools/recovery.mjs` for floor contact, four push directions, pose changes during falls, six low poses and their return to walking. Cached and fallback routes run separately when recordings are present.
+
+This is a reduced model on a level plane. The simulated mass is a proxy, independent of the detailed limb inertias. Planted feet have fixed anchors even at low friction, where the controller can lose traction and fall. Sliding feet, uneven terrain, self-collision and muscle-driven locomotion remain open. The [planar reach lab](balance.md) still handles joint torques and loaded reaches separately.

@@ -10,9 +10,14 @@ function surfaceContacts(vertices, origin, points) {
     local[index + 2] -= origin.z;
     regions[index / 3] = Number(local[index] > 0) + 2 * (local[index + 1] > 0) + 4 * (local[index + 2] > 0);
   }
-  return rotation => {
+  return (rotation, shape) => {
     for (const point of points) point.low = Infinity;
     for (let index = 0; index < local.length; index += 3) {
+      if (shape) {
+        local[index] = shape[index] - origin.x;
+        local[index + 1] = shape[index + 1] - origin.y;
+        local[index + 2] = shape[index + 2] - origin.z;
+      }
       const up = rotation[4] * local[index] + rotation[5] * local[index + 1] + rotation[6] * local[index + 2];
       const point = points[regions[index / 3]];
       if (up >= point.low) continue;
@@ -24,10 +29,13 @@ function surfaceContacts(vertices, origin, points) {
   };
 }
 
-export function tumble(mass, feet, scale, vertices) {
+export function tumble(mass, feet, scale, surface) {
   const origin = { ...mass };
+  const response = surface?.sample ? surface : null;
+  const vertices = response ? response.sample(0, mass.y) : surface;
+  let time = 0;
   const points = [];
-  const refresh = vertices && surfaceContacts(vertices, mass, points);
+  const refresh = vertices && surfaceContacts(vertices, origin, points);
   const radiusSquared = 0.235 * scale * scale;
   let rotation = identity;
   function site(across, up, forward, radius) {
@@ -47,16 +55,23 @@ export function tumble(mass, feet, scale, vertices) {
   }
   site(0, 0.67 * scale, 0, 0.144 * scale);
   function step(dt, gravity, friction) {
+    time += dt;
     mass.vy -= gravity * dt;
-    refresh?.(rotation);
+    const shape = response?.sample(time, mass.y);
+    refresh?.(rotation, shape);
+    let loaded = false;
     for (const point of points) {
       if (point.low === Infinity) continue;
       const [across, up, forward] = transform(rotation, point.local, 0);
       const gap = mass.y + up - point.radius;
       const speed = mass.vy + mass.wz * across - mass.wx * forward;
-      const normal = Math.max(0, -speed - (gap < 0 ? 0.16 : 1) * gap / dt) /
+      // Changing limb geometry must not launch the torso. Resolve shape
+      // penetration geometrically below without adding rebound velocity.
+      const bias = gap < 0 ? (response ? 0 : 0.16) : 1;
+      const normal = Math.max(0, -speed - bias * gap / dt) /
         (1 + (across ** 2 + forward ** 2) / radiusSquared);
       if (!normal) continue;
+      loaded = true;
       mass.vy += normal;
       mass.wx -= forward * normal / radiusSquared;
       mass.wz += across * normal / radiusSquared;
@@ -70,11 +85,22 @@ export function tumble(mass, feet, scale, vertices) {
       mass.wy += drag * (across * vz - forward * vx) / radiusSquared;
       mass.wz += up * drag * vx / radiusSquared;
     }
+    if (loaded && response && mass.y < 0.53 * scale) {
+      // Dampen rolling at distributed soft contacts after impact.
+      const damping = Math.exp(-7 * dt);
+      mass.wx *= damping;
+      mass.wy *= damping;
+      mass.wz *= damping;
+    }
     mass.x += mass.vx * dt;
     mass.y += mass.vy * dt;
     mass.z += mass.vz * dt;
     const spin = Math.hypot(mass.wx, mass.wy, mass.wz);
     if (spin > 1e-9) rotation = compose(rotate([mass.wx, mass.wy, mass.wz], spin * dt), rotation);
+    if (response) {
+      refresh(rotation);
+      for (const point of points) mass.y = Math.max(mass.y, point.radius - point.low);
+    }
   }
   function frame() {
     const matrix = rotateOrigin(rotation, origin);
@@ -83,7 +109,7 @@ export function tumble(mass, feet, scale, vertices) {
     matrix[11] += mass.z;
     return matrix;
   }
-  return { origin, step, frame };
+  return { origin, step, frame, response, get time() { return time; } };
 }
 
 function rotateOrigin(rotation, origin) {

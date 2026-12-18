@@ -124,7 +124,13 @@ Run `node tools/shorts.mjs walking --preview` and omit the flag for `out/clips/2
 
 Cut 25 compares a94f5b7 with the updated [walking controller](walking.md#gait-comparison). Both use the same body, 1 m/s command, CMU 02_01 source and cameras. Each shot starts at the fourth landing and plays three seconds at real speed. The poses diverge as cadence changes.
 
-Use the earlier revision with the current benchmark script as described in the gait comparison. From the project root pass `--snapshot out/qa/gait-a94f5b7.json` to that copy of the script with the walk cached. Run `node tools/shorts.mjs gait --preview` in the current revision, then omit the flag to render `out/clips/25-gait.mp4`. Keep the snapshot and reel local. Include the [CMU credit](mocap.md#source) when sharing.
+Use the earlier revision with the benchmark script from beb02fd as described in the gait comparison. From the project root pass `--snapshot out/qa/gait-a94f5b7.json` to that copy of the script with the walk cached. Run `node tools/shorts.mjs gait --preview` in beb02fd, then omit the flag to render `out/clips/25-gait.mp4`. Keep the snapshot and reel local. Include the [CMU credit](mocap.md#source) when sharing.
+
+## Foot contact and floor recovery
+
+Cut 26 compares heel strike, toe-off and upper body motion at 1 m/s. Cache the CMU walk and use the [beb02fd benchmark](walking.md#gait-comparison) with `--snapshot out/qa/gait-beb02fd.json` from the project root. Preview with `node tools/shorts.mjs contact --preview`. Omit the flag for `out/clips/26-contact.mp4`.
+
+Cut 27 applies a forward 70 N·s push, shows the brace and recorded face-down get-up, then demonstrates a procedural half kneel and rise. Cache the [floor tracks](walking.md#floor-practice) with `node tools/recovery.mjs --download`. Preview with `node tools/shorts.mjs recovery --preview`. Omit the flag for `out/clips/27-recovery.mp4`. Keep both cuts local for review and include the [CMU credit](mocap.md#source) when sharing.
 
 ## Next milestone
 

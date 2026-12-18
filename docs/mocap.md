@@ -20,7 +20,7 @@ Search matches a phrase or ID in the [CMU catalog](https://mocap.cs.cmu.edu/sear
 | Athletics | jump, hop, balance, exercise, dribble, soccer |
 | Dance and acrobatics | pirouette, cartwheel |
 
-The [walking benchmark](walking.md#gait-comparison) pins six more comparison trials outside the export catalog. These files are optional and share the same source terms.
+Outside the export catalog, the [walking benchmark](walking.md#gait-comparison) pins six comparison trials and [floor practice](walking.md#floor-practice) pins four more takes for five movement tracks. These files are optional and share the same source terms.
 
 ## What survives transfer
 

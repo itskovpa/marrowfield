@@ -1,12 +1,11 @@
 import { buildBody } from '../src/anatomy/body.mjs';
 import { buildRig } from '../src/anatomy/rig.mjs';
-import { fallSurface } from '../src/anatomy/walking.mjs';
-import { locomotion } from '../src/motion/locomotion.mjs';
+import { recoveryController } from '../src/motion/recovery.mjs';
 import { walkingView } from '../src/render/walking.mjs';
 
 const element = id => document.getElementById(id);
 const input = JSON.parse(element('input').textContent);
-const rig = buildRig(buildBody(input.body)), state = locomotion(rig.body, 240, fallSurface(rig, input.cycle));
+const rig = buildRig(buildBody(input.body)), state = recoveryController(rig, input.cycle, input.clips);
 const canvas = element('stage'), { camera, render } = walkingView(canvas, rig, input.cycle);
 const controls = [...element('drive').children];
 const held = new Set(), toggled = new Set();
@@ -38,6 +37,12 @@ for (const button of controls) {
   };
 }
 element('stop').onclick = stop;
+element('lower').onclick = () => {
+  stop();
+  state.practice(element('exercise').value);
+};
+element('rise').onclick = () => state.practice('rise');
+element('autoRise').onchange = event => state.autoRise = event.target.checked;
 window.addEventListener('keydown', event => {
   if (event.ctrlKey || event.metaKey || event.altKey || event.target.matches('input,select')) return;
   const key = event.key.toLowerCase();
@@ -45,7 +50,7 @@ window.addEventListener('keydown', event => {
     event.preventDefault();
     stop();
   }
-  if (!(key in opposite) || event.repeat) return;
+  if (!(key in opposite) || event.repeat || state.busy()) return;
   toggled.delete(key);
   toggled.delete(opposite[key]);
   held.add(key);
@@ -113,12 +118,25 @@ function draw() {
   element('right').textContent = 'Right · ' + Math.round(load[1]) + ' N';
   element('loads').firstElementChild.style.width = percent + '%';
   element('loads').classList.toggle('empty', !total);
-  element('status').textContent = state.fallen ? 'Fallen · reset to stand' : state.mode;
+  const busy = state.busy();
+  if (busy && (held.size || toggled.size)) stop();
+  for (const control of [...controls, element('apply'), element('lower'), element('exercise'), element('stop')]) {
+    control.disabled = busy;
+  }
+  element('rise').disabled = !state.getUpReady();
+  element('status').textContent = state.mode;
+  const selected = state.practiceMode ?? element('exercise').value;
+  element('method').textContent = state.fallen && !state.actionFrames ?
+    'Bracing and ground contact. Get up uses the landing orientation.' :
+    !input.clips[selected] ? 'Procedural joint motion. Hold the low pose until you choose Get up.' :
+    selected === 'lie' ? 'Recorded descent and rise from CMU.' :
+    'CMU get-up motion. Practice plays it backward to lower the body.';
   element('velocity').textContent = Math.hypot(mass.vx, mass.vz).toFixed(2) + ' m/s';
   element('distance').textContent = distance.toFixed(1) + ' m';
   element('steps').textContent = state.steps;
   element('cost').textContent = cost.toFixed(2) + ' ms/tick';
-  element('support').textContent = !total ? 'None' : percent === 100 ? 'Left' : percent === 0 ? 'Right' : 'Both';
+  element('support').textContent = state.actionFrames ? 'Playback' : state.fallen ? 'Body' :
+    !total ? 'None' : percent === 100 ? 'Left' : percent === 0 ? 'Right' : 'Both';
   render(state, canvas.clientWidth, canvas.clientHeight, Math.min(1.5, devicePixelRatio));
 }
 new ResizeObserver(() => dirty = true).observe(canvas);
@@ -132,7 +150,7 @@ function animate(now) {
   let ticks = 0;
   while (pending >= state.dt) {
     state.step();
-    if (!state.fallen) distance += Math.hypot(state.mass.vx, state.mass.vz) * state.dt;
+    if (!state.fallen && !state.actionFrames) distance += Math.hypot(state.mass.vx, state.mass.vz) * state.dt;
     pending -= state.dt;
     ticks++;
   }
