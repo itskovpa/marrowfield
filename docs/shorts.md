@@ -158,6 +158,8 @@ Cut 39 shows [two-way sphere contact](prop-contact.md). Two identical walking co
 
 Cut 40 compares the same target with an ordinary straight approach and an [aimed pass](prop-contact.md#passing-lab). The close-up runs at 0.2×. The other shots run at 0.8×. The dashed line shows the intended direction, orange follows the measured ball center on the ground, and the number after crossing is the absolute offset from the middle of the stripe. The final shot uses a 12 kg ball. Run `node tools/shorts.mjs pass --preview` and omit the flag for `out/clips/40-pass.mp4`.
 
+Cut 41 follows [two walkers and one ball](shared.md#two-walkers-and-one-ball) at 240 Hz. Both close-ups replay the same exchange at 0.15×. The mint and orange lines trace the measured ball center projected onto the floor before and after the second strike. The final wide shot runs at 0.85×. The targets are ordinary walking destinations. The selected starting layout causes the two contacts. Run `node tools/shorts.mjs exchange --preview` and omit the flag for `out/clips/41-exchange.mp4`.
+
 ## Next milestone
 
 1. Save a reproducible baseline and note the revision, recipe, units and camera. Decide on a single change that can be seen in a short comparison.

@@ -109,9 +109,9 @@ export function walkingView(canvas, rig, cycle) {
       context.fill();
       if (camera.guides && foot.planted) print(foot, index, true);
     }
-    const frames = walkingFrames(rig, state, cycle);
+    const cast = state.cast ?? [walkingFrames(rig, state, cycle)];
     const prop = state.prop ?? state.contacts?.prop;
-    if (state.actionFrames || state.fallen || state.lane || prop) {
+    if (state.actionFrames || state.fallen || state.lane || prop || state.cast) {
       const { body } = rig;
       const shadeAt = (x, z, radius, opacity) => {
         const [u, v] = project(x, 0, z);
@@ -130,14 +130,16 @@ export function walkingView(canvas, rig, cycle) {
         const [x, y, z] = transform(frame, site);
         if (y <= .45) shadeAt(x, z, radius, .6 * (1 - y / .45));
       };
-      for (const key of ['left:', 'right:']) {
-        shadow(frames[key + 'foot'], body.ankle, 0.17);
-        shadow(frames[key + 'foot'], [body.ankle[0], 0.02, 0.15], 0.13);
-        shadow(frames[key + 'hand'], [0, -body.forearmM - 0.07, 0], 0.13);
-        shadow(frames[key + 'shin'], body.knee, 0.14);
+      for (const frames of cast) {
+        for (const key of ['left:', 'right:']) {
+          shadow(frames[key + 'foot'], body.ankle, 0.17);
+          shadow(frames[key + 'foot'], [body.ankle[0], 0.02, 0.15], 0.13);
+          shadow(frames[key + 'hand'], [0, -body.forearmM - 0.07, 0], 0.13);
+          shadow(frames[key + 'shin'], body.knee, 0.14);
+        }
+        shadow(frames.pelvis, [0, body.hip[1], 0], 0.32);
+        shadow(frames.chest, [0, body.shoulder[1] - 0.12, 0], 0.34);
       }
-      shadow(frames.pelvis, [0, body.hip[1], 0], 0.32);
-      shadow(frames.chest, [0, body.shoulder[1] - 0.12, 0], 0.34);
       if (prop) {
         const [x, y, z] = prop.position;
         const height = Math.max(0, y - prop.radius);
@@ -156,8 +158,10 @@ export function walkingView(canvas, rig, cycle) {
     for (const box of state.control?.field?.boxes ?? []) {
       if (Math.hypot(box.x - mass.x, box.z - mass.z) < 12) drawObstacle(raster, view, scale * density, box);
     }
-    draw((mesh, matrix, color) => raster.draw(mesh, compose(view, matrix), scale * density, color, 1),
-      frames, 0, camera.mode);
+    for (const frames of cast) {
+      draw((mesh, matrix, color) => raster.draw(mesh, compose(view, matrix), scale * density, color, 1),
+        frames, 0, camera.mode);
+    }
     raster.finish();
     context.drawImage(layer, 0, 0, width, height);
     const event = state.control?.last;
