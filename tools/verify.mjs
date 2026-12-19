@@ -27,6 +27,7 @@ run('tools/muscle-balance');
 run('tools/muscle-gait');
 run('tools/train-crossing');
 run('tools/navigation');
+run('tools/replanning', ...(full ? ['--full'] : []));
 run('tools/hands');
 run('tools/musculature', ...(full ? ['--full'] : []));
 run('tools/enclosure', '--hands', ...(full ? ['--full'] : ['--sweep', '--detail']));

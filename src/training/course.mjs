@@ -29,7 +29,7 @@ export function courseRunner(body, world, {
   const soles = model.probes.filter(p => p.side != null);
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const [x0, , z0] = model.com.position;
-  const result = { x, y, z, progress: 0, remaining: distance, status: 'moving', time: 0 };
+  const result = { x, y, z, across: 0, progress: 0, remaining: distance, status: 'moving', time: 0 };
   let quiet = 0, pausing = false;
   function pause() {
     if (!state.travel?.active || state.travel.braking) return;
@@ -40,6 +40,7 @@ export function courseRunner(body, world, {
     const [across, , forward] = model.com.position;
     result.x = x + (across - x0) * c + (forward - z0) * s;
     result.z = z + (forward - z0) * c - (across - x0) * s;
+    result.across = across - x0;
     result.progress = forward - z0;
     result.remaining = distance - result.progress;
     result.time = state.time;

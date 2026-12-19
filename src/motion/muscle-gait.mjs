@@ -27,7 +27,7 @@ export function muscleGait(state, gait = 'walk', speed = strideProfiles[gait]?.s
   const centerX = (base[0] + feet[1].p[0]) / 2;
   base[0] -= centerX;
   const task = { ...profile, feet, dt, gait, active: true, speed, plan, stop, braking: false };
-  let elapsed = 0, last = Infinity, trim = 0;
+  let elapsed = 0, last = Infinity, trim = 0, stopX = centerX;
   function stop(remaining) {
     if (task.braking) return;
     task.braking = true;
@@ -38,6 +38,9 @@ export function muscleGait(state, gait = 'walk', speed = strideProfiles[gait]?.s
       const desired = (com.position[2] - restZ + remaining) / (task.period * task.speed);
       trim = bounded(desired - (last - .98), -.75, .35);
     }
+    // At an interrupted detour the final support can be well off the
+    // original line. Preview a quiet stance between the last two soles.
+    if (task.lateral) stopX = centerX + task.lateral(forward(last));
   }
   const time0 = .8;
   function forward(n) {
@@ -57,8 +60,8 @@ export function muscleGait(state, gait = 'walk', speed = strideProfiles[gait]?.s
     if (t < 0) return k ? restZ : centerX;
     const n = Math.floor(t / task.period), u = unit((t - n * task.period) / Math.max(.02, Math.abs(task.transfer)));
     const from = n ? location((n - 1) % 2, n - 1, k) : k ? base[2] : centerX;
-    const to = n > last && !k ? centerX : location(n % 2, n, k);
-    if (n > last + 1) return k ? to + restZ - base[2] : centerX;
+    const to = n > last && !k ? stopX : location(n % 2, n, k);
+    if (n > last + 1) return k ? to + restZ - base[2] : stopX;
     return from + (to - from) * blend(u) + (k ? restZ - base[2] : 0);
   }
   function preview(t, k) {

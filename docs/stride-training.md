@@ -82,7 +82,15 @@ node tools/workbench.mjs
 
 Open `out/navigation.html`. Use **W** or **R** for the approach, **P** to pause, **V** for the overhead camera and **0** to replay. Compare **Before training** and **Trained** on Detour B. The initial setting cannot find a wide enough path. The selected setting moves planned supports 0.94 m sideways over 2.4 m of forward travel. **Load checkpoint** reads the two dimensions from a local navigation JSON file and runs them on the selected course. No host files are required for playback.
 
-The [planner](../src/training/navigation.mjs) samples clearance and floor height every 10 cm ahead at 10 Hz. It tries both sides, sends a smooth lateral profile to the foot planner and returns to the original line. A runner brakes to quiet stance before approaching on foot. When neither side is open, it keeps balancing and checking for clearance. The [course](../src/training/course.mjs) checks the actual body center and loaded sole supports every physics tick. No clearance query moves the character. The lab tests a level corridor, one obstacle at a time, with unchanged facing. The chosen detour is committed until the body returns to its lane. A new obstruction during the maneuver can terminate the episode. Props and actors do not receive forces.
+The [planner](../src/training/navigation.mjs) samples clearance and floor height every 10 cm ahead at 10 Hz. It tries both sides, sends a smooth lateral profile to the foot planner and returns to the original line. A runner brakes to quiet stance before approaching on foot. When neither side is open, it keeps balancing and checking for clearance. The [course](../src/training/course.mjs) checks the actual body center and loaded sole supports every physics tick. No clearance query moves the character.
+
+### Interrupt a detour
+
+The planner checks the remaining curved path while walking. A new obstruction requests braking along the current path. The final pressure target lies between the last two foot placements. After settling, the agent measures its lateral position, tests a return to the center line and can plan another bypass on either side. A standing start allows a shorter approach because no foot is in swing. The average lateral shift on that approach is limited to 0.55 m per metre forward.
+
+Run `node tools/replanning.mjs --full` for 40 trials covering both approaches, both sides and 240 and 480 Hz. The [changing gates](../src/training/gates.mjs) switch the open side, block a bypass, close temporarily, block the return path or stay sealed. The checks include accumulated floor impulses, continuity through restarts and holding a displaced position while waiting. A sealed route must time out safely.
+
+The body still faces forward on a level corridor. Changes inside the stopping distance can cause a block. Other actors and props receive no contact forces from the clearance queries.
 
 ### What persists
 

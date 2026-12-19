@@ -6,6 +6,8 @@
 
 ## L002
 
+**Interrupted routes · 2026-12-19.** Rechecking only the straight line missed every obstruction that arrived during a committed bypass in ten mirrored trials. Sample the curve again during travel. Keep the swing plan through braking, preview support between the displaced feet, then plan from the measured position. Check a safe timeout independently of arrivals. A moving host actor can also overtake the body from behind during a clear forward approach. Guard with [changed-route trials](../tools/replanning.mjs) and compare candidate settings on the same host seeds.
+
 **Learning detours · 2026-12-19.** Offsetting planned supports by 0.85 m worked at a walk and caused falls during running across the tested 2–6 m approaches. Brake, settle and walk around the barrier. A permanently blocked course counts as a failure even if the body remains upright. Test both sides, a rotated lane and the accumulated horizontal impulse. Preserve representative successes and retry a failed scene after restarting training. A host actor can enter a route after selection, so report blocked trips separately from rejected starts. Guard with [navigation trials](../tools/navigation.mjs).
 
 **Shared crossings · 2026-12-18.** Simultaneous starts can pass isolated gait checks and still collide. Compare all actors on the same tick and keep simulating stance during waits. A release threshold that passed one approach failed another. Train against varied approaches, hold out a third and reject solutions that wait forever or miss the destination. Report blocked starts separately from avoidance during travel. Guard with the [three-runner exercise](../tools/train-crossing.mjs).
