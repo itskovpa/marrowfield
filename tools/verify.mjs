@@ -29,6 +29,7 @@ run('tools/prop-contact', ...(full ? ['--sweep'] : []));
 run('tools/passing', ...(full ? ['--sweep'] : []));
 run('tools/muscle-gait');
 run('tools/stride-reference');
+run('tools/landing');
 run('tools/train-crossing');
 run('tools/shared', ...(full ? ['--sweep'] : []));
 run('tools/convoy', ...(full ? ['--sweep'] : []));

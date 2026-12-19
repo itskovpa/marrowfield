@@ -6,6 +6,8 @@
 
 ## L002
 
+**Longer steps and landings · 2026-12-19.** Compare actual alternating footfalls at equal travel speed. Retiming the swing shifts arm coordination and can leave the trailing toe touching the floor. A small-force threshold hid this at 480 Hz. Count flight only with zero normal impulse at every probe. Keep the sole material constant across gait changes and check both the peak and the integrated load alongside slip. Guard [passive rebound and loaded knee flexion](../tools/landing.mjs) and [arm timing, interruptions and restarts](../tools/stride-reference.mjs).
+
 **Running restarts · 2026-12-19.** A stable run can still fail when braking on the opposite leg or starting from a staggered stance. Taper extra heel lift before stopping, let the last foot account for support slip and preserve settling time when a command arrives just after braking. Test a new run from the actual stopped posture. The [stride checks](../tools/stride-reference.mjs) exercise immediate restarts, pushes and late stops. Keep single-tick load peaks beside the fixed-duration impulse comparison. The latter alone hid a higher landing spike at 480 Hz.
 
 **Matching an earlier gait · 2026-12-19.** When the owner asks for the earlier look with muscle drive, measure solved segment motion against that reference at equal speed. Align by actual ankle crossings and score step time separately. An arm target alters the pelvis through reaction torque, so compensate relative chest yaw inside the coupled solve. The revised walk improved wrist timing but changed the ball return at 480 Hz. Keep calibrated interaction tasks separate and [check the match, lost friction and interrupted muscle drive](../tools/stride-reference.mjs) at both rates.

@@ -8,7 +8,7 @@ The walking lab defaults to **Match locomotion**. [The same pose function](../sr
 
 At the start of travel, [the reference](../src/motion/stride-reference.mjs) samples 32 phases. It keeps the mean and first two harmonics of chest, neck, shoulder, elbow, forearm and wrist angles. Their derivatives guide muscle recruitment through acceleration, steady travel and braking. The chest counters measured pelvis rotation. The support solve includes their coupled yaw acceleration. The legs follow revised step timing, clearance and foot roll. The renderer reads the same simulated segments used for momentum and collisions.
 
-Run `node tools/stride-reference.mjs` to compare both muscle gaits with the earlier movement at equal target speeds. It aligns measured ankle crossings and averages complete strides at 48 phases. The table gives RMS errors at 240 Hz with the local CMU walk. Step duration is an absolute difference. Fore-aft separation is the left joint position minus the right along +Z.
+Run `node tools/stride-reference.mjs` to compare both muscle gaits with the earlier movement at equal target speeds. It aligns measured ankle crossings and averages complete strides at 48 phases. The table gives RMS errors for the original and compact matched profiles at 240 Hz with the local CMU walk. The current lab uses the [longer steps](#longer-steps-and-cushioned-landings) printed as `long`. Step duration is an absolute difference. Fore-aft separation is the left joint position minus the right along +Z.
 
 | Metric | Walk 0.8 m/s, original → matched | Run 1.65 m/s, original → matched |
 | --- | ---: | ---: |
@@ -30,7 +30,26 @@ The free run increases swing clearance by up to 35 mm at 1.65 m/s. The correctio
 
 Against the first matched run in `0fd90d3`, peak knee bend increased from 73.2° to 81.4° at 240 Hz. Trunk yaw error increased from 5.60° to 5.96°. Both rates had at least 15 ms of flight on all 21 complete steps measured. When cached, CMU 02_03 provides a separate pace check. In frames 0–160 the performer moved at 2.58 m/s along +Z and reached 111.6° of projected left knee bend. The speed and projection differ from the lab trial.
 
-The peak vertical load averaged over 1/48 s was 1.98 body weights at 240 Hz and 1.86 at 480 Hz. A single tick reached 2.98 and 5.05 body weights respectively, up from 2.27 and 2.63. Rigid contact concentrates the impulse into fewer milliseconds at higher rates. Treat individual peaks as solver diagnostics. Foot compliance and measured force-plate comparisons remain open.
+The peak vertical load averaged over 1/48 s was 1.98 body weights at 240 Hz and 1.86 at 480 Hz. A single tick reached 2.98 and 5.05 body weights respectively, up from 2.27 and 2.63. Rigid contact concentrates the impulse into fewer milliseconds at higher rates. Treat individual peaks as solver diagnostics.
+
+### Longer steps and cushioned landings
+
+The walking lab uses `stance(rig, 240, { runningShoes: true })` with the matched reference. Omit the option for the previous rigid contact. Both stride choices in the lab keep the same contact material throughout the session. Only the matched reference requests the longer steps. Navigation, interaction benchmarks and training keep their original solver settings.
+
+Walking at 0.8 m/s takes 640 ms per step, with a lower swing and less vertical bounce. Running at 1.65 m/s takes 325 ms. During the second half of swing the ankle requests up to 0.21 rad of extra dorsiflexion. The foot lands heel first, rolls towards flat and flexes the loaded knee. These are muscle recruitment requests. The body can still slip, miss a step or fall.
+
+Each sole corner uses a unilateral spring and damper integrated implicitly in the [contact solver](../src/physics/articulated.mjs). The design values are 150 kN/m and 400 N·s/m per corner. The friction limit uses the resulting normal impulse. The simulated pad has no separate visual mesh. The measured maximum compression in steady running was 6.4 mm.
+
+Run `node tools/landing.mjs` for a passive impact check and paired trials against the matched profile from `abb574f`. The table uses the default adult with the cached walk. It measures successive loaded ankle positions along +Z from 3 to 9 seconds. A stride contains two steps. Loads are in body weights and slip is tangential probe speed weighted by normal force relative to body weight.
+
+| Trial | Step cm | Steps/min | Peak tick | Peak over 1/48 s | Slip mm/s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Walk 240 Hz | 46.4 → 51.2 | 103 → 94 | 2.43 → 1.77 | 1.49 → 1.46 | 4.45 → 3.20 |
+| Walk 480 Hz | 46.4 → 51.2 | 103 → 94 | 2.64 → 1.79 | 1.52 → 1.53 | 2.75 → 2.62 |
+| Run 240 Hz | 45.7 → 53.6 | 217 → 185 | 2.98 → 2.22 | 1.98 → 1.74 | 10.61 → 14.15 |
+| Run 480 Hz | 45.7 → 53.6 | 216 → 185 | 5.05 → 1.97 | 1.86 → 1.81 | 7.57 → 9.31 |
+
+Running slip increased. Longer leg excursions also increase ankle separation error against the earlier animation. The landing test checks alternating steps, real flight, sole angle at load transfer and 42 ms later, knee flexion over 83 ms, friction, momentum and braking. Human force-plate validation remains open. In a straight-line sweep at 0.05 m/s intervals with braking at 7.5 s, the actor braced from 1.10 m/s walking at 240 Hz, 1.15 m/s walking at 480 Hz and 2.00 m/s running at both rates.
 
 ## What changes during learning
 

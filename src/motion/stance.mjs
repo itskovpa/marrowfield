@@ -3,17 +3,23 @@ import { transform } from '../geometry/frame.mjs';
 import { contactHull } from '../physics/support.mjs';
 import { treeMomentum } from '../physics/segments.mjs';
 import { muscleBalance } from './muscle-balance.mjs';
-import { muscleGait, referenceProfile, strideProfiles } from './muscle-gait.mjs';
+import { cushionedProfile, muscleGait, referenceProfile, strideProfiles } from './muscle-gait.mjs';
 import { disturbanceSequence } from './disturbance.mjs';
 
 // Lab tasks and readouts are separate from the force controller.
-export function stance(rig, hz) {
+export function stance(rig, hz, { runningShoes = false } = {}) {
   const { body } = rig, state = muscleBalance(body, hz);
   const { model, dt, target, step, reset } = state;
   const neutral = target.slice(), mass = {}, feet = [{}, {}];
   const knees = ['left:shin', 'right:shin'].map(name => model.byName[name].joints[0].index);
   const momentum = treeMomentum(model);
   const soles = model.probes.filter(p => p.side != null).map(p => ({ p, side: p.side }));
+  // N/m and N s/m per corner. Keep the same material through standing,
+  // walking, braking and falls, including when drive is released.
+  if (runningShoes) {
+    const pad = { stiffness: 150000, damping: 400 };
+    for (const { p } of soles) p.pad = pad;
+  }
   const points = [], hull = [], pressure = {};
   const initial = model.com.position.slice();
   const control = { balance: { x: 0, z: 0 }, last: null, disturb, randomize, stopRandom() { sequence = null; } };
@@ -68,6 +74,7 @@ export function stance(rig, hz) {
       pressure.z /= load;
     }
     contactHull(points, hull);
+    state.soleLoadN = load;
     state.flight = state.time > 0 && !model.probes.some(p => p.impulse[1] > 0);
     const moving = state.travel?.active && !state.bracing;
     if (moving && load > .2 * model.com.kg * state.gravity) {
@@ -130,7 +137,9 @@ export function stance(rig, hz) {
   function advance() {
     if (!state.fallen) sequence?.(dt);
     if (next && !state.travel?.active && !state.bracing && state.time >= ready) {
-      state.travel = muscleGait(state, next.gait, next.speed, referenceProfile(next.gait, next.speed, state.reference));
+      const { gait, speed } = next;
+      const profile = (runningShoes ? cushionedProfile : referenceProfile)(gait, speed, state.reference);
+      state.travel = muscleGait(state, gait, speed, profile);
       next = loaded = null;
     }
     bend += Math.max(-.4 * dt, Math.min(.4 * dt, (state.crouch ? .4 : 0) - bend));

@@ -8,7 +8,7 @@ import { walkingView } from '../src/render/walking.mjs';
 const element = id => document.getElementById(id);
 const input = JSON.parse(element('input').textContent);
 const rig = buildRig(buildBody(input.body)), gait = recoveryController(rig, input.cycle, input.clips);
-const muscle = stance(rig);
+const muscle = stance(rig, 240, { runningShoes: true });
 let state = gait, control = state.control;
 const canvas = element('stage'), { camera, render } = walkingView(canvas, rig, input.cycle);
 const controls = [...element('drive').children];
@@ -96,7 +96,7 @@ function selectReference() {
   const match = element('style').value === 'match';
   muscle.reference = match ? input.cycle : undefined;
   element('styleHint').textContent = match ?
-    (input.cycle ? 'CMU 02_01 walk' : 'Procedural walk') + ' and locomotion run guide muscle effort. U releases drive.' :
+    (input.cycle ? 'CMU 02_01 walk' : 'Procedural walk') + ' and run with longer strides and cushioned soles. U releases drive.' :
     'Original foot timing and arm swing. U releases drive.';
   element('repeat').disabled = true;
   if (muscle.request) muscle.travelTo(muscle.request.gait, muscle.request.speed);
@@ -396,6 +396,8 @@ function showMuscles() {
     element('stepTravel').textContent = Math.round(length * 100) + ' cm';
     element('stepKnee').textContent = degrees(knee) + '°';
     element('stepAir').textContent = Math.round(flight * 1000) + ' ms';
+    const weight = muscle.model.com.kg * muscle.gravity;
+    element('stepLoad').textContent = weight > 0 ? (metrics.values.peakN / weight).toFixed(2) + '× body weight' : '—';
   }
   element('strideStats').textContent = cadence ? speed.toFixed(2) + ' m/s · ' + Math.round(cadence) + ' steps/min' : 'Waiting for steps';
   element('grip').hidden = !!muscle.friction;

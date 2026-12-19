@@ -168,6 +168,8 @@ Cut 44 compares the original and revised muscle walk at the same target speed. T
 
 Cut 45 compares the running profile in `0fd90d3` with the revised heel lift. Both use a 1.65 m/s command and 240 Hz physics. The knee labels show peaks over the last completed step. Quarter-speed playback shows simulated left hamstring group tension. The last shots show airborne time and braking. Run `node tools/shorts.mjs heel --preview` and omit the flag for `out/clips/45-heel.mp4`.
 
+Cut 46 compares the compact matched run in `abb574f` with the longer stride at 1.65 m/s. Watch the loaded ankle spacing, heel roll at one-eighth speed, peak vertical force since 3 s and full-speed flight. Both bodies advance at 240 Hz. Run `node tools/shorts.mjs landing --preview` and omit the flag for `out/clips/46-landing.mp4`.
+
 ## Next milestone
 
 1. Save a reproducible baseline and note the revision, recipe, units and camera. Decide on a single change that can be seen in a short comparison.

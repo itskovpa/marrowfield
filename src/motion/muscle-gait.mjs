@@ -27,7 +27,7 @@ export function referenceProfile(gait, speed, reference, routed = false) {
     // Keep the high-clearance swing near the reference pace. At slower
     // and faster speeds reserve more effort for balance and propulsion.
     const recovery = blend(unit(1 - Math.abs(speed - base.speed) / .115));
-    return { ...base, reference, period: .275 + .015 * jog + .002 * recovery, roll: .2, lift: .093,
+    return { ...base, reference, recovery, period: .275 + .015 * jog + .002 * recovery, roll: .2, lift: .093,
       yawCompensation: .55 - .13 * jog - .03 * recovery, yawStiffness: 55, yawDamping: 18 - 6 * jog,
       phase: .35, armDelay: .39 * (1 - adjust) + .08 * recovery,
       twist: .75 - .1 * adjust, swing: .72 + .08 * adjust + .06 * recovery, wait: .08 + .015 * adjust,
@@ -40,6 +40,40 @@ export function referenceProfile(gait, speed, reference, routed = false) {
   return { ...base, reference, period, yawCompensation: .9 - .65 * fast, yawStiffness: 140 - 80 * fast, yawDamping: 21 - 13 * fast,
     phase: .06, swing: 1 - .5 * unit((speed - .86) / .32), width: .052, amp: .017, lead: period / 2 - .01,
     roll: .67 - .46 * fast, rollDuration: .51 + .28 * fast, lift: .13 - .06 * fast, transfer: .08 };
+}
+
+// Dorsiflex in the second half of swing, then release towards flat.
+// Negative pitch raises the toes. The derivatives are with respect to
+// seconds, so retiming the stride also retimes the ankle effort.
+function prepareLanding(foot, side, step, u, duration) {
+  if (u <= .5 || step <= 2) return;
+  const pitch = -.21 * unit((step - 2) / 3);
+  const angle = Math.PI * (2 * u - 1), w = 2 * Math.PI / duration;
+  foot.pitch += pitch * Math.sin(angle) ** 2;
+  foot.omega += pitch * w * Math.sin(2 * angle);
+  foot.alpha += pitch * 2 * w * w * Math.cos(2 * angle);
+}
+
+// Free travel with compliant soles. Keep the matched upper body and
+// heel recovery. Shorten the cycle again as propulsion demand rises.
+export function cushionedProfile(gait, speed, reference) {
+  const profile = referenceProfile(gait, speed, reference);
+  if (reference === undefined) return profile;
+  if (gait === 'walk') {
+    // Reserve knee travel for accepting weight. Take a lower swing
+    // and transfer support earlier around the comfortable walk pace.
+    const w = blend(unit(1 - Math.abs(speed - profile.speed) / .2));
+    const period = profile.period + .06 * w;
+    return { ...profile, period, lead: period / 2 - .01, transfer: profile.transfer - .02 * w,
+      height: profile.height - .015 * w, lift: profile.lift - .025 * w,
+      amp: profile.amp - .009 * w, roll: profile.roll - .22 * w };
+  }
+  const fast = blend(unit((speed - 1.7) / .15));
+  const { recovery } = profile;
+  return { ...profile, period: .325 - .03 * fast, wait: .105 - .015 * fast,
+    armDelay: profile.armDelay + .1 * recovery, leanBias: .025 * recovery,
+    transfer: -.145, lead: .021, amp: .022 - .004 * fast, height: .855, width: .06,
+    roll: .1 + .08 * fast, rollDuration: .88, balanceGain: .8 * profile.balanceGain, shapeSwing: prepareLanding };
 }
 
 // Recruit the heel lift over several steps. Multiplying the arch by

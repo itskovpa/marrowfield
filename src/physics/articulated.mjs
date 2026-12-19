@@ -43,7 +43,7 @@ export function articulatedTree(links, probes) {
     link.radii = basis.map((axis, j) => point(link, axis.map(x => x * link.spread[j]), true));
   }
   for (const p of probes) Object.assign(p, point(p.link, p.local), {
-    response: [vector(), vector(), vector()], impulse: [0, 0, 0], inverse: [0, 0, 0],
+    response: [vector(), vector(), vector()], impulse: [0, 0, 0], inverse: [0, 0, 0], softness: 0,
   });
   for (const joint of joints) {
     joint.unit = vector();
@@ -236,9 +236,18 @@ export function articulatedTree(links, probes) {
         continue;
       }
       p.limit = -gap * (gap < 0 ? .22 : 1) / dt;
+      // Backward Euler for a unilateral spring and damper. At a new
+      // contact only the part of the predicted step below the plane
+      // compresses the pad. All tangential loads use the solved normal.
+      if (p.pad) {
+        const { stiffness, damping } = p.pad;
+        const c = damping + stiffness * dt;
+        p.softness = 1 / (dt * c);
+        if (gap < 0) p.limit = -gap * stiffness / c;
+      } else p.softness = 0;
       for (let k = 0; k < 3; k++) {
         solve(p.J[k], p.response[k]);
-        p.inverse[k] = 1 / dot(p.J[k], p.response[k]);
+        p.inverse[k] = 1 / (dot(p.J[k], p.response[k]) + (k === 1 ? p.softness : 0));
         p.impulse[k] *= .85;
         apply(p.response[k], p.impulse[k]);
       }
@@ -252,7 +261,7 @@ export function articulatedTree(links, probes) {
     }
     for (const p of active) {
       const { J, impulse: u, inverse: inv, response: r } = p;
-      const normal = Math.max(0, u[1] + (p.limit - dot(J[1], v)) * inv[1]);
+      const normal = Math.max(0, u[1] + (p.limit - dot(J[1], v) - p.softness * u[1]) * inv[1]);
       apply(r[1], normal - u[1]);
       u[1] = normal;
       const x = u[0] - dot(J[0], v) * inv[0] * .8;

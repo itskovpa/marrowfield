@@ -19,6 +19,7 @@ import { exchangeStory } from './exchange.mjs';
 import { junctionStory } from './junction.mjs';
 import { referenceStory } from './reference.mjs';
 import { heelStory } from './heel.mjs';
+import { landingStory } from './landing.mjs';
 import { acrobaticsStory, feedbackStory, gaitStory, hierarchyStory, navigationStory, recoveryStory, runningStory, iceStory, stanceStory, strideStory, walkingStory } from './walking.mjs';
 import { anchorStory } from './anchors.mjs';
 import { kickStory } from './kick.mjs';
@@ -40,6 +41,7 @@ export function createStory({ recipe, before, story, still }) {
   if (story === 'stride') return strideStory(recipe);
   if (story === 'reference') return referenceStory(recipe);
   if (story === 'heel') return heelStory(recipe);
+  if (story === 'landing') return landingStory(recipe);
   if (story === 'navigation') return navigationStory(recipe);
   if (story === 'replanning') return replanningStory(recipe, before);
   if (story === 'impact') return impactStory(recipe);
