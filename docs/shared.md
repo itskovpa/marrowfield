@@ -25,6 +25,14 @@ Pass a body from `buildBody`. Each route has a unique string `id`, a priority (l
 
 At a fixed solver rate, reversing the input order and varying batch sizes must reproduce events, actions, results and final generalized poses and velocities exactly. At different rates compare physical outcomes. A braking or release decision can shift by a 100 ms observation period.
 
+## Following through a short exit
+
+Run `node tools/convoy.mjs` to check two agents using the same opening, approaching at a walk or a run. The rear goal is 1.6 m before the leader's goal. Both must settle within 8 cm of their own marks. Seeds 4 and 1602 put the opening on opposite sides and leave only about 2.65 m after the clearance boundary.
+
+The old planner always reserved 2.4 m to return to center plus 55 cm to settle. It could wait forever after the leader cleared the lane. The [navigator](../src/training/navigation.mjs) now keeps the settling distance and shortens the return curve only if the average lateral shift stays within 50 cm per metre forward. It samples the entire curve for obstructions. The constraint limits the average slope, not instantaneous acceleration. A setback of 2.5 m in the first case still leaves too little room. The rear walker must time out safely.
+
+Add `--sweep` for 48 additional seeded layouts with both rates per layout. These tests use flat ground and the example body.
+
 ## Two walkers and one ball
 
 Run `node tools/exchange.mjs`, or substitute `exchange()` from [the two-walker fixture](../src/training/exchange.mjs) for `junction()` above. The walkers approach one another from 5.5 m apart on lines offset by 25 cm. The starting position of a stationary 450 g ball puts it in a swing path. The walkers have ordinary walking commands. This is a contact test with a selected layout, without aiming or learned teamwork.

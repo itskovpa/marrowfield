@@ -1,5 +1,6 @@
 import { junction } from './junction.mjs';
 import { exchange } from './exchange.mjs';
+import { convoy } from './convoy.mjs';
 
 export const skills = ['crossing', 'running', 'three', 'reopen', 'bypass', 'sealed', 'exchange', 'mixed'];
 const kinds = ['walk', 'run', 'walk-run', 'run-walk', 'three-way', 'follow', 'detour', 'temporary'];
@@ -18,8 +19,9 @@ export function trafficCases(seed, count, evaluation = false) {
   }));
 }
 
-export function trafficScene({ kind, seed, eastShift = 0 }) {
+export function trafficScene({ kind, seed, eastShift = 0, gait: approach, setback }) {
   switch (kind) {
+    case 'convoy': return convoy(seed, approach, setback);
     case 'crossing': return junction();
     case 'running': return junction({ gait: 'run', east: 4, north: 4 });
     case 'three': return junction({ third: true });

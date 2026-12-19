@@ -48,12 +48,16 @@ export function navigator(body, world, lane, policy) {
     // At the mouth of an opening a settled pair of feet may already
     // be aligned. Keep that offset up to the far edge of the obstacle.
     const aligned = !state.travel && Math.abs(change) < .035;
-    const start = first - ramp, end = last + span;
-    if (end > distance - .55 || (!aligned && start < result.progress + (state.travel ? .8 : .05) - 1e-8)) return;
+    // Keep the final straight for settling. A shorter exit can still fit
+    // a return if it needs at most half a metre sideways per metre forward.
+    const exit = Math.min(span, distance - .55 - last);
+    if (exit <= 0 || (exit < span && exit < 2 * Math.abs(aligned ? from : offset))) return;
+    const start = first - ramp, end = last + exit;
+    if (!aligned && start < result.progress + (state.travel ? .8 : .05) - 1e-8) return;
     function lateral(p) {
-      if (aligned) return from * smooth((end - p) / span);
+      if (aligned) return from * smooth((end - p) / exit);
       return p < first ? from + change * smooth((p - start) / ramp) :
-        side * offset * smooth((end - p) / span);
+        side * offset * smooth((end - p) / exit);
     }
     if (obstruction(lateral, result.progress, end) < Infinity) return;
     return { lateral, end, side };
