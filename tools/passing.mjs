@@ -82,6 +82,33 @@ for (const hz of [240, 480]) {
   change.advance(4 * hz);
   assert.equal(change.result.status, 'passed');
   near(change.result.crossing.error, 0, .04);
+  // Reverse the full target while the first foot is still airborne.
+  // Its landing must not jump, even though future supports change.
+  for (const sign of [-1, 1]) {
+    const reverse = passingTrial(body, { hz, x: sign * .075, aim: -sign * .6, kg: 12 });
+    reverse.advance(1.75 * hz);
+    const { travel, model } = reverse.state;
+    const landing = () => travel.lateral(travel.forward(1), 1);
+    const before = landing();
+    assert(reverse.retarget(sign * .6));
+    near(landing(), before);
+    while (reverse.result.status === 'moving') {
+      reverse.advance();
+      const [left, right] = model.feet;
+      if (Math.abs(left.site.position[2] - right.site.position[2]) < .24) {
+        assert(left.site.position[0] - right.site.position[0] > .11);
+      }
+    }
+    assert.equal(reverse.result.status, 'passed');
+  }
+  const late = passingTrial(body, { hz, kg: 12, aim: .6 });
+  late.advance(1.9 * hz);
+  const plan = late.result.request.approach;
+  assert(late.result.request.approachLocked && late.retarget(-.6));
+  near(late.result.request.approach, plan);
+  late.advance(4 * hz);
+  assert(late.result.settled && !late.state.bracing);
+  assert.equal(late.result.status, 'wide');
   console.log(hz, 'Hz, straight / aimed / heavy error (m)',
     ...[walk, pass, heavy].map(r => r.crossing.error.toFixed(3)), 'mirroring, braking, late aim, slip and detachment passed');
 }

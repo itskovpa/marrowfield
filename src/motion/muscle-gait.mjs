@@ -41,7 +41,7 @@ function steps(state, gait, speed, profile, shift) {
   base[2] = (base[2] + feet[1].p[2]) / 2;
   const centerX = (base[0] + feet[1].p[0]) / 2;
   base[0] -= centerX;
-  const task = { ...profile, feet, dt, gait, active: true, speed, plan, stop, braking: !!shift, sideStepM: shift };
+  const task = { ...profile, feet, dt, gait, active: true, speed, plan, stop, forward, braking: !!shift, sideStepM: shift };
   const pairs = Math.ceil(Math.abs(shift) / (Math.abs(shift) > .6 ? .245 : .19));
   const mirrored = shift > 0 || (!shift && profile.firstSwing === 'left');
   const support = n => mirrored ? 1 - n % 2 : n % 2;
@@ -68,7 +68,7 @@ function steps(state, gait, speed, profile, shift) {
     }
     // At an interrupted detour the final support can be well off the
     // original line. Preview a quiet stance between the last two soles.
-    if (task.lateral) stopX = centerX + task.lateral(forward(last));
+    if (task.lateral) stopX = centerX + task.lateral(forward(last), last);
   }
   const time0 = shift ? .35 : .8;
   function forward(n) {
@@ -76,7 +76,6 @@ function steps(state, gait, speed, profile, shift) {
     const adjusted = Math.min(stride, last - .98) + trim * unit((n - last + 2) / 2);
     return adjusted * task.period * task.speed;
   }
-  if (profile.landings && task.lateral) stopX = centerX + task.lateral(forward(last));
   function location(i, n, k) {
     if (k === 1) return base[1];
     if (k === 2) return base[2] + forward(n);
@@ -85,7 +84,7 @@ function steps(state, gait, speed, profile, shift) {
       return centerX + shift * pair / pairs + (i ? -base[0] : base[0]);
     }
     // Sample the same path for foot swing and the support preview.
-    const offset = task.lateral ? task.lateral(forward(n)) : 0;
+    const offset = task.lateral ? task.lateral(forward(n), n) : 0;
     return centerX + offset + (i ? -1 : 1) * (n > 0 && n < last ? task.width : base[0]);
   }
   function pressure(t, k) {
@@ -109,6 +108,7 @@ function steps(state, gait, speed, profile, shift) {
     return pressure(t, k) + task.gain * d;
   }
   function plan(target) {
+    if (profile.landings && task.lateral) stopX = centerX + task.lateral(forward(last), last);
     const t = elapsed - time0;
     elapsed += dt;
     const T = task.period, D = task.transfer, S = T - D;

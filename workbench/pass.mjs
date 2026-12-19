@@ -29,11 +29,13 @@ function redraw() {
   el('speed').textContent = fixed(Math.hypot(...ball.velocity), 'm/s');
   el('impulse').textContent = fixed(r.impulse[2], 'N·s');
   el('error').textContent = r.crossing ? (100 * Math.abs(r.crossing.error)).toFixed(1) + ' cm' : '—';
-  el('pause').firstElementChild.textContent = done ? 'Replay' : paused ? 'Play' : 'Pause';
+  el('pause').firstElementChild.textContent = done ? 'Retry' : paused ? 'Play' : 'Pause';
   el('step').disabled = done;
   el('cue').textContent = r.request?.committed || done || state.bracing ?
     'Target locked. Choose another offset to start a new trial.' :
-    aimed ? 'Change the target until the striking foot lifts.' : 'The walker ignores the target. Try the same offset with Aim.';
+    !aimed ? 'The walker ignores the target. Try the same offset with Aim.' :
+    r.request?.approachLocked ? 'Steps committed. Only a small foot adjustment is still possible.' :
+    'Change the target now to adjust the approach.';
   const foot = r.request?.foot ?? (trial.start[0] > 0 ? 'left' : 'right');
   el('details').textContent = 'Planned ' + foot + ' foot · ' + (r.contact ?
     'first touch at ' + fixed(r.contact.time, 's') + ' by ' + r.contact.link.replace(':', ' ') : 'no contact yet');

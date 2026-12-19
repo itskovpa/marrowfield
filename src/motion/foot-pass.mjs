@@ -18,16 +18,28 @@ export function footPass(state, ball, goal, aimed = true) {
     // allows for the toe radius and deflection as the ball rolls away.
     return ball.position[0] - center - nominal - (ball.radius + .067) * dx / Math.hypot(dx, dz);
   }
-  const bias = behind() - (start - nominal);
   // Share the offset between approach and swing. Keep the inside edge
   // clear of the support foot when the strike goes away from the body.
-  const approach = aimed ? start - nominal + bias - side * Math.max(-.024, side * .65 * bias) : 0;
-  const request = { foot, approach, bend: 0, committed: false };
+  const request = { foot, approach: 0, bend: 0, approachLocked: false, committed: false };
+  let first = 0, second = 0, firstLocked = false;
+  function replan() {
+    if (!aimed || request.approachLocked) return;
+    const bias = behind() - (start - nominal);
+    const desired = start - nominal + bias - side * Math.max(-.024, side * .65 * bias);
+    // Keep an airborne foot's landing and all earlier supports. Limit
+    // how far the next foot may move toward the opposite support.
+    if (!firstLocked) first = desired * (gait.forward(1) / .54);
+    second = side * Math.max(side * first - .035, side * desired * (gait.forward(2) / .54));
+    request.approach = desired;
+  }
   function shapeSwing(target, index, step, u, duration) {
+    firstLocked = true;
+    if (step >= 1) request.approachLocked = true;
     if (step !== 3) return;
     if (!request.committed) {
       // Read the latest target at liftoff. Keep the planned plant fixed.
-      request.bend = aimed ? side * bounded(side * (behind() - approach), -.024, .085) : 0;
+      const bend = side * (behind() - request.approach);
+      request.bend = aimed ? side * bounded(bend, -.024, .085) : 0;
       request.committed = true;
     }
     const a = u * (1 - u), v = 1 - 2 * u, scale = 64 * request.bend;
@@ -38,7 +50,9 @@ export function footPass(state, ball, goal, aimed = true) {
   }
   const gait = muscleGait(state, 'walk', .755, {
     ...walk, landings: 6, firstSwing: side > 0 ? 'right' : 'left',
-    lateral: distance => approach * Math.min(1, distance / .54), shapeSwing,
+    lateral: (distance, n) => n === 0 ? 0 : n === 1 ? first : n === 2 ? second : request.approach,
+    shapeSwing,
   });
-  return { gait, request };
+  replan();
+  return { gait, request, replan };
 }

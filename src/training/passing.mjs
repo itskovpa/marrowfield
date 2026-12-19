@@ -18,11 +18,12 @@ export function passingTrial(body, {
   const goal = { x: x + aim, z: start[2] + 1.4, width: .56 };
   const result = { time: 0, tick: 0, status: 'moving', contact: null, crossing: null, settled: false,
     impulse: [0, 0, 0], request: null, committedAt: null, peakSpeed: 0 };
-  let quiet = 0;
+  let quiet = 0, controller;
   function retarget(offset) {
     if (!Number.isFinite(offset)) throw new RangeError('Invalid pass target');
     if (result.request?.committed || result.contact || state.bracing || result.status !== 'moving') return false;
     goal.x = x + offset;
+    controller?.replan();
     return true;
   }
   function outcome() {
@@ -37,9 +38,9 @@ export function passingTrial(body, {
     if (!Number.isSafeInteger(ticks) || ticks < 1) throw new RangeError('Expected positive tick count');
     for (let i = 0; i < ticks && result.status === 'moving'; i++) {
       if (!state.travel && !state.bracing && result.time >= .5) {
-        const { gait, request } = footPass(state, ball, goal, aimed);
-        result.request = request;
-        state.travel = gait;
+        controller = footPass(state, ball, goal, aimed);
+        result.request = controller.request;
+        state.travel = controller.gait;
       }
       const [oldX, , oldZ] = ball.position;
       state.step();

@@ -39,7 +39,7 @@ Run `node tools/workbench.mjs` and open `out/pass.html` locally. Compare **2** (
 
 | Input | Effect |
 | --- | --- |
-| A / S / D, target slider | Aim left, center or right from the walker's perspective. Change the target until the striking foot lifts. A change after that starts a fresh attempt. |
+| A / S / D, target slider | Aim left, center or right from the walker's perspective. Change the approach before the second swing, then make smaller corrections until the striking foot lifts. A change after that starts a fresh attempt. |
 | F / B | Toggle an icy floor for both bodies or remove friction between the body and ball. The settings persist across attempts. |
 | P / R / N | Pause or resume, restart with the current settings, or pause and step 1/30 s. |
 | V / 0 | Cycle oblique, overhead and side views, or restore defaults. |
@@ -67,6 +67,8 @@ Run `node tools/passing.mjs` to check impulses, grip, mirroring, targeting and a
 | 480 Hz | 30/96 | 96/96 | 39.44 cm | 1.98 cm |
 
 These are stationary starts with the reference body, a flat dry floor and fixed targets. The approach speed and striking distance are calibrated for this setup. A late change can exceed the remaining swing range. There is no moving-ball interception or human motion validation in this trial.
+
+Try reversing the target with **A** during the first swing. The controller preserves the moving foot's landing and revises later supports. At the second swing (about 1.86 s) the approach locks. At the fourth swing (about 2.79 s) the foot adjustment locks too. The [checks](../tools/passing.mjs) include a 1.75 s reversal with each foot and a deliberately late reversal at 1.90 s. The late case goes wide while the walker stays upright. These times belong to this six-step policy.
 
 ## How a hit transfers momentum
 
