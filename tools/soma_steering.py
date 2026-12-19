@@ -8,7 +8,10 @@ class Steering:
     def __init__(self, tracker):
         self.model, self.hz = tracker.model, tracker.hz
         self.scratch = mj.MjData(self.model)
-        self.idle = tracker.data.qpos.copy()
+        self.tracked = tracker.tracked
+        self.qidx = tracker.qidx[:52]
+        self.scratch.qpos[:] = tracker.data.qpos
+        self.idle = np.r_[tracker.data.qpos[:7], tracker.data.qpos[self.qidx]]
         self.idle[:7] = [0, 0, .978, 1, 0, 0, 0]
         self.idle[7+9:7+16] = [0, 0, .08, 0, 0, 0, -.15]
         # Relaxed, mirrored shoulders, elbows and wrists in SOMA hinge order.
@@ -30,8 +33,7 @@ class Steering:
         vx, vy, turn = velocity
         weight = min(1., sqrt(vx*vx + 3*vy*vy + .45*turn*turn))
         d = self.scratch
-        q = d.qpos[7:]
-        d.qpos[:] = self.idle
+        q = self.idle[7:].copy()
         # The right leg swings first. Shift weight over the opposite foot.
         sway = .038 * sin(phase) * weight
         height = .973 - (.012 + .011 * cos(2*phase)) * weight
@@ -59,8 +61,9 @@ class Steering:
             # Mirrored shoulder axes. Each wrist swings opposite its own foot.
             q[arm] += sign * 1.35 * travel * vx
             q[arm+3] += sign * .15 * weight
+        d.qpos[self.qidx] = q
         mj.mj_kinematics(self.model, d)
-        return d.xpos[1:].copy(), d.xmat[1:].reshape(-1,3,3).copy()
+        return d.xpos[self.tracked], d.xmat[self.tracked].reshape(-1,3,3)
 
     def preview(self, command):
         command = np.asarray(command, dtype=float)

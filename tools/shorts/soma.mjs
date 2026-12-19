@@ -4,8 +4,8 @@ import { somaBinding, somaRig } from '../../src/motion/soma.mjs';
 import { walkingView } from '../../src/render/walking.mjs';
 import { createStudio, mint, amber } from './studio.mjs';
 
-export function somaStory(recipe, { bodies, trials, hz, rest }) {
-  const rig = somaRig(buildRig(buildBody(recipe.body))), bind = somaBinding(rig, bodies, rest);
+export function somaStory(recipe, { bodies, trials, hz, rest, axes }) {
+  const rig = somaRig(buildRig(buildBody(recipe.body))), bind = somaBinding(rig, bodies, rest, axes);
   const studio = createStudio(), stage = new OffscreenCanvas(1080, 946);
   const view = walkingView(stage, rig);
   const shots = [

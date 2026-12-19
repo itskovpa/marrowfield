@@ -9,7 +9,7 @@ import { somaFit } from '../src/motion/soma-fit.mjs';
 
 const { bodies, axes, limits, rest, trials, hz } = JSON.parse(await readFile('out/soma.json', 'utf8'));
 const rig = somaRig(buildRig(buildBody(JSON.parse(await readFile('examples/lift.json')).body)));
-const bind = somaBinding(rig, bodies, rest);
+const bind = somaBinding(rig, bodies, rest, axes);
 const fit = somaFit(rig.body, bodies, rest);
 assert.equal(fit.joints.length, 22);
 assert.throws(() => somaFit(rig.body, bodies.slice(1, -3), rest), /landmark/);
@@ -19,7 +19,7 @@ const socket = shoulder.map((x, i) => x - elbow[i]);
 const distance = (a, b) => Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]);
 // The stream rounds metres and quaternion components to six decimal places.
 const aligned = (a, b) => assert(distance(a, b) < 4e-6, JSON.stringify([a,b]));
-assert.equal(axes.length, 52);
+assert.equal(axes.length, 98);
 assert.equal(new Set(bodies).size, 23);
 assert.equal(hz, 30);
 assert.equal(trials.length, 12);
@@ -75,7 +75,7 @@ const [walk, push, off] = [0, 10, 11].map(i => trials[i].frames);
 // A bad neutral forearm must still be detected with correct live wrist data.
 const wrong = structuredClone(rest);
 wrong[bodies.indexOf('LeftHand')][1] += .02;
-const bad = somaBinding(rig, bodies, wrong)(walk[0]);
+const bad = somaBinding(rig, bodies, wrong, axes)(walk[0]);
 assert(Math.abs(fit.measure(walk[0], bad).joints[2].distance - .02) < 4e-6);
 // The toe link must move both geometry and skin independently of the ankle.
 const skin = buildSkin(rig);

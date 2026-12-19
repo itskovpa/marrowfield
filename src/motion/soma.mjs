@@ -2,13 +2,11 @@ import { compose, identity, rotate, transform } from '../geometry/frame.mjs';
 import { rigidPart } from '../geometry/binding.mjs';
 import { poseDigits, poseCarpus } from '../anatomy/digits.mjs';
 import { spinePivot } from '../anatomy/spine.mjs';
-import { handShape } from './gesture.mjs';
 
 // SOMA +X forward, +Y left, +Z up. Marrowfield +Z forward, +X left, +Y up.
 const point = ([x,y,z]) => [y,z,x];
 const minus = (a,b) => a.map((v,i) => v-b[i]);
 const mirror = [-1,0,0,0, 0,1,0,0, 0,0,1,0];
-const relaxed = handShape(.24);
 const forward = [0,0,1], zero = [0,0,0];
 const sole = .045; // Pinned MJCF heel depth below the ankle, metres.
 
@@ -50,7 +48,7 @@ export function somaRig(rig) {
   return { ...rig, parts };
 }
 
-export function somaBinding(rig, bodies, rest) {
+export function somaBinding(rig, bodies, rest, axes) {
   const { body, digits } = rig;
   if (rest?.length !== bodies.length) throw new Error('Rebuild SOMA data with neutral joint positions');
   const index = new Map(bodies.map((name,i) => [name,i]));
@@ -76,7 +74,10 @@ export function somaBinding(rig, bodies, rest) {
     const foot = reflect.slice();
     foot[5] = sole/ankle[1];
     const toe = toePivot(body, span('Foot','ToeBase'));
-    return { side, prefix, reflect, hipOffset: offset('Hips',side+'Leg'),
+    const controls = digits.flatMap(chain => chain.flatMap(link => link.controls.map(([name]) =>
+      [name, axes.indexOf(side+':'+name)])));
+    if (controls.some(([,i]) => i < 0)) throw new Error('Rebuild SOMA replay with physical fingers');
+    return { side, prefix, reflect, controls, angles: {}, hipOffset: offset('Hips',side+'Leg'),
       foot: { basis: reflect, shape: foot, from: ankle },
       toes: { basis: reflect, shape: foot, from: toe },
       girdle: link(reflect, clavicle, shoulder, span('Shoulder','Arm')),
@@ -88,7 +89,7 @@ export function somaBinding(rig, bodies, rest) {
   const hipCenter = sides[0].hipOffset.map((v,i) => (v+sides[1].hipOffset[i])/2);
   const pelvis = link(identity,[0,hip[1],0],spine[0].pivot,minus(offset('Hips','Spine1'),hipCenter));
 
-  return function bind({ pose }) {
+  return function bind({ pose, angle }) {
     const source = name => pose[index.get(name)];
     const frame = name => orientation(source(name));
     const joint = name => point(source(name));
@@ -115,7 +116,8 @@ export function somaBinding(rig, bodies, rest) {
       const hand = side+'Hand';
       frames[prefix+'hand'] = attach(compose(compose(frame(hand),reflect),lowerBind),wrist,joint(hand));
       poseCarpus(frames,prefix,wrist);
-      poseDigits(digits,frames,prefix,relaxed);
+      for (const [name,i] of s.controls) s.angles[name] = angle[i];
+      poseDigits(digits,frames,prefix,s.angles);
       frames[prefix+'thigh'] = placed(side+'Leg',s.thigh);
       frames[prefix+'shin'] = frames[prefix+'patella'] = placed(side+'Shin',s.shin);
       frames[prefix+'foot'] = placed(side+'Foot',s.foot);

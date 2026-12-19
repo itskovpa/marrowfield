@@ -13,9 +13,9 @@ def check_release(t):
     axes = m.jnt_axis.copy()
     limits = m.jnt_range.copy()
     lo, hi = limits[1:].T
-    assert m.nv == 6 + 52 and m.njnt == 53
+    assert m.nv == 6 + 98 and m.njnt == 99
     assert np.all(m.jnt_limited[1:]) and np.all(lo < hi)
-    assert np.allclose(t.describe()["limits"], limits[1:])
+    assert np.allclose(t.describe()["limits"], limits[t.joints])
     step = mj.mj_step
     peak = np.full(m.nu, -np.inf)
     travel = np.zeros(m.nu)

@@ -4,10 +4,11 @@ import { somaBinding, somaRig } from '../src/motion/soma.mjs';
 import { walkingView } from '../src/render/walking.mjs';
 import { somaFit } from '../src/motion/soma-fit.mjs';
 import { drawFit } from '../src/render/soma-fit.mjs';
+import { handControls } from './soma-hands.mjs';
 
 const el = id => document.getElementById(id);
 const { body, hz, bodies, rest, axes, limits, names, trials } = JSON.parse(el('data').textContent);
-const rig = somaRig(buildRig(buildBody(body))), bind = somaBinding(rig, bodies, rest);
+const rig = somaRig(buildRig(buildBody(body))), bind = somaBinding(rig, bodies, rest, axes);
 const canvas = el('stage'), { camera, render, project } = walkingView(canvas, rig);
 const fit = somaFit(rig.body, bodies, rest);
 for (const joint of fit.joints) el('landmark').add(new Option(joint.name));
@@ -24,6 +25,7 @@ el('hint').textContent = live ? 'Apply 15 N·s to the chest or cut power until r
 scrub.disabled = live;
 let index = 0, tick = 0, frame, playing = true, remaining = 0, drive = true, reset = true, dirty = true;
 let previous = performance.now(), pending = 0, version = 0;
+const hands = handControls(el, rig, live, () => dirty = true);
 const manual = () => live && index === names.length;
 const keys = new Set(), pointers = new Map(), pad = [...el('pad').children];
 let orbit = 0;
@@ -58,6 +60,7 @@ function play(value) {
   el('play').textContent = playing ? 'Pause · P' : 'Play · P';
 }
 function select(i) {
+  hands.reset();
   index = clip.selectedIndex = (i + clip.length) % clip.length;
   clearInput();
   el('manual').hidden = !manual();
@@ -89,6 +92,7 @@ window.onkeyup = e => {
 window.onkeydown = event => {
   if (event.ctrlKey || event.altKey || event.metaKey || event.repeat) return;
   const key = event.key.toLowerCase(), button = { p: 'play', '0': 'reset', t: 'push', u: 'off' }[key];
+  if (hands.key(key)) { event.preventDefault(); return; }
   if (live && ['w','a','s','d','q','e'].includes(key)) {
     event.preventDefault();
     if (!manual()) select(names.length);
@@ -129,7 +133,7 @@ function draw() {
   el('range').value = limits[j].map(degrees).join(' to ');
   el('angle').value = degrees(frame.angle[j]);
   el('target').value = frame.driven ? degrees(frame.target[j]) : 'Off';
-  el('torque').value = frame.torque[j].toFixed(1) + ' N·m';
+  el('torque').value = frame.torque[j].toFixed(j < 52 ? 1 : 3) + ' N·m';
   el('error').value = frame.driven ? (frame.error * 100).toFixed(1) + ' cm' : 'Off';
   el('time').textContent = frame.time.toFixed(2) + ' s';
   el('event').textContent = !frame.driven ? 'Motors off · Limits on' :
@@ -143,6 +147,7 @@ function draw() {
     el('pace').value = frame.speed.toFixed(2) + ' m/s';
   }
   const state = bind(frame);
+  hands.draw(state.segmentFrames, camera.mode, frame.driven && !frame.done);
   render(state, canvas.clientWidth, canvas.clientHeight, Math.min(1.5, devicePixelRatio));
   const mode = el('fit').value;
   el('legend').hidden = el('fitStats').hidden = mode === 'off';
@@ -166,7 +171,7 @@ async function advance(now) {
       const current = version, push = remaining > 0 && !reset;
       if (push) remaining--;
       const next = await window.somaStep(reset ? { reset: manual() ? 'manual' : index } :
-        { drive, command: command(), force: [push ? 150 : 0, 0, 0] });
+        { drive, command: command(), hands: hands.curls, force: [push ? 150 : 0, 0, 0] });
       if (current !== version) return requestAnimationFrame(advance);
       frame = next;
       frame.push = push;

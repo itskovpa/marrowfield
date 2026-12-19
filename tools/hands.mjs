@@ -3,11 +3,11 @@ import { readFile } from 'node:fs/promises';
 import { readSession } from '../examples/arm.mjs';
 import { controls, framesAt, handStudy, readPose } from '../examples/pose.mjs';
 import { poseRig } from '../src/anatomy/pose.mjs';
-import { buildSkin, regionIndices } from '../src/anatomy/skin.mjs';
+import { buildSkin } from '../src/anatomy/skin.mjs';
 import { regionalOffsets } from '../src/anatomy/regional.mjs';
-import { columnDot, identity, transform } from '../src/geometry/frame.mjs';
-import { crossingPairs, inspectSurface, surfacesCross } from '../src/geometry/crossings.mjs';
-import { surfaceGap } from '../src/geometry/proximity.mjs';
+import { columnDot, transform } from '../src/geometry/frame.mjs';
+import { crossingPairs } from '../src/geometry/crossings.mjs';
+import { checkFist } from './check-fist.mjs';
 import { gesture } from '../src/motion/gesture.mjs';
 
 const input = JSON.parse(await readFile(new URL('../examples/lift.json', import.meta.url), 'utf8'));
@@ -21,37 +21,6 @@ for (const chain of rig.digits) for (const joint of chain) {
   for (const [name] of joint.controls) targets.set(name, joint.id);
 }
 assert.equal(targets.size, 25);
-
-function digitSurface(model, envelope, side, group) {
-  const faces = regionIndices(envelope, model.parts, part => part.side === side && part.group === group);
-  const start = Math.min(...faces), end = Math.max(...faces) + 1;
-  const indices = faces.map(vertex => vertex - start);
-  return mesh => inspectSurface({ positions: mesh.positions.subarray(3 * start, 3 * end), indices }, identity);
-}
-
-function checkFist(model, envelope, side) {
-  const groups = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'];
-  const surfaces = groups.map(group => digitSurface(model, envelope, side, group));
-  return (frames, time) => {
-    const mesh = envelope.deform(frames);
-    const [thumb, ...fingers] = surfaces.map(inspect => inspect(mesh));
-    for (const [index, finger] of fingers.entries()) {
-      assert(!surfacesCross(thumb, finger), `${side} thumb crosses ${groups[index + 1]} at ${time} s`);
-    }
-    if (time !== 2.25) return;
-    const palm = frames[side + ':hand'];
-    const joint = id => transform(frames[side + ':' + id], model.digits.flat().find(part => part.id === id).pivot);
-    const tip = transform(frames[side + ':thumb-3'], model.parts.find(part => part.id === side + ':thumb-3').landmarks[1].point);
-    const along = (point, origin, axis) => point.reduce((sum, value, row) => sum + (value - origin[row]) * palm[row * 4 + axis], 0);
-    assert(along(tip, joint('index-3'), 0) < 0 && along(tip, joint('ring-3'), 0) > 0);
-    for (const [index, name] of ['index', 'middle'].entries()) {
-      const gap = surfaceGap(thumb, fingers[index]);
-      assert(gap.distance < 0.003 * model.body.scale, `${side} thumb floats above ${name}`);
-      assert(along(index ? tip : joint('thumb-3'), joint(name + '-3'), 2) > 0.012 * model.body.scale,
-        `${side} thumb must fold outside ${name}`);
-    }
-  };
-}
 
 for (const side of ['left', 'right']) {
   const prefix = side + ':', opposite = side === 'left' ? 'right:' : 'left:';

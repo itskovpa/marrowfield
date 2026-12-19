@@ -12,8 +12,10 @@ import numpy as np
 import torch
 if __package__:
     from .soma_steering import Steering
+    from .soma_hands import Hands
 else:
     from soma_steering import Steering
+    from soma_hands import Hands
 
 ROOT = Path(__file__).resolve().parents[1]
 UPSTREAM = ROOT / "out/ProtoMotions"
@@ -73,6 +75,8 @@ def observations(chest, state, future):
 def make_model(robot):
     xml = ET.parse(UPSTREAM / "protomotions/data/assets/mjcf/anatomic_soma.xml")
     ET.SubElement(xml.find("worldbody"), "geom", name="floor", type="plane", size="0 0 .05")
+    tracked = [body.get("name") for body in xml.iter("body")]
+    hands = Hands(xml)
     model = mj.MjModel.from_xml_string(ET.tostring(xml.getroot(), encoding="unicode"))
     fps = robot["simulation_params"]["mujoco"]["fps"]
     model.opt.timestep = 1 / fps
@@ -93,12 +97,12 @@ def make_model(robot):
     model.jnt_stiffness[:] = 0
     model.dof_damping[:] = 0
     gains = robot["control"]["override_control_info"]
-    for i in range(model.nu):
+    for i in range(52):
         j = model.actuator_trnid[i, 0]
-        if model.jnt_qposadr[j] != 7 + i:
+        if model.joint(j).name != model.actuator(i).name:
             raise ValueError("Unexpected motor order")
         info, = [v for k, v in gains.items() if re.fullmatch(k, model.joint(j).name)]
-        model.dof_armature[6 + i] = info["armature"]
+        model.dof_armature[model.jnt_dofadr[j]] = info["armature"]
         model.actuator_gear[i, 0] = 1
         model.actuator_gainprm[i, 0] = info["stiffness"]
         model.actuator_biastype[i] = mj.mjtBias.mjBIAS_AFFINE
@@ -106,22 +110,33 @@ def make_model(robot):
         model.actuator_ctrllimited[i] = False
         model.actuator_forcelimited[i] = True
         model.actuator_forcerange[i] = [-info["effort_limit"], info["effort_limit"]]
+    finger_joints = model.actuator_trnid[52:, 0]
+    passive[model.jnt_dofadr[finger_joints]] = .012
+    # Leave travel at short palm hinges. The longer phalanges need extra
+    # stopping distance in a fall onto the fingertips.
+    model.jnt_margin[finger_joints] = np.deg2rad([
+        1 if name.endswith("Cup") else 2 if name.endswith("thumbBase") else 3.5 for name in hands.names])
     mj.mj_setConst(model, mj.MjData(model))
-    return model, passive
+    return model, passive, hands, np.array([model.body(n).id for n in tracked])
 
 
 class Tracker:
     def __init__(self):
         cfg = json.loads((BUNDLE / "resolved_configs.json").read_text())["configs"]
         robot, env = cfg["robot"], cfg["env"]
-        self.model, self.passive = make_model(robot)
+        self.model, self.passive, self.hands, self.tracked = make_model(robot)
         m = self.model
+        self.joints = m.actuator_trnid[:, 0]
+        self.qidx = m.jnt_qposadr[self.joints]
+        self.vidx = m.jnt_dofadr[self.joints]
         self.contacts = m.opt.cone, m.opt.impratio, m.geom_solref[:, 0].copy()
-        if self.model.nu != 52 or self.model.nbody != 54:
-            raise ValueError("Expected 52 motors and 53 bodies plus world")
+        if (m.nu != 98 or len(self.tracked) != 53 or
+                [m.actuator(i).name for i in range(52, m.nu)] != self.hands.names):
+            raise ValueError("Unexpected SOMA body or hand layout")
         self.hz = robot["control_hz"]
         self.substeps = round(1 / (self.model.opt.timestep * self.hz))
-        self.chest = self.model.body(robot["anchor_body_name"]).id - 1
+        self.anchor = m.body(robot["anchor_body_name"]).id
+        self.chest = self.tracked.tolist().index(self.anchor)
         if self.hz != 30 or self.substeps != 32:
             raise ValueError("Unexpected policy or integration rate")
         self.future = np.array(env["control_components"]["mimic"]["future_steps"])
@@ -139,8 +154,8 @@ class Tracker:
         for q, matrix in zip(np.roll(quat, 1, axis=-1).reshape(-1, 4), rot.reshape(-1, 9)):
             mj.mju_quat2Mat(matrix, q.astype(float))
         self.ref = self.pack["gts"], rot, self.pack["gvs"], self.pack["gavs"]
-        self.vel = np.empty((self.model.nbody - 1, 6))
-        self.semantic = [i for i in range(1, self.model.nbody) if not self.model.body(i).name.endswith("_link")]
+        self.vel = np.empty((len(self.tracked), 6))
+        self.semantic = [int(i) for i in self.tracked if not m.body(int(i)).name.endswith("_link")]
 
     def set_drive(self, enabled):
         m = self.model
@@ -171,26 +186,29 @@ class Tracker:
         self.end = i + int(self.pack["motion_num_frames"][clip]) - 1
         self.data = d = mj.MjData(self.model)
         p, r, v, w = self.ref
-        d.qpos[:] = np.r_[p[i, 0], np.roll(self.pack["grs"][i, 0], 1), self.pack["dps"][i]]
-        d.qvel[:] = np.r_[v[i, 0], r[i, 0].T @ w[i, 0], self.pack["dvs"][i]]
+        d.qpos[:7] = np.r_[p[i, 0], np.roll(self.pack["grs"][i, 0], 1)]
+        d.qvel[:6] = np.r_[v[i, 0], r[i, 0].T @ w[i, 0]]
+        d.qpos[self.qidx[:52]] = self.pack["dps"][i]
+        d.qvel[self.vidx[:52]] = self.pack["dvs"][i]
+        d.qpos[self.qidx[52:]] = self.hands.reset()
         self.effort = np.zeros(self.model.nu)
-        d.ctrl[:] = d.qpos[7:]
+        d.ctrl[:] = d.qpos[self.qidx]
         mj.mj_forward(self.model, d)
-        if np.max(abs(p[i] - d.xpos[1:])) > 1e-4:
+        if np.max(abs(p[i] - d.xpos[self.tracked])) > 1e-4:
             raise ValueError("Body order or bind pose mismatch")
         if manual:
             self.steering = Steering(self)
             d.qpos[:] = self.steering.scratch.qpos
             d.qvel[:] = 0
-            d.ctrl[:] = d.qpos[7:]
+            d.ctrl[:] = d.qpos[self.qidx]
             mj.mj_forward(self.model, d)
 
     @torch.inference_mode()
     def command_motors(self, command):
         d, m = self.data, self.model
         for i, row in enumerate(self.vel):
-            mj.mj_objectVelocity(m, d, mj.mjtObj.mjOBJ_XBODY, i + 1, row, 0)
-        state = d.xpos[1:], d.xmat[1:].reshape(-1, 3, 3), self.vel[:, 3:], self.vel[:, :3]
+            mj.mj_objectVelocity(m, d, mj.mjtObj.mjOBJ_XBODY, self.tracked[i], row, 0)
+        state = d.xpos[self.tracked], d.xmat[self.tracked].reshape(-1, 3, 3), self.vel[:, 3:], self.vel[:, :3]
         if self.steering:
             future = self.steering.preview(command)
         else:
@@ -200,9 +218,9 @@ class Tracker:
         # FSQ with nine levels, forty scalar codes and deterministic mean actions.
         codes = torch.round(torch.tanh(self.encode(targets)) * (4.5 * .9999))
         actions = self.decode(torch.cat((current, codes)))
-        d.ctrl[:] = self.offset + self.scale * actions.numpy()
+        d.ctrl[:52] = self.offset + self.scale * actions.numpy()
 
-    def step(self, force=(0, 0, 0), drive=True, command=(0, 0, 0)):
+    def step(self, force=(0, 0, 0), drive=True, command=(0, 0, 0), hands=None):
         if not self.steering and self.frame >= self.end:
             raise StopIteration
         d, m = self.data, self.model
@@ -210,9 +228,10 @@ class Tracker:
             self.set_drive(drive)
         if drive:
             self.command_motors(command)
-        d.xfrc_applied[self.chest + 1, :3] = force
+            d.ctrl[52:] = self.hands.targets(hands, self.hz)
+        d.xfrc_applied[self.anchor, :3] = force
         mj.mj_step(m, d, nstep=self.substeps)
-        self.effort = d.qfrc_actuator[6:].copy()
+        self.effort = d.qfrc_actuator[self.vidx]
         mj.mj_forward(m, d)
         if not drive and (np.any(self.effort) or np.any(d.qfrc_actuator)):
             raise RuntimeError("Motor torque after release")
@@ -220,7 +239,7 @@ class Tracker:
 
     def error(self):
         target = self.steering.current if self.steering else self.ref[0][self.frame]
-        return np.linalg.norm(self.data.xpos[1:] - target, axis=1).mean()
+        return np.linalg.norm(self.data.xpos[self.tracked] - target, axis=1).mean()
 
 
     def sample(self):
@@ -228,7 +247,7 @@ class Tracker:
         # Send only semantic bodies. Joint feedback stays in SOMA axis order.
         pose = np.column_stack((d.xpos, d.xquat))[self.semantic]
         return dict(pose=pose.round(6).tolist(), error=round(float(self.error()), 6), driven=self.driven,
-                    angle=d.qpos[7:].round(5).tolist(), target=d.ctrl.round(5).tolist(),
+                    angle=d.qpos[self.qidx].round(5).tolist(), target=d.ctrl.round(5).tolist(),
                     torque=self.effort.round(3).tolist(), time=round(d.time, 6),
                     speed=round(float(np.linalg.norm(d.qvel[:2])), 3),
                     heading=float(self.steering.location[2]) if self.steering else None)
@@ -241,7 +260,7 @@ class Tracker:
             raise ValueError("Unexpected SOMA bind orientation")
         return dict(hz=self.hz, bodies=[m.body(i).name for i in self.semantic],
                     rest=neutral.xpos[self.semantic].tolist(),
-                    limits=m.jnt_range[1:].tolist(),
+                    limits=m.jnt_range[self.joints].tolist(),
                     axes=[m.actuator(i).name for i in range(m.nu)], names=CLIPS)
 
 
@@ -273,7 +292,7 @@ def stream(tracker):
             force = np.array(message.get("force", [0, 0, 0]), dtype=float)
             if force.shape != (3,) or not np.isfinite(force).all():
                 raise ValueError("Expected finite world force in N")
-            tracker.step(force, message.get("drive", True), message.get("command", (0, 0, 0)))
+            tracker.step(force, message.get("drive", True), message.get("command", (0, 0, 0)), message.get("hands"))
         print(json.dumps(dict(**tracker.sample(), done=not tracker.steering and tracker.frame == tracker.end),
                          allow_nan=False, separators=(",", ":")), flush=True)
 

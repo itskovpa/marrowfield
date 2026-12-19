@@ -55,6 +55,27 @@ try {
     await page.locator('#legend').waitFor({ state: 'visible' });
     await page.selectOption('#landmark', 'Right wrist');
     await page.waitForFunction(() => document.querySelector('#joint').textContent === 'Right wrist');
+    const angle = name => latest.angle[meta.axes.indexOf(name)];
+    await page.keyboard.press('v');
+    await page.keyboard.press('g');
+    await until(latest.time + .85);
+    assert(angle('Left:indexPip') > 1.4 && angle('Right:indexPip') < .5);
+    assert(await page.locator('#palm').isVisible());
+    await page.screenshot({path:'out/qa/soma-fist.png'});
+    await page.keyboard.press('h');
+    await page.keyboard.press('o');
+    await page.keyboard.press('2');
+    await until(latest.time + .85);
+    assert(angle('Right:indexPip') > 1.4 && angle('Right:middlePip') < .15);
+    assert(angle('Left:middlePip') > 1.4);
+    assert.equal(await page.inputValue('#axis'), 'Right:indexMcp');
+    await page.selectOption('#layer','bones');
+    await page.waitForFunction(() => document.querySelector('#handLabel').textContent === 'Right hand');
+    await until(latest.time + .1);
+    await page.screenshot({path:'out/qa/soma-index.png'});
+    await page.selectOption('#axis','LeftShin_x');
+    await page.selectOption('#layer','skin');
+    await page.keyboard.press('v');
     await page.keyboard.press('0');
     await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) < .5);
     await until(.35);
@@ -65,6 +86,8 @@ try {
     await page.keyboard.press('p');
     await page.waitForFunction(() => document.querySelector('#torque').value === '0.0 N·m');
     assert(!latest.driven && latest.pose[0][2] < .4);
+    assert(latest.torque.every(value => !value));
+    assert(await page.locator('#grip').isDisabled());
     assert.equal(await page.locator('#range').textContent(), '-160.0° to 0.0°');
     assert.equal(await page.locator('#target').textContent(), 'Off');
     assert.equal(await page.locator('#gap').textContent(), '0.0 cm');
@@ -75,7 +98,7 @@ try {
     await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) > 1);
     assert(latest.driven && latest.torque.some(t => t !== 0));
     if (errors.length) throw errors[0];
-    console.log('Live WASD, focus loss, fit overlay, push, release, pause, restart and motion switch passed');
+    console.log('Live WASD, fit, bilateral fingers, hand view, push, release, pause, restart and motion switch passed');
   } else await once(page, 'close');
 } finally {
   // Stop the render loop before closing its command pipe.
