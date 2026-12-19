@@ -50,8 +50,17 @@ export function navigator(body, world, lane, policy) {
     const aligned = !state.travel && Math.abs(change) < .035;
     // Keep the final straight for settling. A shorter exit can still fit
     // a return if it needs at most half a metre sideways per metre forward.
-    const exit = Math.min(span, distance - .55 - last);
-    if (exit <= 0 || (exit < span && exit < 2 * Math.abs(aligned ? from : offset))) return;
+    const minimum = 2 * Math.abs(aligned ? from : offset);
+    let exit = Math.min(span, distance - .55 - last);
+    if (exit < span && exit < minimum) {
+      // The first free sample can overshoot the far edge by up to 10 cm.
+      // Test the latest feasible turn directly within that final interval.
+      const limit = distance - .55 - minimum;
+      if (minimum > span || limit <= last - sampleM || blocked(limit, 0)) return;
+      last = limit;
+      exit = minimum;
+    }
+    if (exit <= 0) return;
     const start = first - ramp, end = last + exit;
     if (!aligned && start < result.progress + (state.travel ? .8 : .05) - 1e-8) return;
     function lateral(p) {

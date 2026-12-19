@@ -60,6 +60,8 @@ Run `node tools/convoy.mjs` to check two agents using the same opening, approach
 
 The old planner always reserved 2.4 m to return to center plus 55 cm to settle. It could wait forever after the leader cleared the lane. The [navigator](../src/training/navigation.mjs) now keeps the settling distance and shortens the return curve only if the average lateral shift stays within 50 cm per metre forward. It samples the entire curve for obstructions. The constraint limits the average slope, not instantaneous acceleration. A setback of 2.5 m in the first case still leaves too little room. The rear walker must time out safely.
 
+For a 94 cm shift the shortest permitted return needs 1.88 m plus 55 cm to settle. The regular 10 cm probes can overshoot the far edge. When the cutoff falls inside that final interval, the planner queries the center line at the latest legal turn before rejecting a short exit. The check covers 2.40 m and 2.44 m on both sides. The former must wait without committing to a bypass and the latter must arrive.
+
 Add `--sweep` for 48 additional seeded layouts with both rates per layout. These tests use flat ground and the example body.
 
 ## Two walkers and one ball

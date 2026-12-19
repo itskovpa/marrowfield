@@ -17,8 +17,13 @@ for (const seed of [4, 1602]) {
   assert(scene.world.blocked(box.x, 0, box.z, .35));
   assert(!scene.world.blocked(-Math.sign(box.x) * .94, 0, box.z, .4));
   for (const gait of ['walk', 'run']) cases.push({ kind: 'convoy', seed, gait });
+  // The actual minimum is 2 * .94 + .55 = 2.43 m. The 10 cm probe
+  // spacing must not decide whether a path is admitted.
+  for (const exit of [2.4, 2.44]) {
+    cases.push({ kind: 'convoy', seed, gait: 'walk', setback: 1.6 + room - exit, wait: exit < 2.43 });
+  }
 }
-cases.push({ kind: 'convoy', seed: 4, gait: 'walk', setback: 2.5 });
+cases.push({ kind: 'convoy', seed: 4, gait: 'walk', setback: 2.5, wait: true });
 if (process.argv.includes('--sweep')) {
   const next = randomStream(18704);
   for (let i = 0; i < 48; i++) cases.push({ kind: 'convoy', seed: next(), gait: i % 2 ? 'run' : 'walk' });
@@ -30,7 +35,7 @@ for (const [i, row] of rows.entries()) {
     closest = Math.min(closest, trial.separation);
     const [lead, rear] = trial.runners;
     assert(lead.arrival && lead.error < .08 && trial.separation > .9);
-    if (cases[i].setback) {
+    if (cases[i].wait) {
       assert.equal(trial.status, 'timeout');
       assert.equal(trial.failure.id, 'rear');
       assert(!rear.arrival && rear.actions.includes('wait') && !rear.actions.includes('bypass'));
