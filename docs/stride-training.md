@@ -96,7 +96,9 @@ Run `node tools/replanning.mjs --full` for 52 trials at 240 and 480 Hz. The [cha
 
 For the wider timing comparison, run `node tools/gate-sweep.mjs 240` and `node tools/gate-sweep.mjs 480`. Each writes 128 outcomes to `out/qa/gate-sweep-HZ.json`. The two sides, two approaches and two barrier changes each use 16 times a quarter second apart. In the 240 Hz comparison against `ff06199`, successful trips rose from 68 to 116 with no lost successes. At 480 Hz the revised controller finished the same 116. Four walking approaches were blocked after a late change. Eight running starts missed the 30 s deadline. These counts describe the synthetic corridor only.
 
-The body still faces forward on a level corridor. Changes inside the stopping distance can cause a block. Other actors and props receive no contact forces from the clearance queries.
+Append `--between` to each sweep command for a second grid shifted 0.125 s earlier. These held-out times gave 118 finishes, four blocks and six timeouts at each rate. The two grids use separate report files. Compare the outcomes by scenario, since the total alone could hide a regression.
+
+The body still faces forward on a level corridor. Changes inside the stopping distance can cause a block. The 48 scheduled interruption trials separately check that the articulated probes stay at least 5 cm from the corridor boundaries and gate boxes on every physics tick. This samples the body at discrete sites. Other actors and props receive no contact forces from the clearance queries.
 
 ### Step aside from rest
 

@@ -8,16 +8,32 @@ import { navigator } from '../src/training/navigation.mjs';
 const full = process.argv.includes('--full');
 const body = buildBody(JSON.parse(await readFile('examples/lift.json')).body);
 
+// Independently check the articulated probes against the rendered
+// axis-aligned gates. The planner uses only a single clearance radius.
+function clearance(probe, x0, z0, boxes) {
+  const [x, y, z] = probe.position;
+  let gap = 1.55 - Math.abs(x - x0);
+  for (const box of boxes) {
+    const dx = Math.max(0, Math.abs(x - x0 - box.x) - box.width / 2);
+    const dy = Math.max(0, -y, y - box.height);
+    const dz = Math.max(0, Math.abs(z - z0 - box.z) - box.depth / 2);
+    gap = Math.min(gap, Math.hypot(dx, dy, dz));
+  }
+  return gap - probe.radius;
+}
+
 function journey(kind, side, gait, hz) {
   const scene = changingGate(kind, side, gait);
   const a = navigator(body, scene.world, { ...scene.lane, hz }, trainedBypass);
   const { model } = a.state, r = a.result;
+  const [x0, , z0] = model.com.position;
   let jx = 0, jz = 0, hold = 0, peak = 0;
   for (let i = 0; r.status === 'moving'; i++) {
     if (i % (hz / 30) === 0) scene.tick(r.time);
     const x = r.x, z = r.z;
     a.advance();
     for (const p of model.probes) {
+      assert(clearance(p, x0, z0, scene.boxes) > .05, p.link.name);
       jx += p.impulse[0];
       jz += p.impulse[2];
     }

@@ -4,6 +4,7 @@ import { buildBody } from '../src/anatomy/body.mjs';
 import { muscleBalance } from '../src/motion/muscle-balance.mjs';
 import { muscleSidestep } from '../src/motion/muscle-gait.mjs';
 import { trainedBypass } from '../src/training/corridor.mjs';
+import { changingGate } from '../src/training/gates.mjs';
 import { navigator } from '../src/training/navigation.mjs';
 
 const body = buildBody(JSON.parse(await readFile('examples/lift.json')).body);
@@ -79,7 +80,29 @@ function pass(across, behind, observe, hz) {
   return result.status;
 }
 
+// A target across the lane must not steer the mass once traction goes.
+function loseGrip(side, hz) {
+  const scene = changingGate('redirect', side);
+  const agent = navigator(body, scene.world, { ...scene.lane, hz }, trainedBypass);
+  const { state, result } = agent, { com } = state.model;
+  for (let i = 0; i < 300; i++) {
+    scene.tick(result.time);
+    agent.advance(hz / 30);
+  }
+  const x = com.position[0], vx = com.velocity[0], start = result.time;
+  assert(state.travel.sideStepM * side < 0 && vx * side < -.1);
+  state.friction = 0;
+  for (let i = 0; result.status === 'moving'; i++) {
+    if (i % (hz / 30) === 0) scene.tick(result.time);
+    agent.advance();
+    assert(Math.abs(com.velocity[0] - vx) < 1e-8);
+    assert(Math.abs(com.position[0] - x - vx * (result.time - start)) < 1e-8);
+  }
+  assert.equal(result.status, 'fell');
+}
+
 for (const hz of [240, 480]) {
+  for (const side of [1, -1]) loseGrip(side, hz);
   stepAside(.18, hz);
   stepAside(-.6, hz);
   stepAside(1.95, hz);

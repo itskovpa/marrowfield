@@ -152,13 +152,15 @@ export function navigator(body, world, lane, policy) {
   function advance(ticks = 1) {
     if (!Number.isSafeInteger(ticks) || ticks < 1) throw new RangeError('Invalid physics ticks');
     for (let i = 0; i < ticks && result.status === 'moving'; i++) {
-      if (result.time + 1e-8 >= next) {
-        decide();
-        next += .1;
-      }
+      // Capture the settled origin before decide() can launch a sidestep
+      // on the first observation after braking.
       if (!state.travel) {
         origin = result.progress;
         startX = result.across;
+      }
+      if (result.time + 1e-8 >= next) {
+        decide();
+        next += .1;
       }
       if (path && state.travel && !path.bound) {
         const { lateral } = path;
