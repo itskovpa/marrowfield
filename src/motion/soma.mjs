@@ -19,6 +19,10 @@ function orientation([, , , w, z, x, y]) {
   ];
 }
 
+export function somaFrame(pose) {
+  return attach(orientation(pose), zero, point(pose));
+}
+
 function attach(frame, local, world) {
   const delta = transform(frame, local, 0);
   for (let k = 0; k < 3; k++) frame[4*k+3] = world[k] - delta[k];

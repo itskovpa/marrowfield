@@ -72,11 +72,13 @@ def observations(chest, state, future):
     return torch.from_numpy(current).float(), torch.from_numpy(targets.ravel()).float()
 
 
-def make_model(robot):
+def make_model(robot, scene=None):
     xml = ET.parse(UPSTREAM / "protomotions/data/assets/mjcf/anatomic_soma.xml")
     ET.SubElement(xml.find("worldbody"), "geom", name="floor", type="plane", size="0 0 .05")
     tracked = [body.get("name") for body in xml.iter("body")]
     hands = Hands(xml)
+    if scene is not None:
+        scene.build(xml)
     model = mj.MjModel.from_xml_string(ET.tostring(xml.getroot(), encoding="unicode"))
     fps = robot["simulation_params"]["mujoco"]["fps"]
     model.opt.timestep = 1 / fps
@@ -85,12 +87,12 @@ def make_model(robot):
     # Keep the same unilateral stops under power and during free fall. Start
     # braking just inside the range so the compliant solve has room to act.
     if (model.jnt_type[0] != mj.mjtJoint.mjJNT_FREE or
-            not np.all(model.jnt_type[1:] == mj.mjtJoint.mjJNT_HINGE) or
-            not np.all(model.jnt_limited[1:]) or
+            not np.all(model.jnt_type[1:99] == mj.mjtJoint.mjJNT_HINGE) or
+            not np.all(model.jnt_limited[1:99]) or
             model.opt.disableflags & (mj.mjtDisableBit.mjDSBL_LIMIT | mj.mjtDisableBit.mjDSBL_CONSTRAINT)):
         raise ValueError("Expected a free pelvis and limited SOMA hinge axes")
-    model.jnt_solref[1:] = [2 * model.opt.timestep, 1.]
-    model.jnt_margin[1:] = np.deg2rad(1.)
+    model.jnt_solref[1:99] = [2 * model.opt.timestep, 1.]
+    model.jnt_margin[1:99] = np.deg2rad(1.)
     # Empirical unloaded damping, in N m s/rad. The powered PD controller
     # already supplies velocity feedback. Never use a passive position servo.
     passive = .10 * model.dof_damping
@@ -121,10 +123,11 @@ def make_model(robot):
 
 
 class Tracker:
-    def __init__(self):
+    def __init__(self, scene=None):
         cfg = json.loads((BUNDLE / "resolved_configs.json").read_text())["configs"]
         robot, env = cfg["robot"], cfg["env"]
-        self.model, self.passive, self.hands, self.tracked = make_model(robot)
+        self.model, self.passive, self.hands, self.tracked = make_model(robot, scene)
+        self.scene = scene
         m = self.model
         self.joints = m.actuator_trnid[:, 0]
         self.qidx = m.jnt_qposadr[self.joints]
@@ -202,6 +205,8 @@ class Tracker:
             d.qvel[:] = 0
             d.ctrl[:] = d.qpos[self.qidx]
             mj.mj_forward(self.model, d)
+        if self.scene is not None:
+            self.scene.reset(self)
 
     @torch.inference_mode()
     def command_motors(self, command):
@@ -230,7 +235,10 @@ class Tracker:
             self.command_motors(command)
             d.ctrl[52:] = self.hands.targets(hands, self.hz)
         d.xfrc_applied[self.anchor, :3] = force
-        mj.mj_step(m, d, nstep=self.substeps)
+        if self.scene is not None and drive:
+            self.scene.advance(self)
+        else:
+            mj.mj_step(m, d, nstep=self.substeps)
         self.effort = d.qfrc_actuator[self.vidx]
         mj.mj_forward(m, d)
         if not drive and (np.any(self.effort) or np.any(d.qfrc_actuator)):

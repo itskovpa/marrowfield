@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marrowfield · Grasp lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:grid;grid-template-columns:1fr 315px;background:#0e1a20;color:#eef6f1;font:15px/1.45 system-ui,sans-serif}
+main{position:relative;min-width:0;min-height:0;background:radial-gradient(ellipse at 40% 42%,#284148,#101d24 84%)}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+header,footer{position:absolute;left:20px;right:20px;display:flex;align-items:center;justify-content:space-between;pointer-events:none;text-shadow:0 1px 5px #071113}
+header{top:18px}footer{bottom:18px;font-size:13px}#status{background:#0b1c22ed;color:#96f2d9;padding:7px 13px;border-radius:6px;font-weight:600}
+aside{background:#12232a;border-left:1px solid #ffffff18;padding:24px;overflow:auto;min-height:0}
+small,h2{display:block;text-transform:uppercase;letter-spacing:1.75px;font-size:11px;color:#91dfca;font-weight:650}
+h1{font-size:27px;font-weight:550;letter-spacing:-.7px;margin:3px 0 16px}
+h2{border-top:1px solid #ffffff21;padding-top:16px;margin:20px 0 10px}
+.row,label{display:flex;gap:6px;align-items:center;justify-content:space-between;margin:9px 0}
+button,select{background:#20363f;color:inherit;border:1px solid #425961;padding:9px 5px;border-radius:6px;cursor:pointer;font:500 13px system-ui;flex:1}
+button:hover,select:hover{border-color:#90dac5}button[aria-pressed=true],#play{background:#92e5cc;color:#10242a;border-color:transparent}
+button:disabled{opacity:.52}select{max-width:60%;padding:7px}output,time{font-variant-numeric:tabular-nums;color:#ffcc87}
+p{font-size:13px;line-height:1.6;color:#adc1c9}#drop{width:100%;color:#ffc792}
+@media(max-width:735px){body{grid-template-columns:1fr;grid-template-rows:52dvh 1fr}aside{padding:14px 20px}header{top:9px}footer{bottom:8px}h1{font-size:22px;margin-bottom:8px}footer span{display:none}}
+</style>
+<script type="importmap">MODULES_JSON</script>
+<script type="application/json" id="data">SOMA_JSON</script>
+<script type="module">import 'workbench/grasp.mjs';</script>
+</head><body>
+<main><canvas id="stage" aria-label="Live right hand and free object on the table"></canvas>
+<header><strong id="status">Starting simulation</strong><time id="time"></time></header>
+<footer><span>Drag to orbit · Scroll to zoom</span><strong id="viewLabel">Hand view</strong></footer></main>
+<aside>
+<small>Marrowfield / Live physics</small><h1>Grasp lab</h1>
+<div class="row"><button id="cube">Cube · 1</button><button id="cylinder">Cylinder · 2</button><button id="ball">Ball · 3</button></div>
+<div class="row"><button id="play">Pause · P</button><button id="reset">Restart · 0</button></div>
+<button id="drop">Open hand · G</button>
+<h2>Trial setup</h2>
+<label>Fingers<select id="policy"><option value="xl">Prior + GraspXL</option><option value="prior">Prior only</option></select></label>
+<label>Grip friction<select id="friction"><option value="normal">Normal · 1.1</option><option value="slick">Zero</option></select></label>
+<p>Changing setup restarts the trial. Carry the 45 g object to the mint mark, then release it within 25 mm of center.</p>
+<h2>Measurements</h2>
+<label>Hand contact<output id="contacts">—</output></label>
+<label>Table clearance<output id="gap">—</output></label>
+<label>Peak held<output id="peak">—</output></label>
+<label>Target error<output id="distance">—</output></label>
+<label>GraspXL adjustment<output id="correction">—</output></label>
+<h2>View</h2>
+<div class="row"><button id="view">Full body · V</button><select id="layer" aria-label="Layer"><option value="skin">Skin</option><option value="bones">Bones</option></select></div>
+<label>Speed<select id="speed"><option value="1">Real time</option><option value=".5">Half speed</option><option value=".25">Quarter speed</option></select></label>
+<p>SOMA balances the body. Arm motors follow a planned reach. GraspXL adjusts finger targets. MuJoCo resolves the contacts at 960 Hz.</p>
+</aside></body></html>

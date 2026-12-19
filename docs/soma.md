@@ -14,6 +14,30 @@ From the repository root, run `node tools/soma-live.mjs` or double-click `tools/
 - Drag to orbit and scroll to zoom. Change the layer, playback rate or inspected motor while watching the character. Rate affects wall time only. The inspector shows the selected axis's signed limits, actual angle and last substep's motor effort. During release the target and tracking readouts switch off. The actual angle stays live. Opposite limbs can use opposite signs.
 - For a self-contained offline replay open `out/soma.html`. The time slider scrubs solved samples. **T** and **U** select precomputed walks with interventions at 1.5 s. Arbitrary live pushes require the Python process.
 
+## Tabletop grasp lab
+
+Complete the [SOMA setup](#reproduce-the-setup) first. Download the [GraspXL](https://github.com/zdchan/GraspXL/tree/53ab112d05c55712030af58c10a6055e6f3da36a) right-hand checkpoint into the local output folder. The adapter checks its SHA-256 digest and loads tensors on the CPU.
+
+```powershell
+curl.exe -fL https://raw.githubusercontent.com/zdchan/GraspXL/53ab112d05c55712030af58c10a6055e6f3da36a/raisimGymTorch/data_all/floating_mixed/full_5600_r.pt -o out/grasp-xl.pt
+node tools/soma-live.mjs --grasp
+```
+
+On Windows you can also open `tools/grasp.cmd`. Choose **1** cube, **2** cylinder or **3** ball. **P** pauses or resumes and **0** restarts. Drag to orbit, scroll to zoom, and press **V** to switch between the hand and the whole body. Try opening the hand with **G** at four seconds. The command stays active until restart. Switching finger control or friction restarts the same shape. Speed affects display time only.
+
+Each trial starts with the right arm raised. The character reaches over a 45 g object and attempts to carry it 105 mm across the table. The mint mark is painted on the surface. The object has a free joint and no actuator. Its position and rotation come from MuJoCo, including after a missed grip. Table resistance stays constant when you remove hand friction. The visible table legs are decorative. The hand uses capsule and palm proxies, so skin contact can differ slightly from solver contact.
+
+### Who controls the grasp
+
+- NVIDIA SOMA tracks a standing reference at 30 Hz. Its preview includes the planned arm posture. A damped least-squares solve updates ten right arm motor targets at 240 Hz using the moving torso. The reach, close, lift, carry and release schedule is authored. The pelvis remains free. MuJoCo steps at 960 Hz.
+- The [GraspXL adapter](../tools/grasp_xl.py) observes the actual hand, relative object motion, contact flags, estimated normal impulses and nearest surface vectors at 21 sites. The entire primitive is graspable. This approximates the [source observations](https://github.com/zdchan/GraspXL/blob/53ab112d05c55712030af58c10a6055e6f3da36a/raisimGymTorch/raisimGymTorch/env/envs/ours_demo/Environment.hpp) with analytic surfaces, wrist-frame errors and a linear projection of hinge angles.
+- GraspXL originally controlled a floating MANO hand. We discard the six wrist actions, project 45 finger components onto 21 compatible hand axes and leave the two palm cup axes on their authored targets. Each learned correction is limited to 0.09 rad and fades with grip. The inspector reports the largest commanded correction. **Prior only** keeps the same authored closure and removes that contribution.
+- This is a fixed right-hand pick and place. It uses known object geometry and a known starting point. It has no search for new grasps, walking carry, vision, or learned arm planning. No OmniGrasp weights are used.
+
+### Check the physical result
+
+Run `out/pm-env/Scripts/python -B tools/grasp-check.py` and `node tools/soma-live.mjs --grasp --check`. The first checks each shape with and without learned corrections, with grip friction set to zero, and with an early opening command. Clearance uses the lowest point of the rotated object. Success requires a grip with thumb and another digit above 40 mm near the target, followed by at least half a second settled on the table within 25 mm and clear of the hand. The regression also checks sustained contact during transport and motor shutdown. The browser check exercises live controls and saves local screenshots under `out/qa`.
+
 ## Reproduce the setup
 
 Tested with Windows, Python 3.13, Git LFS, Node and Chrome. Use a fresh ignored output folder for a new installation. Only the two listed large files are needed. Leave other LFS assets as pointers.

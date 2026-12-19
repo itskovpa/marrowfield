@@ -2,10 +2,10 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { importMap } from './modules.mjs';
 import { pathToFileURL } from 'node:url';
 
-export async function somaPage(data) {
+export async function somaPage(data, entry = 'soma') {
   const { body } = JSON.parse(await readFile('examples/lift.json', 'utf8'));
-  const modules = await importMap('workbench/soma.mjs');
-  return (await readFile('workbench/soma.html', 'utf8'))
+  const modules = await importMap(`workbench/${entry}.mjs`);
+  return (await readFile(`workbench/${entry}.html`, 'utf8'))
     .replace('MODULES_JSON', () => JSON.stringify(modules))
     .replace('SOMA_JSON', () => JSON.stringify({ ...data, body }).replaceAll('<', '\\u003c'));
 }

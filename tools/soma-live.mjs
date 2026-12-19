@@ -10,7 +10,9 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(require.resolve('playwright-core', { paths: [resolve('out/qa'), process.cwd()] }));
 const python = process.env.PM_PYTHON ?? (process.platform === 'win32' ?
   'out/pm-env/Scripts/python.exe' : 'out/pm-env/bin/python');
-const worker = spawn(python, ['tools/protomotions.py', '--stream'], { stdio: ['pipe', 'pipe', 'inherit'] });
+const grasp = process.argv.includes('--grasp');
+const script = grasp ? ['tools/soma_table.py'] : ['tools/protomotions.py', '--stream'];
+const worker = spawn(python, ['-B', ...script], { stdio: ['pipe', 'pipe', 'inherit'] });
 const lines = createInterface({ input: worker.stdout })[Symbol.asyncIterator]();
 async function receive() {
   const { value, done } = await lines.next();
@@ -31,8 +33,12 @@ try {
     latest = await receive();
     return latest;
   });
-  await page.setContent(await somaPage(meta));
-  if (check) {
+  await page.setContent(await somaPage(meta, grasp ? 'grasp' : 'soma'));
+  if (check && grasp) {
+    const { checkGrasp } = await import('./grasp-ui-check.mjs');
+    await checkGrasp(page, () => latest);
+    if (errors.length) throw errors[0];
+  } else if (check) {
     const assert = (await import('node:assert/strict')).default;
     const until = async time => page.waitForFunction(t => parseFloat(document.querySelector('#time').innerText) > t, time);
     await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) > .3);

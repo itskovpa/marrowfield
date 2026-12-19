@@ -4,7 +4,7 @@ const cache = new WeakMap();
 
 // Flat-shaded faces share the character depth buffer. Bands mark the
 // physical top and bottom of the collision box.
-function geometry(box) {
+export function boxGeometry(box) {
   const mesh = { positions: [], normals: [], indices: [], colors: [] };
   const extent = [box.width / 2, box.height / 2, box.depth / 2];
   const amber = [255, 164, 71], dark = [61, 77, 80], white = [255, 236, 195];
@@ -37,9 +37,13 @@ function geometry(box) {
 }
 
 export function drawObstacle(raster, view, scale, box) {
+  if (box.mesh) {
+    raster.draw(box.mesh, compose(view, box.frame), scale, box.color, 2);
+    return;
+  }
   const matrix = rotate([0, 1, 0], box.yaw);
   matrix[3] = box.x;
   matrix[7] = box.height / 2;
   matrix[11] = box.z;
-  raster.draw(cache.get(box) ?? geometry(box), compose(view, matrix), scale, null, 2);
+  raster.draw(cache.get(box) ?? boxGeometry(box), compose(view, matrix), scale, null, 2);
 }
