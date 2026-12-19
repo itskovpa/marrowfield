@@ -20,8 +20,25 @@ def smooth(t, start, end):
     return u*u*(3-2*u)
 
 
+def anatomical_wrist(q):
+    """Right forearm turn, wrist flexion and deviation, radians.
+
+    Factor SOMA's Rx(-a) Ry(b) Rz(c) and the fixed Ry(pi/2) palm mount
+    into the authored hand order Ry(turn) Rz(flexion) Rx(-deviation).
+    """
+    from math import atan2, asin, cos, sin
+    a, b, c = q[-3:]
+    return (atan2(cos(a)*cos(b), -sin(b)), asin(-sin(a)*cos(b)),
+            c-atan2(sin(a)*sin(b), cos(a)))
+
+
+def admissible(q):
+    turn, flex, deviation = np.degrees(anatomical_wrist(q))
+    return 0 <= turn <= 125 and -45 <= flex <= 50 and -30 <= deviation <= 20
+
+
 class Tabletop:
-    top = .93
+    top = .99
     origin = np.array([.395, -.285])
     arm = slice(16, 26)
     fingers = slice(75, 98)
@@ -30,7 +47,8 @@ class Tabletop:
         self.shape, self.mass, self.friction = shape, mass, friction
         self.size = {"cube":[.026]*3, "ball":[.028], "cylinder":[.026, .031]}[shape]
         self.start = np.r_[self.origin, self.top+self.size[-1]]
-        a, b = np.radians([-80, 45])
+        self.yaw = 10
+        a, b = np.radians([-72, self.yaw])
         self.palm = np.array([[np.cos(b), -np.sin(b), 0.], [np.sin(b), np.cos(b), 0.], [0, 0, 1.]]) @ np.array(
             [[0., -1., 0.], [np.cos(a), 0., -np.sin(a)], [np.sin(a), 0., np.cos(a)]])
         self.offset = np.array([.046, -.095, .009]) + self.palm.T @ [0, 0, -.008]
@@ -42,7 +60,17 @@ class Tabletop:
     def build(self, xml):
         world = xml.find("worldbody")
         ET.SubElement(world,"geom", name="table", type="box", pos=vec(self.table[:3]), size=vec(self.table[3:]))
-        prop = ET.SubElement(world,"body", name="prop", pos=vec(self.start), euler="0 0 45")
+        # Neutral pronation. In SOMA's T pose the right fingers extend along
+        # -Y, the thumb points forward and the palm faces down. Mount only the
+        # hand geometry and its digit chains. All tracker hinges stay intact.
+        wrist = world.find(".//body[@name='RightHand']")
+        palm = ET.SubElement(wrist, "body", name="RightPalm", euler="0 90 0")
+        for child in list(wrist):
+            if child is not palm and child.tag in ("geom", "body"):
+                wrist.remove(child)
+                palm.append(child)
+        palm.find("geom").set("mass", "0")
+        prop = ET.SubElement(world, "body", name="prop", pos=vec(self.start), euler=f"0 0 {self.yaw}")
         ET.SubElement(prop,"freejoint", name="prop")
         ET.SubElement(prop,"geom", name="prop", type={"cube":"box","ball":"sphere","cylinder":"cylinder"}[self.shape],
                       size=vec(self.size), mass=str(self.mass), condim="4", priority="2", solref=".004 1", solmix="10")
@@ -57,7 +85,7 @@ class Tabletop:
         m, d = t.model, t.data
         m.geom("prop").friction[:] = [self.friction, .003*self.friction, 0]
         m.geom("prop").solref[0] = .004
-        self.hand = m.body("RightHand").id
+        self.hand = m.body("RightPalm").id
         self.scratch = mj.MjData(m)
         self.jac = np.zeros((6, m.nv))
         self.qa = t.qidx[self.arm]
@@ -69,14 +97,19 @@ class Tabletop:
         self.carried = False
         self.stable = 0
         self.delta = np.zeros(23)
-        self.limits = m.jnt_range[t.joints[self.fingers]]
+        self.limits = m.jnt_range[t.joints]
         # Select the lower elbow solution. Only reset sets initial joint angles.
-        seed = np.array([.15, -.55, -.28, .92, -.28, 1.45, 1.07, 1.29, .73, -.01])
+        self.rest = np.radians([12, -5, 9, -8, 12, -19, 74, 0, 15, 0])
+        seed = self.rest
         self.high = self.ik(t, self.pick+[0, 0, .095], seed, 40)
         self.idle = self.ik(t, self.pick+[-.075, 0, .115], self.high, 30)
+        if not admissible(self.idle):
+            raise ValueError("Invalid tabletop starting posture")
         d.qpos[self.qa] = self.idle
         d.ctrl[self.arm] = self.idle
         t.steering.idle[23:33] = self.idle
+        # Look down toward the right-hand workspace through SOMA's preview.
+        t.steering.idle[16:23] = np.radians([-8, 0, -6, -3, -9, 0, 20])
         mj.mj_forward(m, d)
         self.target = self.idle.copy()
         self.kp = np.array([380, 380, 380, 440, 440, 440, 320, 100, 100, 100])
@@ -102,7 +135,10 @@ class Tabletop:
             jac = self.jac[:, self.va]
             jac[3:] *= .17
             err[3:] *= .17
-            dq = jac.T @ np.linalg.solve(jac@jac.T+.0003*np.eye(6), err)
+            # Restore a relaxed posture only in directions redundant for
+            # this palm target. Do not solve the six wrist errors in isolation.
+            bias = .06*(self.rest-q)
+            dq = bias + jac.T @ np.linalg.solve(jac@jac.T+.0003*np.eye(6), err-jac@bias)
             q = np.clip(q+np.clip(dq, -.19, .19), self.bounds[:, 0]+.035, self.bounds[:, 1]-.035)
         return q
 
@@ -124,16 +160,24 @@ class Tabletop:
         else:
             self.delta.fill(0)
         fingers = self.open+(self.closed-self.open)*grip+self.delta
-        fingers = np.clip(fingers, *self.limits.T)
+        fingers = np.clip(fingers, *self.limits[self.fingers].T)
         d.ctrl[self.fingers] += (fingers-d.ctrl[self.fingers])*reach
+        np.clip(d.ctrl, *self.limits.T, out=d.ctrl)
         self.state.last[:] = d.ctrl[self.fingers]
         # Re-solve on scratch kinematics at 240 Hz as the free torso moves.
         # Compensate gravity through motor commands, retaining effort limits.
         for _ in range(8):
             seed = self.high if reach < 1 else self.target
             q = self.ik(t, goal, seed, 3)
-            self.target = self.idle+reach*(q-self.idle)
-            d.ctrl[self.arm] = self.target+d.qfrc_bias[self.va]/self.kp
+            proposal = self.idle+reach*(q-self.idle)
+            motor = np.clip(proposal+d.qfrc_bias[self.va]/self.kp, *self.bounds.T)
+            # If the combined request is unreachable, keep the last valid
+            # posture. Never write the solution into the live joint state.
+            if admissible(proposal) and admissible(motor):
+                self.target = proposal
+                d.ctrl[self.arm] = motor
+            else:
+                d.ctrl[self.arm] = self.target
             mj.mj_step(m, d, nstep=t.substeps//8)
         t.steering.idle[23:33] = self.target
 
@@ -161,7 +205,9 @@ class Tabletop:
         velocity = d.joint("prop").qvel
         still = np.linalg.norm(velocity[:3]) < .01 and np.linalg.norm(velocity[3:]) < .1
         self.stable = self.stable+1 if released and still and distance < .025 else 0
-        return dict(prop=np.r_[pos, prop.xquat].tolist(), gap=float(gap), peak=float(self.peak),
+        return dict(palm=np.r_[d.xpos[self.hand], d.xquat[self.hand]].tolist(),
+                    wrist=np.degrees(anatomical_wrist(d.qpos[self.qa])).tolist(),
+                    prop=np.r_[pos, prop.xquat].tolist(), gap=float(gap), peak=float(self.peak),
                     contacts=touches.tolist(), supported=h.supported, distance=float(distance),
                     correction=float(np.max(abs(self.delta))), carried=self.carried,
                     placed=self.carried and self.stable >= t.hz//2, done=d.time >= 8-1e-6)

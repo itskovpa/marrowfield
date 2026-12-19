@@ -7,6 +7,11 @@ export async function checkGrasp(page, latest) {
   await wait(4.1);
   await press('p');
   assert(latest().gap > .04 && latest().correction > 0);
+  assert.equal(await page.textContent('#viewLabel'),'Full body');
+  assert(latest().wrist[0] <= 125 && Math.abs(latest().wrist[2]) <= 20);
+  await shot('body');
+  await press('v');
+  await page.waitForTimeout(150);
   await shot('held');
   await page.mouse.move(350,320);
   await page.mouse.down();
@@ -16,7 +21,10 @@ export async function checkGrasp(page, latest) {
   await shot('orbit');
   await press('v');
   await page.waitForTimeout(150);
-  await shot('body');
+  await page.selectOption('#layer','bones');
+  await page.waitForTimeout(150);
+  await shot('bones');
+  await page.selectOption('#layer','skin');
   await press('p');
   await page.getByText('Placed on target').waitFor();
   assert(latest().placed);

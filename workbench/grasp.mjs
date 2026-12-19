@@ -55,7 +55,7 @@ el('play').onclick = () => frame?.done && !reset ? select(shape) : play(!playing
 el('drop').onclick = () => { drop = true; el('drop').disabled = true; };
 el('view').onclick = () => {
   close = !close;
-  camera.zoom = 1;
+  Object.assign(camera, close ? { zoom: 1, yaw: -.38, tilt: .38 } : { zoom: 1.14, yaw: .68, tilt: .22 });
   el('view').textContent = close ? 'Full body · V' : 'Hand view · V';
   el('viewLabel').textContent = close ? 'Hand view' : 'Full body';
   dirty = true;
@@ -90,6 +90,10 @@ function draw() {
   el('contacts').value = frame.contacts.filter(Boolean).length+' / 5 digits';
   for (const field of ['peak','gap','distance']) el(field).value = (1000*frame[field]).toFixed(1)+' mm';
   el('correction').value = (frame.correction*180/Math.PI).toFixed(1)+'°';
+  const [turn, flex, deviation] = frame.wrist;
+  el('turn').value = turn.toFixed(1)+'° / 0…125°';
+  el('flex').value = flex.toFixed(1)+'° / −45…50°';
+  el('deviation').value = deviation.toFixed(1)+'° / −30…20°';
   el('drop').disabled = drop || frame.done;
   const held = frame.contacts[4] && frame.contacts.slice(0,4).some(Boolean) && frame.gap > .01;
   el('status').textContent = frame.done ? frame.placed ? 'Placed on target' : 'Trial missed' :
@@ -117,5 +121,6 @@ async function tick(now) {
   if (dirty && frame) { draw(); dirty = false; }
   requestAnimationFrame(tick);
 }
+el('view').click();
 select('cube');
 requestAnimationFrame(tick);

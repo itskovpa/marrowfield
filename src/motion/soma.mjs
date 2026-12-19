@@ -1,5 +1,5 @@
-import { compose, identity, rotate, transform } from '../geometry/frame.mjs';
-import { rigidPart } from '../geometry/binding.mjs';
+import { columnDot, compose, identity, rotate, transform } from '../geometry/frame.mjs';
+import { rigidPart, skinTransform } from '../geometry/binding.mjs';
 import { poseDigits, poseCarpus } from '../anatomy/digits.mjs';
 import { spinePivot } from '../anatomy/spine.mjs';
 
@@ -49,7 +49,7 @@ export function toePivot(body, offset) {
 export function somaRig(rig) {
   const parts = rig.parts.map(part => /^toe-\d-[123]$/.test(part.bone)
     ? { ...part, frame: part.side+':toes' } : part);
-  return { ...rig, parts };
+  return { ...rig, parts, relaxCollar: true };
 }
 
 export function somaBinding(rig, bodies, rest, axes) {
@@ -77,11 +77,22 @@ export function somaBinding(rig, bodies, rest, axes) {
     const span = (a,b) => offset(side+a, side+b);
     const foot = reflect.slice();
     foot[5] = sole/ankle[1];
-    const toe = toePivot(body, span('Foot','ToeBase'));
+    const toeOffset = span('Foot','ToeBase');
+    const toe = toePivot(body, toeOffset);
+    // Keep the entire foot surface at its authored thickness. The MJCF
+    // ankle sits lower inside it. Share that offset with the shin surface.
+    const heel = [ankle[0],sole,ankle[2]];
+    const toeline = heel.map((v,i) => v+toeOffset[i]);
+    if (side === 'Right') toeline[0] = heel[0]-toeOffset[0];
+    const shinSurface = span('Shin','Foot');
+    shinSurface[1] += ankle[1]-sole;
     const controls = digits.flatMap(chain => chain.flatMap(link => link.controls.map(([name]) =>
       [name, axes.indexOf(side+':'+name)])));
     if (controls.some(([,i]) => i < 0)) throw new Error('Rebuild SOMA replay with physical fingers');
     return { side, prefix, reflect, controls, angles: {}, hipOffset: offset('Hips',side+'Leg'),
+      shinSurface: link(reflect, knee, ankle, shinSurface),
+      footSurface: { basis: reflect, shape: reflect, from: heel },
+      toeSurface: { basis: reflect, shape: reflect, from: toeline },
       foot: { basis: reflect, shape: foot, from: ankle },
       toes: { basis: reflect, shape: foot, from: toe },
       girdle: link(reflect, clavicle, shoulder, span('Shoulder','Arm')),
@@ -93,7 +104,7 @@ export function somaBinding(rig, bodies, rest, axes) {
   const hipCenter = sides[0].hipOffset.map((v,i) => (v+sides[1].hipOffset[i])/2);
   const pelvis = link(identity,[0,hip[1],0],spine[0].pivot,minus(offset('Hips','Spine1'),hipCenter));
 
-  return function bind({ pose, angle }) {
+  return function bind({ pose, angle, palm }) {
     const source = name => pose[index.get(name)];
     const frame = name => orientation(source(name));
     const joint = name => point(source(name));
@@ -110,15 +121,43 @@ export function somaBinding(rig, bodies, rest, axes) {
       const part = s.link ? placed(s.name,s.link) : attach(frame(s.name),s.pivot,joint(s.name));
       for (const key of s.keys) frames[key] = part;
     }
+    // The tracker divides the neck at different heights from the authored
+    // vertebrae. Skin follows rigid sections between the rib cage and skull.
+    const rib = frames.chest;
+    const chest = rib.map((v,i) => .6*v+.4*rib[rigidPart][i]);
+    chest[rigidPart] = rib[rigidPart];
+    rib[skinTransform] = chest;
+    for (const [key, number, weight] of [['C5',5,.35],['C3',3,.7]]) {
+      const pivot = spinePivot('C',number,unit);
+      const base = transform(chest,pivot), top = transform(frames.head,pivot);
+      const center = base.map((v,i) => v+weight*(top[i]-v));
+      frames[key][skinTransform] = attach(frames[key][rigidPart].slice(),pivot,center);
+    }
     for (const s of sides) {
       const { side, prefix, reflect } = s;
       for (const name of ['head','chest']) frames[prefix+name] = compose(frames[name],reflect);
       frames[prefix+'pelvis'] = attach(compose(root,reflect),hip,transform(root,s.hipOffset));
       frames[prefix+'girdle'] = placed(side+'Shoulder',s.girdle);
+      // The inner deltoid joins the rib cage. Its outer bands already
+      // blend progressively toward the upper arm in the skin weights.
+      const shoulderSkin = compose(chest,reflect);
+      shoulderSkin[rigidPart] = compose(chest[rigidPart],reflect);
+      frames[prefix+'girdle'][skinTransform] = shoulderSkin;
       frames[prefix+'humerus'] = frames[prefix+'hinge'] = placed(side+'Arm',s.arm);
-      frames[prefix+'ulna'] = frames[prefix+'radius'] = placed(side+'ForeArm',s.lower);
+      frames[prefix+'ulna'] = placed(side+'ForeArm',s.lower);
       const hand = side+'Hand';
-      frames[prefix+'hand'] = attach(compose(compose(frame(hand),reflect),lowerBind),wrist,joint(hand));
+      const handRotation = side === 'Right' && palm ? orientation(palm) : frame(hand);
+      const handFrame = attach(compose(compose(handRotation,reflect),lowerBind),wrist,joint(hand));
+      frames[prefix+'hand'] = handFrame;
+      // Resolve longitudinal rotation from the actual palm about the solved
+      // forearm. Spread that turn along the radius, leaving the ulna and
+      // both wrist endpoints in place. Flexion and deviation stay distal.
+      const ulna = frames[prefix+'ulna'], rigid = ulna[rigidPart];
+      const turn = Math.atan2(columnDot(rigid,0,handFrame,2), columnDot(rigid,2,handFrame,2));
+      const twist = rotate([0,1,0],turn);
+      const radius = compose(ulna,twist);
+      radius[rigidPart] = compose(rigid,twist);
+      frames[prefix+'radius'] = radius;
       poseCarpus(frames,prefix,wrist);
       for (const [name,i] of s.controls) s.angles[name] = angle[i];
       poseDigits(digits,frames,prefix,s.angles);
@@ -126,6 +165,9 @@ export function somaBinding(rig, bodies, rest, axes) {
       frames[prefix+'shin'] = frames[prefix+'patella'] = placed(side+'Shin',s.shin);
       frames[prefix+'foot'] = placed(side+'Foot',s.foot);
       frames[prefix+'toes'] = placed(side+'ToeBase',s.toes);
+      frames[prefix+'shin'][skinTransform] = placed(side+'Shin',s.shinSurface);
+      frames[prefix+'foot'][skinTransform] = placed(side+'Foot',s.footSurface);
+      frames[prefix+'toes'][skinTransform] = placed(side+'ToeBase',s.toeSurface);
     }
     return { segmentFrames: frames, mass: { x: center[0], y: center[1], z: center[2] },
       trail: [], feet: [], support: { hull: [], points: [] } };

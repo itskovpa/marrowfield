@@ -1,4 +1,4 @@
-import { Envelope } from '../geometry/binding.mjs';
+import { Envelope, skinTransform } from '../geometry/binding.mjs';
 import { bridge, opening, soften, webbing } from '../geometry/junction.mjs';
 import { Surface } from '../geometry/surface.mjs';
 import { poseRig, reducedPose } from './pose.mjs';
@@ -384,6 +384,10 @@ export function buildSkin(rig, chains = buildChains(rig, { slackMm: 2, stiffness
   const response = fitCover(binding, rig, chains, rest, paths);
   const detail = regionalOffsets(rig, binding);
   const bulge = new Float32Array(binding.source.positions.length);
+  // A shoulder seam belongs to both the trunk and arm loops, even across
+  // open rows. Compile neighbours once so we can discard the source mesh.
+  const collar = rig.relaxCollar && mesh.loopFilter(shoulders, 5, (x, y) =>
+    .65 * clamp((Math.abs(x)-50)/70) * clamp((y-1280)/40));
   function deform(frames, displacement) {
     let offsets = displacement;
     if (!offsets && !frames[reducedPose]) {
@@ -393,6 +397,10 @@ export function buildSkin(rig, chains = buildChains(rig, { slackMm: 2, stiffness
     }
     const posed = binding.deform(frames, offsets);
     let changed = !!offsets;
+    if (collar && frames.chest?.[skinTransform]) {
+      collar(posed.positions);
+      changed = true;
+    }
     for (const fold of folds) changed = fold(posed.positions, frames) || changed;
     return changed && !displacement ? Surface.updateNormals(posed) : posed;
   }

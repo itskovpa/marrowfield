@@ -4,6 +4,9 @@ import { compose, transform } from './frame.mjs';
 // Optional rotation + translation before a fixed shape correction. Only
 // rigid transforms may be converted to dual quaternions.
 export const rigidPart = Symbol('rigidPart');
+// Some solver landmarks are inside a body segment. Use a separate skin
+// transform there so matching two pivots needn't scale the entire surface.
+export const skinTransform = Symbol('skinTransform');
 
 function inverse(frame) {
   const result = [frame[0], frame[4], frame[8], 0, frame[1], frame[5], frame[9], 0, frame[2], frame[6], frame[10], 0];
@@ -109,6 +112,10 @@ export class Envelope extends Surface {
   }
 
   relaxLoops(bands, passes, strength) {
+    this.loopFilter(bands, passes, strength)(this.positions);
+  }
+
+  loopFilter(bands, passes, strength) {
     const graph = new Map();
     function connect(first, second) {
       if (first < 0 || second < 0) return;
@@ -132,16 +139,19 @@ export class Envelope extends Surface {
       if (weight && neighbors.size >= 4) active.push({ index, weight, neighbors });
     }
     const next = new Float64Array(active.length);
-    for (let pass = 0; pass < passes; pass++) {
-      for (let axis = 0; axis < 3; axis++) {
-        for (const [slot, { index, weight, neighbors }] of active.entries()) {
-          let sum = 0;
-          for (const neighbor of neighbors) sum += points[3 * neighbor + axis];
-          next[slot] = points[index + axis] * (1 - weight) + weight * sum / neighbors.size;
+    return points => {
+      for (let pass = 0; pass < passes; pass++) {
+        for (let axis = 0; axis < 3; axis++) {
+          for (let slot = 0; slot < active.length; slot++) {
+            const { index, weight, neighbors } = active[slot];
+            let sum = 0;
+            for (const neighbor of neighbors) sum += points[3 * neighbor + axis];
+            next[slot] = points[index + axis] * (1 - weight) + weight * sum / neighbors.size;
+          }
+          for (let slot = 0; slot < active.length; slot++) points[active[slot].index + axis] = next[slot];
         }
-        for (const [slot, { index }] of active.entries()) points[index + axis] = next[slot];
       }
-    }
+    };
   }
 
   stitch(top, bottom, mirrored = false, skip) {
@@ -178,7 +188,8 @@ export class Envelope extends Surface {
     const scratch = new Float64Array(8);
     function deform(frames, displacement) {
       for (const entry of joints.values()) {
-        const frame = frames[entry.name], rigid = frame[rigidPart];
+        const bone = frames[entry.name], frame = bone[skinTransform] ?? bone;
+        const rigid = frame[rigidPart];
         const pose = compose(rigid ?? frame, entry.inverse);
         dualQuaternion(pose, entry.dual);
         entry.delta = rigid ? compose(frame, entry.inverse) : null;

@@ -34,6 +34,14 @@ Each trial starts with the right arm raised. The character reaches over a 45 g o
 - GraspXL originally controlled a floating MANO hand. We discard the six wrist actions, project 45 finger components onto 21 compatible hand axes and leave the two palm cup axes on their authored targets. Each learned correction is limited to 0.09 rad and fades with grip. The inspector reports the largest commanded correction. **Prior only** keeps the same authored closure and removes that contribution.
 - This is a fixed right-hand pick and place. It uses known object geometry and a known starting point. It has no search for new grasps, walking carry, vision, or learned arm planning. No OmniGrasp weights are used.
 
+### Posture and joint limits
+
+The lab opens in full-body view. The arm inspector reports the solved right forearm turn, wrist flexion and wrist deviation in degrees. Its ranges follow the [arm](../examples/arm.mjs) and [hand](../examples/pose.mjs) controls. These angles come from the combined rotation of three SOMA hinges. Reading an individual motor as the wrist bend gave misleading results.
+
+The tabletop scene mounts the right palm at a fixed 90° around local Y, with the thumb forward and palm down in the T pose. The palm has no additional joint. The visual hand and finger chains use this same mounted pose. The ordinary tracker retains its original bind. The tabletop solver biases redundant shoulder and elbow motion toward a relaxed reach. It checks both the proposed posture and the compensated motor targets against the combined wrist ranges, retaining the last safe target when necessary. All 98 motor requests in this scene are bounded by their joint ranges. The underlying stops remain compliant, including when unpowered.
+
+The skin uses shorter transitions from the chest to the neck and blends the deltoid into the rib cage. The visible radius carries the longitudinal part of palm rotation. A separate skin fit preserves foot thickness over the lower SOMA ankle while holding the sole and toe hinge in place. These are surface corrections. The bone and contact models remain simplified.
+
 ### Check the physical result
 
 Run `out/pm-env/Scripts/python -B tools/grasp-check.py` and `node tools/soma-live.mjs --grasp --check`. The first checks each shape with and without learned corrections, with grip friction set to zero, and with an early opening command. Clearance uses the lowest point of the rotated object. Success requires a grip with thumb and another digit above 40 mm near the target, followed by at least half a second settled on the table within 25 mm and clear of the hand. The regression also checks sustained contact during transport and motor shutdown. The browser check exercises live controls and saves local screenshots under `out/qa`.

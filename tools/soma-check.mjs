@@ -4,6 +4,7 @@ import { buildBody } from '../src/anatomy/body.mjs';
 import { buildRig } from '../src/anatomy/rig.mjs';
 import { buildSkin } from '../src/anatomy/skin.mjs';
 import { transform } from '../src/geometry/frame.mjs';
+import { skinTransform } from '../src/geometry/binding.mjs';
 import { somaBinding, somaRig } from '../src/motion/soma.mjs';
 import { somaFit } from '../src/motion/soma-fit.mjs';
 
@@ -56,6 +57,12 @@ for (const [i, trial] of trials.entries()) {
       aligned(point('shin', ankle), point('foot', ankle));
       const toe = joints[side === 'left:' ? 19 : 21];
       aligned(point('toes',toe.local), toe.soma);
+      const shoe = f[side+'foot'][skinTransform], sole = [ankle[0],0,ankle[2]];
+      aligned(transform(shoe, sole), point('foot', sole));
+      assert(Math.abs(distance(transform(shoe, ankle),transform(shoe, sole))-ankle[1]) < 1e-8);
+      const toeSite = [ankle[0], toe.local[1]*.045/ankle[1], toe.local[2]];
+      aligned(transform(shoe, toeSite), toe.soma);
+      aligned(transform(f[side+'toes'][skinTransform], toeSite), toe.soma);
     }
     for (const [k,key] of ['L5','L3','L1','C7','C4','C2'].entries()) {
       aligned(transform(f[key], joints[k+12].local), joints[k+12].soma);

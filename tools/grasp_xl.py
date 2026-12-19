@@ -54,7 +54,7 @@ class GraspXL:
 class HandState:
     def __init__(self, t):
         m = t.model
-        self.wrist, self.prop = m.body("RightHand").id, m.body("prop").id
+        self.wrist, self.prop = m.body("RightPalm").id, m.body("prop").id
         self.object_geom = m.geom("prop").id
         names = ["RightHand"]
         for digit in ("index", "middle", "little", "ring", "thumb"):
