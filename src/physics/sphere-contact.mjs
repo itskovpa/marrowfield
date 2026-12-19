@@ -1,0 +1,156 @@
+// Sphere contacts. Each row points from a body probe (or the
+// floor) toward the sphere. All reported impulses act ON the sphere.
+const vec = () => new Float64Array(3);
+function dot(a, b) {
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) sum += a[i] * b[i];
+  return sum;
+}
+function cross(out, a, b, scale = 1) {
+  out[0] = scale * (a[1] * b[2] - a[2] * b[1]);
+  out[1] = scale * (a[2] * b[0] - a[0] * b[2]);
+  out[2] = scale * (a[0] * b[1] - a[1] * b[0]);
+}
+function axis(size) {
+  return { unit: vec(), lever: vec(), row: new Float64Array(size), response: new Float64Array(size), total: 0 };
+}
+function constraint(size) {
+  const axes = [axis(size), axis(size), axis(size)];
+  return { axes, normal: axes[0].unit, point: vec(), impulse: vec(), probe: null, gap: 0,
+    friction: 0, target: 0, normalGain: 0, tangentGain: 0, normalImpulse: 0 };
+}
+
+export function sphereContacts(prop, friction = .5) {
+  if (!Number.isFinite(friction) || friction < 0) throw new RangeError('Invalid surface friction');
+  const { position, velocity, spin, kg, inertia, radius } = prop;
+  const pool = [], contacts = [], ground = constraint(0);
+  const fromBody = vec(), fromFloor = ground.impulse;
+  let body, dt, supported;
+
+  function prepare(c, probe, gap, mu, x, y, z, travel = gap) {
+    c.probe = probe;
+    c.gap = gap;
+    c.friction = mu;
+    // Allow travel up to contact this tick. No prescribed impact bounce.
+    c.target = -Math.max(0, travel) / dt;
+    const [normal, first, second] = c.axes;
+    const n = normal.unit, t = first.unit;
+    n[0] = x; n[1] = y; n[2] = z;
+    const length = Math.hypot(x, z);
+    t[0] = length ? z / length : 1;
+    t[1] = 0;
+    t[2] = length ? -x / length : 0;
+    cross(second.unit, n, t);
+    for (let k = 0; k < 3; k++) c.point[k] = position[k] - radius * n[k];
+    for (const a of c.axes) {
+      a.total = 0;
+      cross(a.lever, n, a.unit, -radius);
+      if (probe) body.contactRow(probe.link, c.point, a.unit, a.row, a.response);
+    }
+    c.normalGain = 1 / (1 / kg + dot(normal.row, normal.response));
+    // Both tangent directions share a scalar step. Bound it by the
+    // largest eigenvalue of the 2x2 inverse effective mass so projection
+    // onto the friction disk is independent of the chosen tangent basis.
+    const u = dot(first.row, first.response), v = dot(second.row, second.response);
+    const uv = dot(first.row, second.response);
+    c.tangentGain = 1 / (1 / kg + radius ** 2 / inertia + .5 * (u + v + Math.hypot(u - v, 2 * uv)));
+  }
+
+  function begin(port, step, gravity, floor, floorFriction) {
+    body = port;
+    dt = step;
+    velocity[1] -= gravity * dt;
+    contacts.length = 0;
+    fromBody.fill(0);
+    fromFloor.fill(0);
+    const gap = position[1] - radius - floor;
+    supported = gap <= Math.max(.002, dt * (1 - velocity[1]));
+    if (supported) prepare(ground, null, gap, floorFriction, 0, 1, 0);
+    for (const p of body.probes) {
+      const dx = position[0] - p.position[0], dy = position[1] - p.position[1], dz = position[2] - p.position[2];
+      const reach = radius + p.radius;
+      const distance = Math.hypot(dx, dy, dz), gap = distance - reach;
+      if (distance < 1e-12) throw new RangeError('Coincident sphere and probe centers');
+      const vx = velocity[0] - dot(p.J[0], body.v), vy = velocity[1] - dot(p.J[1], body.v);
+      const vz = velocity[2] - dot(p.J[2], body.v);
+      const closing = -(dx * vx + dy * vy + dz * vz) / distance;
+      // Leave room for another constraint (e.g. a landing) to change
+      // the approach speed later in the same solve.
+      if (gap > Math.max(.005, dt * (closing + 2.5))) continue;
+      const i = contacts.length;
+      if (pool[i]?.axes[0].row.length !== body.v.length) pool[i] = constraint(body.v.length);
+      const c = pool[i];
+      // The initial tangent plane alone can catch a passing sphere
+      // that never touches. Sweep the relative centers to first contact,
+      // or to closest approach for a miss, and use that separating plane.
+      let nx = dx, ny = dy, nz = dz, length = distance;
+      if (gap > 0 && closing > 0) {
+        const speed2 = vx * vx + vy * vy + vz * vz, b = closing * distance;
+        const d = gap * (distance + reach), discriminant = b * b - speed2 * d;
+        const t = Math.min(dt, discriminant >= 0 ? d / (b + Math.sqrt(discriminant)) : b / speed2);
+        nx += t * vx; ny += t * vy; nz += t * vz;
+        length = Math.hypot(nx, ny, nz);
+      }
+      const travel = (dx * nx + dy * ny + dz * nz) / length - reach;
+      prepare(c, p, gap, friction, nx / length, ny / length, nz / length, travel);
+      contacts.push(c);
+    }
+  }
+
+  function relative(a) {
+    return dot(a.unit, velocity) + dot(a.lever, spin) - dot(a.row, body.v);
+  }
+  function update(a, total) {
+    const delta = total - a.total;
+    if (!delta) return;
+    a.total = total;
+    for (let k = 0; k < 3; k++) {
+      velocity[k] += a.unit[k] * delta / kg;
+      spin[k] += a.lever[k] * delta / inertia;
+    }
+    if (a.row.length) body.contactImpulse(a.row, a.response, -delta);
+  }
+  function project(c) {
+    const [normal, first, second] = c.axes;
+    const speed = relative(normal);
+    if (c.probe && c.gap < 0) {
+      // Curved limb motion can accumulate a small overlap over many
+      // ticks. Correct up to half while compressed. Remove this row's
+      // own impulse when estimating the available closing speed.
+      const closing = normal.total / c.normalGain - speed;
+      c.target = Math.max(0, Math.min(.1, -.5 * c.gap / dt, .65 * closing));
+    }
+    const load = Math.max(0, normal.total + (c.target - speed) * c.normalGain);
+    if (!load && !normal.total) return;
+    update(normal, load);
+    const u = first.total - relative(first) * c.tangentGain;
+    const v = second.total - relative(second) * c.tangentGain;
+    const scale = Math.min(1, c.friction * load / Math.max(1e-15, Math.hypot(u, v)));
+    update(first, u * scale);
+    update(second, v * scale);
+  }
+  function solve() {
+    for (const contact of contacts) project(contact);
+    if (supported) project(ground);
+  }
+  function report(c) {
+    c.normalImpulse = c.axes[0].total;
+    c.impulse.fill(0);
+    for (const a of c.axes) for (let k = 0; k < 3; k++) c.impulse[k] += a.total * a.unit[k];
+  }
+  function finish() {
+    if (supported) report(ground);
+    for (const c of contacts) {
+      report(c);
+      for (let k = 0; k < 3; k++) fromBody[k] += c.impulse[k];
+    }
+    prop.integrate(dt);
+  }
+  function reset() {
+    prop.reset();
+    contacts.length = 0;
+    fromBody.fill(0);
+    fromFloor.fill(0);
+  }
+  return { prop, contacts, fromBody, fromFloor, begin, solve, finish, reset };
+}

@@ -10,6 +10,8 @@ Run `node tools/workbench.mjs` and open `out/navigation.html` for [navigation tr
 
 Run `node tools/workbench.mjs`, open `out/walk.html` and press **K** for [Muscle drive](docs/walking.md#muscle-balance). Tap **W** to walk, **R** to run, **Space** to brake, **U** to relax or **0** to reset. Select any of 32 axes to inspect angles, tension and torque. The same 15 dynamic segments support standing, travel and bracing. [Train stride parameters](docs/stride-training.md) in parallel with `node tools/train-stride.mjs run 3`.
 
+Run `node tools/prop-contact.mjs` to check [two-way contact with a movable sphere](docs/prop-contact.md). Try `--sweep` to compare glancing hits, hand and foot contact, grip loss and falls at two simulation rates.
+
 Run `node tools/train-crossing.mjs` to [train three runners to share a crossing](docs/stride-training.md#learn-when-to-yield) and compare their stops and closest approach.
 
 In the default **Locomotion** controller, hold W to walk, A or D to turn and Q or E to sidestep. Try a sideways push from rest with recovery steps on and off. This path combines 3D mass dynamics, foot placement and leg IK with optional captured upper-body motion.

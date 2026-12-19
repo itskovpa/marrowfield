@@ -6,6 +6,8 @@
 
 ## L002
 
+**Two-way contact · 2026-12-19.** The first tangent plane alone caused an impulse during a 0.1 mm miss between ticks. Sweep the relative centers and evaluate both moment arms at one world point. Account for the floor reactions independently of the exchanged impulse. A rotating hand accumulated 2.55 mm of overlap in one loaded fall. Allowing limited correction during compression reduced that case to 0.89 mm. Even when rates agree on bracing, the torso can land on opposite sides of a secondary contact threshold. Track impulse differences as well as outcomes in the [prop sweep](../docs/prop-contact.md#evidence-and-limits) and check [energy in isolation](../tools/sphere-contact.mjs).
+
 **Stopping sideways · 2026-12-19.** Upright braking could leave too little room for a forward turn. A compressed turn passed at 240 Hz but lost lateral control at 480 Hz. Check the crossing and exit, use paired lateral steps from rest and remeasure before moving forward. Ending the sequence during a trailing swing can tip the trunk. Allow time to transfer load and hold both foot targets at the same final pair. Guard the [timing sweep](../tools/gate-sweep.mjs) and [second interruption](../tools/replanning.mjs) at both rates.
 
 **Decision clock · 2026-12-19.** At 480 Hz, 144 increments fell just below 0.3 s. A strict readiness check delayed an otherwise valid sidestep until the next 10 Hz observation, changing a near pass into a block. Use the same time tolerance at the command boundary as at observation and guard both the start time and [passing outcome](../tools/sidestep.mjs) at 240 and 480 Hz.

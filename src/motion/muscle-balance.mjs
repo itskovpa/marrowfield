@@ -55,7 +55,8 @@ export function muscleBalance(body, hz = 240) {
   if (!Number.isFinite(hz) || hz < 240) throw new RangeError('Balance needs at least 240 Hz');
   const model = articulatedBody(body), muscles = antagonists(model), policy = recruitment(model);
   const dt = 1 / hz, target = model.q.slice();
-  const state = { model, muscles, target, dt, time: 0, strength: 1, friction: .85, gravity: 9.81, disabled: '', bracing: false, fallen: false };
+  const state = { model, muscles, target, dt, time: 0, strength: 1, friction: .85, gravity: 9.81,
+    disabled: '', bracing: false, fallen: false, contacts: null };
   const pushes = [];
   const brace = policy.rest.slice();
   // Once the trunk tips far enough, replace the double-support request
@@ -88,6 +89,7 @@ export function muscleBalance(body, hz = 240) {
     state.bracing = state.fallen = false;
     pushes.length = 0;
     model.reset();
+    state.contacts?.reset();
     muscles.reset();
     target.set(policy.rest);
   }
@@ -109,7 +111,7 @@ export function muscleBalance(body, hz = 240) {
       for (const i of p.site.link.path) model.force[i] += p.fx * J[0][i] + p.fz * J[2][i];
       if (!--p.ticks) pushes.splice(k, 1);
     }
-    model.advance(dt, state.friction);
+    model.advance(dt, state.friction, 0, 24, state.contacts);
     state.time += dt;
     if (model.com.position[1] < .54 * body.scale) state.fallen = true;
   }

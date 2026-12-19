@@ -155,6 +155,25 @@ export function articulatedTree(links, probes) {
   function apply(direction, amount) {
     for (let i = 0; i < n; i++) v[i] += direction[i] * amount;
   }
+  // Contact directions are world vectors at the shared surface point.
+  // The probe center has a different moment arm under tangential load.
+  function contactRow(link, point, unit, row, response) {
+    row.fill(0);
+    row.set(unit);
+    for (const i of link.path) {
+      if (i < 3) continue;
+      const { axis, origin } = axes[i];
+      const x = point[0] - origin[0], y = point[1] - origin[1], z = point[2] - origin[2];
+      row[i] = axis[0] * (y * unit[2] - z * unit[1]) +
+        axis[1] * (z * unit[0] - x * unit[2]) + axis[2] * (x * unit[1] - y * unit[0]);
+    }
+    solve(row, response);
+  }
+  function contactImpulse(row, response, amount) {
+    apply(response, amount);
+    for (let k = 0; k < 3; k++) momentum[k] += row[k] * amount;
+  }
+  const contactBody = { probes, v, contactRow, contactImpulse };
   function push(site, impulse) {
     prepare(0);
     factor(0);
@@ -191,13 +210,14 @@ export function articulatedTree(links, probes) {
       }
     }
   }
-  function advance(dt, friction, floor = 0, iterations = 24) {
+  function advance(dt, friction, floor = 0, iterations = 24, contacts = null) {
     for (let k = 0; k < 3; k++) momentum[k] = com.kg * com.velocity[k] + dt * (force[k] - free[k]);
     momentum[1] -= dt * gravityY * com.kg;
     factor(dt);
     for (const j of joints) force[j.index] -= j.damping * v[j.index];
     solve(force, scratch);
     apply(scratch, dt);
+    contacts?.begin(contactBody, dt, gravityY, floor, friction);
     active.length = stops.length = 0;
     for (const j of joints) {
       const i = j.index, margin = .06 + Math.abs(v[i]) * dt;
@@ -240,7 +260,9 @@ export function articulatedTree(links, probes) {
         u[0] = x * gain;
         u[2] = z * gain;
       }
+      contacts?.solve();
     }
+    contacts?.finish();
     for (let k = 0; k < 3; k++) previousCenter[k] = com.position[k];
     for (let i = 6; i < n; i++) q[i] += dt * v[i];
     const spin = [v[3], v[4], v[5]], angle = Math.hypot(...spin) * dt;
