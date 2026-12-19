@@ -27,12 +27,12 @@ export function sphereContacts(prop, friction = .5) {
   const fromBody = vec(), fromFloor = ground.impulse;
   let body, dt, supported;
 
-  function prepare(c, probe, gap, mu, x, y, z, travel = gap) {
+  function prepare(c, probe, gap, mu, x, y, z) {
     c.probe = probe;
     c.gap = gap;
     c.friction = mu;
     // Allow travel up to contact this tick. No prescribed impact bounce.
-    c.target = -Math.max(0, travel) / dt;
+    c.target = -Math.max(0, gap) / dt;
     const [normal, first, second] = c.axes;
     const n = normal.unit, t = first.unit;
     n[0] = x; n[1] = y; n[2] = z;
@@ -80,25 +80,29 @@ export function sphereContacts(prop, friction = .5) {
       const i = contacts.length;
       if (pool[i]?.axes[0].row.length !== body.v.length) pool[i] = constraint(body.v.length);
       const c = pool[i];
-      // The initial tangent plane alone can catch a passing sphere
-      // that never touches. Sweep the relative centers to first contact,
-      // or to closest approach for a miss, and use that separating plane.
-      let nx = dx, ny = dy, nz = dz, length = distance;
-      if (gap > 0 && closing > 0) {
-        const speed2 = vx * vx + vy * vy + vz * vz, b = closing * distance;
-        const d = gap * (distance + reach), discriminant = b * b - speed2 * d;
-        const t = Math.min(dt, discriminant >= 0 ? d / (b + Math.sqrt(discriminant)) : b / speed2);
-        nx += t * vx; ny += t * vy; nz += t * vz;
-        length = Math.hypot(nx, ny, nz);
-      }
-      const travel = (dx * nx + dy * ny + dz * nz) / length - reach;
-      prepare(c, p, gap, friction, nx / length, ny / length, nz / length, travel);
+      prepare(c, p, gap, friction, dx / distance, dy / distance, dz / distance);
       contacts.push(c);
     }
   }
 
   function relative(a) {
     return dot(a.unit, velocity) + dot(a.lever, spin) - dot(a.row, body.v);
+  }
+  // Keep the normal on the current line of centers. A predicted normal
+  // applied at today's centers gives a spinning probe a fictitious
+  // closing speed and even a frictionless impact a torque.
+  function sweptTarget(c, speed) {
+    const { gap, probe } = c, r = radius + probe.radius, distance = r + gap;
+    const dx = velocity[0] - dot(probe.J[0], body.v), dy = velocity[1] - dot(probe.J[1], body.v);
+    const dz = velocity[2] - dot(probe.J[2], body.v);
+    const lateral2 = dt * dt * Math.max(0, dx * dx + dy * dy + dz * dz - speed * speed);
+    // Maximize (sqrt(r² - (t * lateralSpeed)²) - distance) / t
+    // over the tick. The tightest bound occurs at tangency or at dt.
+    const tangent2 = gap * (distance + r);
+    if (lateral2 * distance * distance >= r * r * tangent2) {
+      return -Math.sqrt(lateral2 * tangent2) / (r * dt);
+    }
+    return -(gap + lateral2 / (r + Math.sqrt(r * r - lateral2))) / dt;
   }
   function update(a, total) {
     const delta = total - a.total;
@@ -113,7 +117,9 @@ export function sphereContacts(prop, friction = .5) {
   function project(c) {
     const [normal, first, second] = c.axes;
     const speed = relative(normal);
-    if (c.probe && c.gap < 0) {
+    if (c.probe && c.gap > 0) {
+      c.target = sweptTarget(c, speed);
+    } else if (c.probe && c.gap < 0) {
       // Curved limb motion can accumulate a small overlap over many
       // ticks. Correct up to half while compressed. Remove this row's
       // own impulse when estimating the available closing speed.

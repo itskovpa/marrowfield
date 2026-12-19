@@ -136,20 +136,25 @@ function stress(kind, x, kg, grip, hz) {
     velocity: [0, 0, travel ? 0 : kind === 'arm' ? -5 : -7] });
   const field = s.contacts = sphereContacts(prop, .55);
   const seconds = kind === 'walk' ? 3.3 : kind === 'run' ? 2.5 : 1;
-  let overlap = 0, touched = false;
-  const net = [0, 0, 0];
+  let overlap = 0, first = -1;
+  const net = [0, 0, 0], onset = [0, 0, 0];
   for (let i = 0; i < seconds * hz; i++) {
     if (!travel || i > (kind === 'walk' ? 2.4 : 1.65) * hz) s.friction = grip;
     overlap = Math.max(overlap, auditedStep(s));
-    if (magnitude(field.fromBody) > 1e-8) touched = true;
-    for (let k = 0; k < 3; k++) net[k] += field.fromBody[k];
+    if (first < 0 && magnitude(field.fromBody) > 1e-8) first = i;
+    for (let k = 0; k < 3; k++) {
+      net[k] += field.fromBody[k];
+      // Compare equal durations from first touch, including any
+      // split impulse at the end of the first solver tick.
+      if (first >= 0 && i - first < hz / 20) onset[k] += field.fromBody[k];
+    }
   }
-  return { overlap, touched, net, braced: s.bracing };
+  return { overlap, touched: first >= 0, onset, net, braced: s.bracing };
 }
 if (process.argv.includes('--sweep')) {
   for (const kind of ['chest', 'arm', 'foot', 'walk', 'run']) {
     const offsets = kind === 'chest' ? [0, .12, .19, .25, .32, .4] : [0, .05, .1, .15, .2, .26];
-    let pairs = 0, overlap = 0, braced = 0, hits = 0, worst = 0;
+    let pairs = 0, overlap = 0, braced = 0, hits = 0, early = 0, worst = 0;
     for (const x of offsets) for (const kg of [.2, .7, 3, 12]) for (const grip of [0, .85]) {
       const a = stress(kind, x, kg, grip, 240), b = stress(kind, x, kg, grip, 480);
       assert.equal(a.touched, b.touched);
@@ -157,10 +162,11 @@ if (process.argv.includes('--sweep')) {
       pairs++;
       if (a.braced) braced++;
       if (a.touched) hits++;
+      early = Math.max(early, magnitude(a.onset.map((v, k) => v - b.onset[k])));
       worst = Math.max(worst, magnitude(a.net.map((v, k) => v - b.net[k])));
       overlap = Math.max(overlap, a.overlap, b.overlap);
     }
     console.log(kind, pairs, 'pairs,', hits, 'hits,', braced, 'braced, max overlap', (1000 * overlap).toFixed(3),
-      'mm, largest difference in net impulse including falls', worst.toFixed(3), 'N·s');
+      'mm, largest impulse difference over first 50 ms', early.toFixed(3), 'N·s, including falls', worst.toFixed(3), 'N·s');
   }
 }

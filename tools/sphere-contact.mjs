@@ -71,6 +71,41 @@ function collision(hz, mu, sideways, vertical) {
   near(Math.hypot(...field.fromBody), 0);
 }
 
+// Compare the contact decision to the distance from the origin to
+// the free relative center path. Spin cannot affect this distance.
+function sweptPairs(hz) {
+  let seed = 104209, hits = 0;
+  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+  const vector = scale => Array.from({ length: 3 }, () => scale * (2 * random() - 1));
+  for (let i = 0; i < 5000; i++) {
+    const n = vector(1), scale = (.35 + .04 * random()) / Math.hypot(...n);
+    const p = n.map(x => x * scale), v = vector(13), spin = vector(50), mu = i % 2 ? 1.3 * random() : 0;
+    const scene = pair(p, v, mu, spin), { tree, prop, field } = scene;
+    tree.v.set(vector(3));
+    const w = vector(20);
+    tree.v.set(w, 3);
+    tree.locate();
+    const u = v.map((x, k) => x - tree.com.velocity[k]);
+    const closest = -p.reduce((sum, x, k) => sum + x * u[k], 0) / square(u);
+    const t = Math.max(0, Math.min(1 / hz, closest));
+    const hit = Math.hypot(...p.map((x, k) => x + t * u[k])) < .35;
+    isolated(scene, hz);
+    assert.equal(Math.hypot(...field.fromBody) > 1e-8, hit, hz + ' Hz, sweep ' + i);
+    assert(Math.hypot(...prop.position.map((x, k) => x - tree.com.position[k])) >= .35 - 1e-9);
+    if (hit) hits++;
+    if (!mu) for (let k = 0; k < 3; k++) {
+      near(tree.v[k + 3], w[k]);
+      near(prop.spin[k], spin[k]);
+    }
+    for (const { impulse, normal, normalImpulse } of field.contacts) {
+      const tangent = impulse.map((x, k) => x - normalImpulse * normal[k]);
+      assert(normalImpulse >= 0 && Math.hypot(...tangent) <= mu * normalImpulse + 1e-9);
+    }
+  }
+  assert(hits > 0 && hits < 5000);
+  console.log(hz, 'Hz sweeping spinning pairs,', hits, 'hits and', 5000 - hits, 'misses');
+}
+
 function rolling(hz, grip) {
   const { tree, prop, field } = pair([2, .1, 0], [3, 0, 0], .6);
   // Keep the link far above the support plane.
@@ -116,6 +151,7 @@ for (const hz of [240, 480]) {
   near(Math.hypot(...compressed.field.fromBody), 0);
   rolling(hz, .5);
   rolling(hz, 0);
+  sweptPairs(hz);
 }
 assert.throws(() => solidSphere({ kg: 0, radius: .1, position: [1, 2, 3] }), RangeError);
 assert.throws(() => pair([Infinity, 0, 0], [0, 0, 0], .2), RangeError);
