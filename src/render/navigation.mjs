@@ -44,11 +44,11 @@ export function navigationView(canvas, rig) {
     previousGate = gate;
     if (gate) pathEnd = gate.z + 3;
   }
-  function reset(seed, gait, kind, policy) {
+  function reset(seed, gait, kind, policy, reference) {
     manual = kind === 'manual';
     scene = manual ? changingGate('switch', 1, gait, Infinity) :
       ['redirect', 'cross', 'close', 'late'].includes(kind) ? changingGate(kind, 1, gait) : corridor(seed, gait, kind);
-    agent = navigator(rig.body, scene.world, scene.lane, policy);
+    agent = navigator(rig.body, scene.world, { ...scene.lane, reference }, policy);
     frame = 0;
     logged = events.length = 0;
     previousGate = undefined;

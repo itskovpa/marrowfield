@@ -40,7 +40,8 @@ function redraw() {
 function start() {
   const route = el('scene').value, policy = input[el('policy').value];
   el('source').textContent = policy.offset.toFixed(2) + ' m offset · ' + policy.span.toFixed(2) + ' m approach';
-  agent = view.reset(Number(route) || 901, gait, Number(route) ? 'detour' : route, policy);
+  const reference = el('style').value === 'match' ? input.cycle : undefined;
+  agent = view.reset(Number(route) || 901, gait, Number(route) ? 'detour' : route, policy, reference);
   logged = 0;
   el('switch').hidden = route !== 'manual';
   el('routeHint').textContent = ({
@@ -67,7 +68,7 @@ function update(now) {
   requestAnimationFrame(update);
 }
 for (const id of ['walk', 'run']) el(id).onclick = () => { gait = id; start(); };
-el('policy').onchange = el('scene').onchange = el('reset').onclick = start;
+el('style').onchange = el('policy').onchange = el('scene').onchange = el('reset').onclick = start;
 el('camera').onclick = () => { top = !top; redraw(); };
 el('switch').onclick = () => {
   if (view.switchSide()) {

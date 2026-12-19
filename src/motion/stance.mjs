@@ -3,7 +3,7 @@ import { transform } from '../geometry/frame.mjs';
 import { contactHull } from '../physics/support.mjs';
 import { treeMomentum } from '../physics/segments.mjs';
 import { muscleBalance } from './muscle-balance.mjs';
-import { muscleGait, strideProfiles } from './muscle-gait.mjs';
+import { muscleGait, referenceProfile, strideProfiles } from './muscle-gait.mjs';
 import { disturbanceSequence } from './disturbance.mjs';
 
 // Lab tasks and readouts are separate from the force controller.
@@ -126,7 +126,7 @@ export function stance(rig, hz) {
   function advance() {
     if (!state.fallen) sequence?.(dt);
     if (next && !state.travel?.active && !state.bracing && state.time >= ready) {
-      state.travel = muscleGait(state, next.gait, next.speed);
+      state.travel = muscleGait(state, next.gait, next.speed, referenceProfile(next.gait, next.speed, state.reference));
       next = loaded = null;
     }
     bend += Math.max(-.4 * dt, Math.min(.4 * dt, (state.crouch ? .4 : 0) - bend));

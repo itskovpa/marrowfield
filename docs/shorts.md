@@ -164,6 +164,8 @@ Cut 42 compares [the same crossing](shared.md#offline-3d-lab) with peer observat
 
 Cut 43 replays [Detour C](shared.md#reserve-a-detour) twice. Default braking begins at 7.1 s and Reserve detours requests a stop at 5.5 s. The simulation timestamps show the cuts between approach, return and arrival. The overlap limit uses center distance and body probes. The gate is a clearance query. Run `node tools/shorts.mjs detour --preview` and omit the flag for `out/clips/43-detour.mp4`.
 
+Cut 44 compares the original and revised muscle walk at the same target speed. The next shots show the revised gait, a half-speed run and a fall after drive release. Foot load sums the simulated sole forces. Run `node tools/shorts.mjs reference --preview` and omit the flag for `out/clips/44-reference.mp4`.
+
 ## Next milestone
 
 1. Save a reproducible baseline and note the revision, recipe, units and camera. Decide on a single change that can be seen in a short comparison.

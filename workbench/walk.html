@@ -114,6 +114,9 @@ BALANCE_STYLES
     </section>
     <section data-group="motion" class="muscle-only">
       <h2>Muscle-driven travel</h2>
+      <label for="style">Stride reference</label>
+      <select id="style"><option value="match">Match locomotion</option><option value="basic">Original muscle gait</option></select>
+      <p id="styleHint"></p>
       <div class="pair"><button id="strideWalk" aria-pressed="false">Walk · W</button><button id="strideRun" aria-pressed="false">Run · R</button></div>
       <button id="brake">Stop · Space</button>
       <label>Walk target <output id="muscleWalkValue"></output><input id="muscleWalk" type="range" min=".25" max="1.25" step=".05" value=".8"></label>

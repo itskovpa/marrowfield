@@ -33,9 +33,14 @@ export function strideForces(model) {
   const rows = Array.from({ length: n }, () => new Float64Array(n + 1));
   const angles = feet.map(() => Array.from({ length: 3 }, () => new Float64Array(q.length)));
   const rhs = q.slice();
+  const [pitch, roll, spine] = model.byName.chest.joints;
+  let counter = 0;
   function equation(row, coeff, target) {
     for (let j = 0; j < q.length; j++) target -= coeff[j] * acc[j];
     for (let j = 0; j < n; j++) row[j] = coeff[unknown[j]];
+    // Chest yaw is relative to the pelvis. Substitute its counter-rotation
+    // into the pelvis yaw column while that acceleration is still unknown.
+    if (counter) row[2] -= counter * coeff[spine.index];
     row[n] = target;
   }
   function footTask(i, goal) {
@@ -73,13 +78,20 @@ export function strideForces(model) {
     equation(rows[start + 5], axes[2], 625 * frame[1] - 50 * wz - bz);
   }
   return function plan(task, target) {
+    const { tracking } = task;
+    counter = tracking && tracking.override !== spine ? task.yawCompensation : 0;
     acc.fill(0);
     acc[3] = -324 * r[9] - 36 * v[3];
     acc[5] = 324 * r[1] - 36 * v[5];
     for (const { index: i } of joints) {
       acc[i] = 196 * (target[i] - q[i]) - 28 * v[i];
+      if (tracking) acc[i] += tracking.acceleration[i] + 28 * tracking.velocity[i];
     }
     for (const i of unknown) acc[i] = 0;
+    if (tracking) {
+      if (tracking.override !== pitch) acc[pitch.index] -= acc[3];
+      if (tracking.override !== roll) acc[roll.index] -= acc[5];
+    }
     for (let i = 0; i < 2; i++) footTask(i, task.feet[i]);
     let x = 0, z = 0;
     for (let i = 0; i < 2; i++) {
@@ -97,11 +109,13 @@ export function strideForces(model) {
     }
     const ay = task.ay + 280 * (task.y - com.position[1]) + 32 * (task.vy - com.velocity[1]);
     equation(rows[3], mass[1], free[1] + com.kg * Math.max(0, task.gravity + ay));
-    const turn = bounded(-60 * r[2] - 8 * v[4], -17, 17);
+    const turn = tracking ? bounded(-task.yawStiffness * r[2] - task.yawDamping * v[4], -22, 22) :
+      bounded(-60 * r[2] - 8 * v[4], -17, 17);
     for (let j = 0; j < q.length; j++) rhs[j] = mass[4][j] - (cz - q[2]) * mass[0][j] + (cx - q[0]) * mass[2][j];
     equation(rows[2], rhs, free[4] - (cz - q[2]) * free[0] + (cx - q[0]) * free[2] + turn);
     if (solve(rows)) {
       for (let j = 0; j < n; j++) acc[unknown[j]] = bounded(rows[j][n], -450, 450);
+      if (counter) acc[spine.index] -= counter * acc[4];
     }
     for (let i = 0; i < q.length; i++) {
       let value = -free[i];

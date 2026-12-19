@@ -7,7 +7,8 @@ import { sharedReplay } from '../src/training/shared-replay.mjs';
 import { junctionView, routeColors } from '../src/render/junction.mjs';
 
 const el = id => document.getElementById(id);
-const canvas = el('stage'), body = buildBody(JSON.parse(el('input').textContent));
+const input = JSON.parse(el('input').textContent);
+const canvas = el('stage'), body = buildBody(input.body);
 const view = junctionView(canvas, buildRig(body));
 const hints = {
   crossing: 'Watch East brake for North. Turn observation off to repeat the approach.',
@@ -19,14 +20,14 @@ const hints = {
   convoy: 'Both walkers take the same gap. The rear goal leaves less room to turn back.',
   short: 'The rear goal is too close to the gate. Expect a wait and a timeout.',
   sealed: 'The north gate stays shut. Watch East continue.',
-  exchange: 'A moving foot can send the ball back. Both players use ordinary walking commands.',
+  exchange: 'Both walkers use the training baseline for this two-touch contact test.',
   recovered: 'Seed 2412527122. Compare the default overlap with the generation 4 checkpoint from seed 7321.',
   loss: 'Seed 4250850658. Both rules finish. Check the closest gap against the 0.90 m target.',
   overlap: 'Seed 3231199606. Finish with Default, then try Reserve detours. Compare when East brakes.',
 };
 const replays = { recovered: 2412527122, loss: 4250850658, overlap: 3231199606 };
 const previous = new Map();
-let record, index, mode, last, carry, checkpoint, logSize;
+let record, index, mode, last, carry, checkpoint, logSize, preferredStyle = el('style').value;
 let observe = true, overview = false, yaw, drag;
 const current = () => record.frames[index];
 const done = () => current().status !== 'moving';
@@ -62,7 +63,7 @@ function display() {
     const rule = !observe ? 'Blind' : el('policy').value === 'local' ?
       'Seed ' + checkpoint.seed + ' · gen ' + checkpoint.generation : el('policy').selectedOptions[0].textContent;
     const yielded = record.log.find(e => e.type === 'yield');
-    previous.set(el('scene').value, [rule, record.hz + ' Hz', title, seconds(f.time), el('closest').textContent,
+    previous.set(el('scene').value, [rule, el('style').selectedOptions[0].textContent, record.hz + ' Hz', title, seconds(f.time), el('closest').textContent,
       yielded ? yielded.id + ' yielded first' : 'no yield'].join(' · '));
   }
   el('time').textContent = seconds(f.time);
@@ -102,6 +103,14 @@ function start() {
   el('compare').hidden = !previous.has(kind);
   el('compare').lastElementChild.textContent = previous.get(kind) ?? '';
   const rule = el('policy').value;
+  // Keep the calibrated two-touch foot path for the ball benchmark.
+  const style = el('style');
+  if (!style.disabled) preferredStyle = style.value;
+  style.disabled = !!scene.ball;
+  style.value = scene.ball ? 'basic' : preferredStyle;
+  if (el('style').value === 'match') {
+    for (const route of scene.routes) route.reference = input.cycle;
+  }
   const traffic = rule === 'guard' ? guardedTraffic : rule === 'local' ? checkpoint.policy : undefined;
   record = sharedReplay(body, scene, { hz: Number(el('hz').value), seconds: kind === 'sealed' ? 15 : 30,
     traffic, decide: observe ? undefined : () => null });
@@ -157,7 +166,7 @@ function update(now) {
   last = now;
   requestAnimationFrame(update);
 }
-el('scene').onchange = el('hz').onchange = el('policy').onchange = el('reset').onclick = start;
+el('style').onchange = el('scene').onchange = el('hz').onchange = el('policy').onchange = el('reset').onclick = start;
 el('observe').onclick = () => { observe = !observe; start(); };
 el('timeline').oninput = e => seek(Number(e.target.value));
 el('play').onclick = () => {

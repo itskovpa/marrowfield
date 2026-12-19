@@ -2,6 +2,28 @@
 
 Use the [walking lab](walking.md#muscle-balance) for manual experiments. All training and tests also run headlessly with Node from the repository root.
 
+## Matching the earlier movement
+
+The walking lab defaults to **Match locomotion**. [The same pose function](../src/motion/stride-pose.mjs) supplies the earlier Locomotion controller and the muscle controller. Walking uses CMU 02_01 when available locally and a procedural cycle otherwise. Running uses the earlier approximation informed by CMU 02_03. Neither provides measured muscle excitations.
+
+At the start of travel, [the reference](../src/motion/stride-reference.mjs) samples 32 phases. It keeps the mean and first two harmonics of chest, neck, shoulder, elbow, forearm and wrist angles. Their derivatives guide muscle recruitment through acceleration, steady travel and braking. The chest counters measured pelvis rotation. The support solve includes their coupled yaw acceleration. The legs follow revised step timing, clearance and foot roll. The renderer reads the same simulated segments used for momentum and collisions.
+
+Run `node tools/stride-reference.mjs` to compare both muscle gaits with the earlier movement at equal target speeds. It aligns measured ankle crossings and averages complete strides at 48 phases. The table gives RMS errors at 240 Hz with the local CMU walk. Step duration is an absolute difference. Fore-aft separation is the left joint position minus the right along +Z.
+
+| Metric | Walk 0.8 m/s, original → matched | Run 1.65 m/s, original → matched |
+| --- | ---: | ---: |
+| Step duration (ms) | 214 → 99 | 118 → 108 |
+| Wrist separation (mm) | 85 → 15 | 261 → 185 |
+| Ankle separation (mm) | 75 → 49 | 81 → 85 |
+| Chest pitch (°) | 1.62 → 0.71 | 10.38 → 1.71 |
+| Head yaw (°) | 5.46 → 0.90 | 6.33 → 1.83 |
+| Head pitch (°) | 10.98 → 0.75 | 0.60 → 0.85 |
+| Knee pitch difference (°) | 18.47 → 15.36 | 41.03 → 37.77 |
+
+These are comparisons with the earlier lab. Human fidelity remains unvalidated. Running still has short steps, limited knee flexion and substantial wrist error. The test also checks 480 Hz, forward momentum, flight, upright braking, loss of traction and release of muscle drive.
+
+For headless use, set `actor.reference` before travel. Use the local cycle returned by `walkCycle`, `null` for procedural tracking or `undefined` for the training baseline. The navigation and junction labs use separate timing for short routes and braking. Choose **Training baseline** to reproduce the training checks. Sidesteps, the two-touch ball benchmark and the passing lab retain their calibrated muscle tasks.
+
 ## What changes during learning
 
 The controller has an explicit step schedule. A seeded population search varies step period, support transfer, height, swing clearance, vertical oscillation, timing, stance width, feedback gain, foot roll and arm swing. The search starts from the checked-in profiles. Speed is the requested task. The run profile combines selected search parameters with a manually set elbow bend. There is no motion clip or neural policy in this path.

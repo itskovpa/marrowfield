@@ -1,5 +1,5 @@
 import { muscleBalance } from '../motion/muscle-balance.mjs';
-import { muscleGait, muscleSidestep } from '../motion/muscle-gait.mjs';
+import { muscleGait, muscleSidestep, referenceProfile, strideProfiles } from '../motion/muscle-gait.mjs';
 
 // Screen candidate starts against a host snapshot. The tick checks below
 // still decide whether the actual moving feet have support and clearance.
@@ -20,7 +20,7 @@ export function clearLane(body, world, { x, y, z, yaw = 0, distance }) {
 // query and a support height in metres. Only read the host, never steer
 // its actors. An obstruction ends the trial before scoring the finish.
 export function courseRunner(body, world, {
-  x, y, z, yaw = 0, distance, brakeM, gait = 'walk', hz = 240,
+  x, y, z, yaw = 0, distance, brakeM, gait = 'walk', hz = 240, reference,
 }) {
   if (![x, y, z, yaw, distance, brakeM].every(Number.isFinite) || !(distance > brakeM && brakeM >= 0)) {
     throw new RangeError('Invalid lane or braking distance');
@@ -73,7 +73,10 @@ export function courseRunner(body, world, {
       quiet = 0;
       pausing = false;
     }
-    if (release && !state.travel && state.time >= .5) state.travel = muscleGait(state, motion);
+    if (release && !state.travel && state.time >= .5) {
+      const speed = strideProfiles[motion].speed;
+      state.travel = muscleGait(state, motion, speed, referenceProfile(motion, speed, reference, true));
+    }
     if (state.travel?.active && !state.travel.braking && result.remaining <= brake) state.travel.stop(result.remaining);
   }
   function measure() {

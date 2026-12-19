@@ -13,9 +13,10 @@ const template = (await read('workbench/index.html'))
   .replace('WORKBENCH_MODULES', JSON.stringify({ imports }));
 await mkdir(new URL('out/', root), { recursive: true });
 const { body } = JSON.parse(await read('examples/lift.json'));
+const cycle = await walkCycle(body);
 const junction = (await read('workbench/junction.html'))
   .replace('WORKBENCH_MODULES', JSON.stringify(await importMap('workbench/junction.mjs')))
-  .replace('JUNCTION_INPUT', JSON.stringify(body));
+  .replace('JUNCTION_INPUT', JSON.stringify({ body, cycle }));
 await writeFile(new URL('out/junction.html', root), junction);
 console.log('out/junction.html');
 const pass = (await read('workbench/pass.html'))
@@ -25,10 +26,9 @@ await writeFile(new URL('out/pass.html', root), pass);
 console.log('out/pass.html');
 const navigation = (await read('workbench/navigation.html'))
   .replace('WORKBENCH_MODULES', JSON.stringify(await importMap('workbench/navigation.mjs')))
-  .replace('NAV_INPUT', JSON.stringify({ body, trained: trainedBypass, initial: initialBypass }));
+  .replace('NAV_INPUT', JSON.stringify({ body, cycle, trained: trainedBypass, initial: initialBypass }));
 await writeFile(new URL('out/navigation.html', root), navigation);
 console.log('out/navigation.html');
-const cycle = await walkCycle(body);
 const clips = await floorClips(body);
 const walk = (await read('workbench/walk.html'))
   .replace('WORKBENCH_STYLES', await read('workbench/style.css'))

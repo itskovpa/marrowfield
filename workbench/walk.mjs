@@ -92,6 +92,16 @@ function controller(next) {
 }
 element('muscle').onclick = () => controller(muscle);
 element('gait').onclick = () => controller(gait);
+function selectReference() {
+  const match = element('style').value === 'match';
+  muscle.reference = match ? input.cycle : undefined;
+  element('styleHint').textContent = match ?
+    (input.cycle ? 'CMU 02_01 walk' : 'Procedural walk') + ' and locomotion run guide muscle effort. U releases drive.' :
+    'Original foot timing and arm swing. U releases drive.';
+  element('repeat').disabled = true;
+  if (muscle.request) muscle.travelTo(muscle.request.gait, muscle.request.speed);
+}
+element('style').onchange = selectReference;
 for (const name of ['Walk', 'Run']) {
   const speed = element('muscle' + name), gaitName = name.toLowerCase();
   element('stride' + name).onclick = () => {
@@ -498,4 +508,6 @@ function animate(now) {
   dirty = false;
   requestAnimationFrame(animate);
 }
+selectReference();
+controller(muscle);
 requestAnimationFrame(animate);

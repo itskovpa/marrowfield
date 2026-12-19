@@ -86,7 +86,7 @@ export function articulatedBody(body) {
     tree.locate();
   }
   reset();
-  return { ...tree, reset, byName, feet };
+  return { ...tree, reset, byName, feet, body };
 }
 
 // Render exactly the solved rigid segments. The smaller bones inherit

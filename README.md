@@ -10,7 +10,7 @@ Run `node tools/workbench.mjs` and open `out/junction.html` for the [shared moti
 
 Run `node tools/workbench.mjs` and open `out/navigation.html` for [navigation trials](docs/stride-training.md#train-a-detour). Switch between the starting and trained controllers on the same barrier. Try a temporary closure, then a permanent one. Run `node tools/train-navigation.mjs 2 311` to train locally and load the saved checkpoint in the replay.
 
-Run `node tools/workbench.mjs`, open `out/walk.html` and press **K** for [Muscle drive](docs/walking.md#muscle-balance). Tap **W** to walk, **R** to run, **Space** to brake, **U** to relax or **0** to reset. Select any of 32 axes to inspect angles, tension and torque. The same 15 dynamic segments support standing, travel and bracing. [Train stride parameters](docs/stride-training.md) in parallel with `node tools/train-stride.mjs run 3`.
+Run `node tools/workbench.mjs` and open `out/walk.html` for [Muscle drive](docs/walking.md#muscle-balance). It starts with [Match locomotion](docs/stride-training.md#matching-the-earlier-movement). Press **K** to switch controllers. Tap **W** to walk, **R** to run, **Space** to brake, **U** to relax or **0** to reset. Select any of 32 axes to inspect angles, tension and torque. The same 15 dynamic segments support standing, travel and bracing. [Train stride parameters](docs/stride-training.md) in parallel with `node tools/train-stride.mjs run 3`.
 
 Run `node tools/prop-contact.mjs` to check [two-way contact with a movable sphere](docs/prop-contact.md). Try `--sweep` to compare glancing hits, hand and foot contact, grip loss and falls at two simulation rates.
 

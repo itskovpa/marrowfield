@@ -1,5 +1,6 @@
 import { bounded } from '../physics/centroid.mjs';
 import { strideForces } from './stride-forces.mjs';
+import { strideReference } from './stride-reference.mjs';
 
 const unit = value => bounded(value, 0, 1);
 const blend = t => t ** 3 * (10 + t * (6 * t - 15));
@@ -12,6 +13,28 @@ export const strideProfiles = {
   run: { speed: 1.65, period: .2654407, transfer: -.1345224, height: .8668898, lift: .086642, amp: .0171211,
     lead: .0138475, wait: .0953086, width: .0585629, gain: 3.7403985, roll: .0455336, arms: .3835952, flex: 1 },
 };
+
+// Undefined preserves the calibrated task. Null uses the procedural
+// locomotion reference when the optional CMU walk is not available.
+export function referenceProfile(gait, speed, reference, routed = false) {
+  const base = strideProfiles[gait];
+  if (reference === undefined) return base;
+  if (gait === 'run' && routed) return { ...base, reference, period: .29, roll: .25, lift: .1,
+    yawCompensation: .75, yawStiffness: 50, yawDamping: 13, phase: .4, twist: .75, swing: .85, wait: .095 };
+  if (gait === 'run') {
+    const jog = unit((1.5 - speed) / .15), fast = unit((speed - 1.65) / .15);
+    const adjust = Math.max(jog, fast);
+    return { ...base, reference, period: .275 + .015 * jog, roll: .2, lift: .093,
+      yawCompensation: .55 - .13 * jog, yawStiffness: 55, yawDamping: 18 - 6 * jog, phase: .35, armDelay: .39 * (1 - adjust),
+      twist: .75 - .1 * adjust, swing: .72 + .08 * adjust, wait: .08 + .015 * adjust, height: .86 };
+  }
+  if (routed) return { ...base, reference, yawCompensation: .25, yawStiffness: 60, yawDamping: 8, phase: .06 };
+  const period = bounded(.58 - .36 * (speed - .8), .42, .65);
+  const fast = unit((speed - .8) / .2);
+  return { ...base, reference, period, yawCompensation: .9 - .65 * fast, yawStiffness: 140 - 80 * fast, yawDamping: 21 - 13 * fast,
+    phase: .06, swing: 1 - .5 * unit((speed - .86) / .32), width: .052, amp: .017, lead: period / 2 - .01,
+    roll: .67 - .46 * fast, rollDuration: .51 + .28 * fast, lift: .13 - .06 * fast, transfer: .08 };
+}
 
 // Start in quiet stance. The outside foot leads and the trailing foot
 // closes the gap before the next pair of steps. Positive is local +X.
@@ -43,6 +66,7 @@ function steps(state, gait, speed, profile, shift) {
   const centerX = (base[0] + feet[1].p[0]) / 2;
   base[0] -= centerX;
   const task = { ...profile, feet, dt, gait, active: true, speed, plan, stop, forward, braking: !!shift, sideStepM: shift };
+  if (profile.reference !== undefined) task.tracking = strideReference(model, task, profile.reference);
   const pairs = Math.ceil(Math.abs(shift) / (Math.abs(shift) > .6 ? .245 : .19));
   const mirrored = shift > 0 || (!shift && profile.firstSwing === 'left');
   const support = n => mirrored ? 1 - n % 2 : n % 2;
@@ -135,7 +159,7 @@ function steps(state, gait, speed, profile, shift) {
       foot.pitch = foot.omega = foot.alpha = 0;
       if (u > 0 && u < 1) {
         const roll = task.roll;
-        const w = Math.PI / (S * .79);
+        const w = Math.PI / (S * (task.rollDuration ?? .79));
         const angle = Math.min(Math.PI, w * u * S);
         foot.pitch = roll * Math.sin(angle) ** 2;
         foot.omega = w * roll * Math.sin(2 * angle);
@@ -153,12 +177,15 @@ function steps(state, gait, speed, profile, shift) {
     task.x = preview(t, 0);
     task.z = preview(t, 2);
     targets.set(target);
-    const flex = (task.flex ?? 0) * blend(unit(t / T)) * effort;
-    for (let i = 0; i < 2; i++) {
-      targets[elbows[i]] -= flex;
-      targets[arms[i]] += .14 * flex;
-      const direction = (i ? -1 : 1) * (mirrored && !shift ? -1 : 1);
-      targets[arms[i]] += direction * Math.cos(Math.PI * (t + .08) / T) * task.arms * task.speed * unit(t / T) * effort;
+    if (task.tracking) task.tracking.apply(targets, t, last, mirrored, state.goal);
+    else {
+      const flex = (task.flex ?? 0) * blend(unit(t / T)) * effort;
+      for (let i = 0; i < 2; i++) {
+        targets[elbows[i]] -= flex;
+        targets[arms[i]] += .14 * flex;
+        const direction = (i ? -1 : 1) * (mirrored && !shift ? -1 : 1);
+        targets[arms[i]] += direction * Math.cos(Math.PI * (t + .08) / T) * task.arms * task.speed * unit(t / T) * effort;
+      }
     }
     task.gravity = state.gravity;
     task.y = home + (task.height - home) * blend(unit((t + time0) / .65));
