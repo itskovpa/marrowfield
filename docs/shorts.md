@@ -160,6 +160,8 @@ Cut 40 compares the same target with an ordinary straight approach and an [aimed
 
 Cut 41 follows [two walkers and one ball](shared.md#two-walkers-and-one-ball) at 240 Hz. Both close-ups replay the same exchange at 0.15×. The mint and orange lines trace the measured ball center projected onto the floor before and after the second strike. The final wide shot runs at 0.85×. The targets are ordinary walking destinations. The selected starting layout causes the two contacts. Run `node tools/shorts.mjs exchange --preview` and omit the flag for `out/clips/41-exchange.mp4`.
 
+Cut 42 compares [the same crossing](shared.md#offline-3d-lab) with peer observation disabled and enabled. The first run ends on the overlap check. The second shows braking, waiting and resuming, then cuts forward to arrival. The clock reports simulation time. The distance is the smallest horizontal center separation so far. Run `node tools/shorts.mjs junction --preview` and omit the flag for `out/clips/42-junction.mp4`.
+
 ## Next milestone
 
 1. Save a reproducible baseline and note the revision, recipe, units and camera. Decide on a single change that can be seen in a short comparison.

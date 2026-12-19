@@ -16,6 +16,35 @@ console.log(trial.result, trial.events);
 
 Pass a body from `buildBody`. Each route has a unique string `id`, a priority (lower goes first, ties by ID), starting center `x, z`, floor height `y`, yaw in radians from +Z toward +X, travel distance in metres and a gait. All actors share one level. The [fixture](../src/training/junction.mjs) can close the north approach temporarily (`gate: 'temporary'`), indefinitely (`'sealed'`) or leave space to pass (`north: 7, gate: 'detour'`).
 
+## Offline 3D lab
+
+Build with `node tools/workbench.mjs` and open `out/junction.html` directly in a modern browser. This file includes the body recipe, simulation and software renderer. No server, host map or checkpoint is required.
+
+Run `node tools/junction-check.mjs` after the build for an optional browser check. It uses [the clip renderer's Playwright and Chrome setup](shorts.md#reproduce-locally) without FFmpeg. It verifies repeatable pixels after a backward and forward step, event seeking, camera changes, the blind failure, a ball exchange and viewport bounds after scrolling down to the last event.
+
+| Action | Key or control |
+| --- | --- |
+| Walk or run across the junction, add a third walker, mix speeds | **1** through **4** |
+| Temporary gate, detour, two tests of a shared lane, ball exchange | **5** through **9** |
+| Permanent closure or three evaluation replays | Trial menu |
+| Toggle peer observation and restart the same trial | **B** |
+| Pause, play or replay the recorded poses | **P** |
+| Step backward or forward by one saved pose | **J** or **N** |
+| Finish solving, then inspect the closest approach | **F**, then **C** |
+| Seek within the solved portion | Drag the time slider or select a logged event |
+| Switch overview and tracking, rotate the camera | **V**, drag the scene |
+| Discard the recording and solve again | **0** |
+
+Switching solver rate or rule starts a fresh trial. Playback speed changes only the display clock. Each colored ring follows a measured horizontal center of mass. Solid trails show recent center paths, dashed lines show nominal routes and short crossbars mark goals. Read the closest distance between centers separately from the visible gap between skins. An overlap stops the run, including when a swept center distance drops below 0.70 m. A finish below the 0.90 m evaluation target gets a warning. A timeout is never labeled an arrival.
+
+The [recorder](../src/training/shared-replay.mjs) advances a shared trial in blocks of eight or sixteen physics steps at 240 or 480 Hz. Each sample stores all rigid transforms in world placement, actor speeds, holds, arrival ticks, active barriers and ball position, orientation and velocity. The last sample includes the exact terminal tick, even between display frames. **C** selects the first sample reporting the running minimum so far. The physical minimum can occur up to one sample earlier. Events use their physics timestamps and seek to the first saved pose that includes them. Run `node tools/shared-replay.mjs` to compare against independently stepped bodies, contacts, gates and terminal failures.
+
+### Compare a saved rule
+
+Finish **4**, switch physics rates and finish again. The last result on that route stays in the inspector for comparison, including the first actor to yield. Use **Load local checkpoint** with `out/training/traffic-v2-7321/generation-4.json` after [training](traffic-training.md). The optional rule stays in memory. Selecting Default restores the original behavior.
+
+The evaluation replays reconstruct three published test cases from their layout seeds. Detour A shows an overlap that the checkpoint avoids. In B it reduces the minimum gap from about 1.18 m to 0.83 m. In C both rules reach the overlap limit. Keep these examples out of training and use new cases for independent evaluation.
+
 ## One clock
 
 1. The host updates its obstacle queries at 30 Hz. At 10 Hz the [trial](../src/training/shared.mjs) freezes the same measured positions, velocities, route headings, remaining distances and previous holds for every participant. Every observation carries its integer tick.

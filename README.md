@@ -6,6 +6,8 @@ A physics-first toolkit for procedural characters and interactive 3D worlds. The
 
 ## Try 3D walking and balance
 
+Run `node tools/workbench.mjs` and open `out/junction.html` for the [shared motion lab](docs/shared.md#offline-3d-lab). Press **F** to finish the crossing and **C** to inspect the closest approach. Press **B** to repeat without peer observation. Try **7** for a pair walking around a barrier, **8** for a route with too little room and **9** for a ball exchange.
+
 Run `node tools/workbench.mjs` and open `out/navigation.html` for [navigation trials](docs/stride-training.md#train-a-detour). Switch between the starting and trained controllers on the same barrier. Try a temporary closure, then a permanent one. Run `node tools/train-navigation.mjs 2 311` to train locally and load the saved checkpoint in the replay.
 
 Run `node tools/workbench.mjs`, open `out/walk.html` and press **K** for [Muscle drive](docs/walking.md#muscle-balance). Tap **W** to walk, **R** to run, **Space** to brake, **U** to relax or **0** to reset. Select any of 32 axes to inspect angles, tension and torque. The same 15 dynamic segments support standing, travel and bracing. [Train stride parameters](docs/stride-training.md) in parallel with `node tools/train-stride.mjs run 3`.

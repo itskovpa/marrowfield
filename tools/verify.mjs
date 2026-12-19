@@ -31,6 +31,7 @@ run('tools/muscle-gait');
 run('tools/train-crossing');
 run('tools/shared', ...(full ? ['--sweep'] : []));
 run('tools/convoy', ...(full ? ['--sweep'] : []));
+run('tools/shared-replay');
 run('tools/traffic-check', ...(full ? ['--benchmark'] : []));
 run('tools/exchange');
 run('tools/navigation');

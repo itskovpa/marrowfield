@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marrowfield · Shared motion</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f6f1df;--hint:#acc3bf;--mint:#89e7cf;--rule:#334949}
+body{margin:0;color:var(--ink);background:#0d191b;font:15px/1.45 system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh;font-variant-numeric:tabular-nums}
+header,.row,#readout,nav,.actor{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{padding:16px 24px;border-bottom:1px solid var(--rule)}
+header strong{letter-spacing:.03em}nav{gap:20px}a{color:var(--mint);text-underline-offset:4px}
+main{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 342px}
+section{min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:radial-gradient(ellipse at center,#284a45,#101e21 78%)}
+#readout{padding:21px 24px 0;align-items:flex-start}
+#phase{font-weight:650;font-size:clamp(18px,2vw,26px);letter-spacing:-.03em;color:var(--mint);line-height:1.15}
+#phase[data-alert=true]{color:#ffb578}
+#detail{color:var(--hint);margin-top:5px;font-size:14px}
+#gap{text-align:right;white-space:nowrap}#closest{font-size:20px;display:block;font-weight:600}
+canvas{display:block;width:100%;height:100%;min-height:0;touch-action:pan-y;cursor:grab}canvas:active{cursor:grabbing}
+footer{padding:0 24px 19px}
+#timeline{width:100%;accent-color:var(--mint);margin:0;cursor:pointer;height:26px}
+#transport{display:flex;gap:6px;align-items:center;margin-top:8px}
+#time{margin-left:auto;white-space:nowrap;font-size:16px}
+aside{min-height:0;overflow:auto;background:#17272a;border-left:1px solid var(--rule);padding:20px 22px}
+h1{font-size:24px;letter-spacing:-.035em;margin:0 0 15px}
+label,small,p{color:var(--hint);font-size:13px}
+label{display:block;margin-bottom:6px}
+button,select{background:#203639;color:inherit;min-height:40px;padding:8px 11px;border:1px solid #435b5b;border-radius:8px;font:inherit;cursor:pointer}
+select,.row>button,.row>div{width:100%;min-width:0}
+button:hover,select:hover{border-color:var(--mint)}
+button:disabled{opacity:.55;cursor:default}
+#play,button[aria-pressed=true]{background:var(--mint);color:#102624;border-color:var(--mint);font-weight:600}
+kbd{font:12px monospace;opacity:.76;margin-left:4px}
+p{margin:6px 0 15px}
+#people{margin:17px 0;border-block:1px solid var(--rule);padding:8px 0}
+.actor{display:grid;grid-template-columns:65px 1fr auto;font-size:14px;padding:6px 0}
+.actor b{text-transform:capitalize}.actor span{color:var(--hint)}
+#load{width:100%;margin-top:10px}
+#closestFrame{width:100%;margin-bottom:14px}
+#log{padding:0;list-style:none;font-size:14px;color:#edce9b;margin:10px 0}
+#log li{margin-top:6px}
+#log button{font:inherit;text-align:left;background:transparent;border:0;color:inherit;width:100%;padding:0;min-height:30px}
+#log button:hover{text-decoration:underline}
+#compare{padding:10px 0;border-top:1px solid var(--rule)}
+#compare p{margin:4px 0}
+h2{font-size:15px;margin:17px 0 0}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr) 292px}header{padding:10px 14px}#readout{padding:12px 14px 0}footer{padding:0 14px 12px}aside{padding:12px 14px}button,select{padding:7px;font-size:14px}#transport button{padding:6px}#time{font-size:14px}}
+@media(max-width:710px) and (orientation:portrait),(max-width:500px){
+main{grid-template-columns:1fr;grid-template-rows:55% 45%}aside{border-left:0;border-top:1px solid var(--rule)}
+h1{font-size:20px;margin-bottom:8px}#detail,#gap small{font-size:12px}#closest{font-size:17px}nav{gap:10px}header{font-size:13px}
+}
+@media(max-width:815px){#transport kbd{display:none}#transport{margin-top:0;gap:5px}#transport button{font-size:13px}#readout{padding:9px 10px 0}footer{padding:0 10px 9px}}
+@media(max-height:460px){header{display:none}body{grid-template-rows:minmax(0,1fr)}#phase{font-size:17px}#detail{margin-top:0;font-size:12px}#closest{font-size:16px}}
+@media(max-width:375px){#transport button{padding:5px 4px}#time{font-size:12px}}
+@media(min-width:501px) and (max-width:640px) and (orientation:landscape){
+main{grid-template-columns:minmax(0,1fr) 230px}
+aside{padding:8px 10px}h1{font-size:19px}#transport button{padding:5px 4px}#time{font-size:12px}
+#readout{gap:4px}#detail,#gap small{font-size:11px}.actor{font-size:12px;grid-template-columns:48px 1fr auto;gap:4px}
+}
+</style>
+<script type="importmap">WORKBENCH_MODULES</script>
+<header><strong>Marrowfield</strong><nav><a href="navigation.html">Navigation</a><a href="pass.html">Passing</a><a href="walk.html">Walking</a></nav></header>
+<main>
+<section>
+<div id="readout">
+<div><output id="phase"></output><div id="detail"></div></div>
+<div id="gap"><small>Closest centers</small><span id="closest"></span></div>
+</div>
+<canvas id="stage" aria-label="3D replay of the shared simulation. Drag to rotate."></canvas>
+<footer>
+<input type="range" min="0" max="0" value="0" step="1" id="timeline" aria-label="Seek through recorded poses">
+<div id="transport">
+<button id="play"><span>Pause</span> <kbd>P</kbd></button>
+<button id="prev">Back <kbd>J</kbd></button>
+<button id="next">Step <kbd>N</kbd></button>
+<button id="finish">Finish <kbd>F</kbd></button>
+<span id="time"></span>
+</div>
+</footer>
+</section>
+<aside>
+<h1>Shared motion</h1>
+<label for="scene">Trial · keys 1–9</label>
+<select id="scene">
+<option value="crossing">1 · Crossing</option>
+<option value="running">2 · Two runners</option>
+<option value="three">3 · Three walkers</option>
+<option value="mixed">4 · Walk and run</option>
+<option value="reopen">5 · Temporary gate</option>
+<option value="bypass">6 · Open side</option>
+<option value="convoy">7 · Follow through a gap</option>
+<option value="short">8 · Exit too short</option>
+<option value="exchange">9 · Ball exchange</option>
+<option value="sealed">Closed gate</option>
+<optgroup label="Evaluation replays">
+<option value="recovered">Detour A · default overlap</option>
+<option value="loss">Detour B · reduced clearance</option>
+<option value="overlap">Detour C · both overlap</option>
+</optgroup>
+</select>
+<p id="hint"></p>
+<div class="row"><button id="observe" aria-pressed="true">Observe <kbd>B</kbd></button><button id="view">Overview <kbd>V</kbd></button></div>
+<div id="people"></div>
+<div id="compare" hidden><small>Previous result on this route</small><p></p></div>
+<button id="closestFrame" disabled>Closest approach <kbd>C</kbd></button>
+<div class="row">
+<div><label for="hz">Physics</label><select id="hz"><option value="240">240 Hz</option><option value="480">480 Hz</option></select></div>
+<div><label for="rate">Playback</label><select id="rate"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></div>
+</div>
+<label for="policy" style="margin-top:15px">Yielding rule</label>
+<select id="policy"><option value="default">Default</option></select>
+<button id="load">Load local checkpoint…</button>
+<input type="file" id="file" hidden accept=".json">
+<p id="notice" role="status">Trial, observation and physics changes restart the simulation.</p>
+<div class="row"><button id="reset">Restart <kbd>0</kbd></button></div>
+<h2>Events · select to replay</h2><ol id="log"></ol>
+<small>Drag the model to orbit. Scrub solved frames or use J / N. P pauses and F finishes the solve. Solid lines trace measured centers. Dashes mark routes. Center gaps below 0.90 m miss the safety target.</small>
+</aside>
+</main>
+<script type="application/json" id="input">JUNCTION_INPUT</script>
+<script type="module">import 'workbench/junction.mjs'</script>
+</html>
