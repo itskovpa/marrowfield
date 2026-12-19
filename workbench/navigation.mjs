@@ -18,7 +18,7 @@ function redraw() {
   el('offset').textContent = 'Offset ' + s.offset.toFixed(2) + ' m';
   el('distance').textContent = s.progress.toFixed(1) + ' / ' + s.distance.toFixed(1) + ' m';
   const labels = { brake: 'Brake before walking', wait: 'Wait for clearance', resume: 'Start walking',
-    bypass: 'Plan detour', return: 'Return to the center line' };
+    bypass: 'Plan detour', return: 'Return to the center line', sidestep: 'Step aside' };
   const log = el('log');
   while (log.children.length < agent.actions.length) {
     const event = agent.actions[log.children.length], li = document.createElement('li');

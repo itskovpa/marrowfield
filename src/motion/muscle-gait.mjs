@@ -13,8 +13,20 @@ export const strideProfiles = {
     lead: .0138475, wait: .0953086, width: .0585629, gain: 3.7403985, roll: .0455336, arms: .3835952, flex: 1 },
 };
 
+// Start in quiet stance. The outside foot leads and the trailing foot
+// closes the gap before the next pair of steps. Positive is local +X.
+export function muscleSidestep(state, shift) {
+  if (!Number.isFinite(shift) || shift === 0 || Math.abs(shift) > .6) throw new RangeError('Invalid sidestep');
+  return steps(state, 'walk', 0, { ...strideProfiles.walk,
+    lift: .045, period: .34, transfer: .07, roll: 0 }, shift);
+}
+
 export function muscleGait(state, gait = 'walk', speed = strideProfiles[gait]?.speed, profile = strideProfiles[gait]) {
   if (!['walk', 'run'].includes(gait) || !(speed > 0 && Number.isFinite(speed))) throw new RangeError('Invalid stride');
+  return steps(state, gait, speed, profile, 0);
+}
+
+function steps(state, gait, speed, profile, shift) {
   const { model, dt } = state, { com } = model;
   const forces = strideForces(model);
   const feet = model.feet.map(f => ({ p: f.site.position.slice(), v: [0, 0, 0], a: [0, 0, 0], weight: .5 }));
@@ -26,8 +38,10 @@ export function muscleGait(state, gait = 'walk', speed = strideProfiles[gait]?.s
   base[2] = (base[2] + feet[1].p[2]) / 2;
   const centerX = (base[0] + feet[1].p[0]) / 2;
   base[0] -= centerX;
-  const task = { ...profile, feet, dt, gait, active: true, speed, plan, stop, braking: false };
-  let elapsed = 0, last = Infinity, trim = 0, stopX = centerX;
+  const task = { ...profile, feet, dt, gait, active: true, speed, plan, stop, braking: !!shift, sideStepM: shift };
+  const pairs = Math.ceil(Math.abs(shift) / .19);
+  const support = n => shift > 0 ? 1 - n % 2 : n % 2;
+  let elapsed = 0, last = shift ? 2 * pairs - 1 : Infinity, trim = 0, stopX = centerX + shift;
   function stop(remaining) {
     if (task.braking) return;
     task.braking = true;
@@ -42,7 +56,7 @@ export function muscleGait(state, gait = 'walk', speed = strideProfiles[gait]?.s
     // original line. Preview a quiet stance between the last two soles.
     if (task.lateral) stopX = centerX + task.lateral(forward(last));
   }
-  const time0 = .8;
+  const time0 = shift ? .35 : .8;
   function forward(n) {
     const stride = Math.max(0, n - (n > 1 ? .55 : .4));
     const adjusted = Math.min(stride, last - .98) + trim * unit((n - last + 2) / 2);
@@ -51,6 +65,7 @@ export function muscleGait(state, gait = 'walk', speed = strideProfiles[gait]?.s
   function location(i, n, k) {
     if (k === 1) return base[1];
     if (k === 2) return base[2] + forward(n);
+    if (shift) return centerX + shift * unit(Math.ceil(n / 2) / pairs) + (i ? -base[0] : base[0]);
     // Sample the same path for foot swing and the support preview.
     const offset = task.lateral ? task.lateral(forward(n)) : 0;
     return centerX + offset + (i ? -1 : 1) * (n > 0 && n < last ? task.width : base[0]);
@@ -59,8 +74,8 @@ export function muscleGait(state, gait = 'walk', speed = strideProfiles[gait]?.s
     t -= Math.min(0, task.transfer);
     if (t < 0) return k ? restZ : centerX;
     const n = Math.floor(t / task.period), u = unit((t - n * task.period) / Math.max(.02, Math.abs(task.transfer)));
-    const from = n ? location((n - 1) % 2, n - 1, k) : k ? base[2] : centerX;
-    const to = n > last && !k ? stopX : location(n % 2, n, k);
+    const from = n ? location(support(n - 1), n - 1, k) : k ? base[2] : centerX;
+    const to = n > last && !k ? stopX : location(support(n), n, k);
     if (n > last + 1) return k ? to + restZ - base[2] : stopX;
     return from + (to - from) * blend(u) + (k ? restZ - base[2] : 0);
   }
@@ -82,7 +97,7 @@ export function muscleGait(state, gait = 'walk', speed = strideProfiles[gait]?.s
     const n = Math.max(0, Math.floor((t - Math.min(0, D)) / T));
     const phase = t - n * T;
     for (let i = 0; i < 2; i++) {
-      const foot = feet[i], swing = i !== n % 2;
+      const foot = feet[i], swing = i !== support(n);
       const weight = (n ? 0 : .5) + (n ? 1 : .5) * blend(unit((phase - Math.min(0, D)) / Math.max(.02, Math.abs(D))));
       foot.weight = n > last + 1 ? .5 : n === last + 1 ? .5 + (swing ? .5 : -.5) * (1 - weight) : swing ? 1 - weight : weight;
       const step = swing ? n : n - 1;

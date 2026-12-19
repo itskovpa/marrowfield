@@ -1,5 +1,5 @@
 import { muscleBalance } from '../motion/muscle-balance.mjs';
-import { muscleGait } from '../motion/muscle-gait.mjs';
+import { muscleGait, muscleSidestep } from '../motion/muscle-gait.mjs';
 
 // Screen candidate starts against a host snapshot. The tick checks below
 // still decide whether the actual moving feet have support and clearance.
@@ -35,6 +35,12 @@ export function courseRunner(body, world, {
     if (!state.travel?.active || state.travel.braking) return;
     state.travel.stop();
     pausing = true;
+  }
+  function sidestep(shift) {
+    if (result.status !== 'moving' || state.travel || state.time < .3) return false;
+    state.travel = muscleSidestep(state, shift);
+    pausing = true;
+    return true;
   }
   function sample() {
     const [across, , forward] = model.com.position;
@@ -74,5 +80,5 @@ export function courseRunner(body, world, {
     }
     return result;
   }
-  return { state, result, advance, pause };
+  return { state, result, advance, pause, sidestep };
 }

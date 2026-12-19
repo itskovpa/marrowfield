@@ -92,6 +92,14 @@ Run `node tools/replanning.mjs --full` for 40 trials covering both approaches, b
 
 The body still faces forward on a level corridor. Changes inside the stopping distance can cause a block. Other actors and props receive no contact forces from the clearance queries.
 
+### Step aside from rest
+
+The optional `world.traffic()` query returns the other actors with stable `id` and world coordinates `x, y, z` in metres. Include those actors in `world.blocked` as well. The [observer](../src/training/overtaking.mjs) measures their motion at 10 Hz. A nearby actor approaching from behind can trigger a sidestep before departure or after braking. The planner checks lateral clearance first, then waits to rejoin the route when a passing actor is still in the way.
+
+For a direct trial, settle a `muscleBalance` state and set `state.travel = muscleSidestep(state, .32)` from the [gait module](../src/motion/muscle-gait.mjs). Signed distances up to 0.6 m use paired steps, each covering up to 0.19 m sideways. The outside foot leads. A 0.34 s step period gives a brief overlap of support requests. The solver determines whether each foot actually carries weight.
+
+Run `node tools/sidestep.mjs` to check lead foot, ground impulses, loss of grip, measured separation and a late warning at two solver rates. This maneuver begins from standing. An actor overtaking during travel or starting too close can still block a trip.
+
 ### What persists
 
 The [trainer](../tools/train-navigation.mjs) runs a bounded number of generations across up to five workers. Each generation samples a walking start and a running start. All candidates see the same seeded scenes. It compares the incumbent, three preset choices and two random variations, removing duplicates. Only offset and approach length are learned. Sensing, braking, route order and gait selection are programmed. The [fixture](../src/training/corridor.mjs) varies the available side, barrier dimensions, arrival time and destination.

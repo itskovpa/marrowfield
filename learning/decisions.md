@@ -6,6 +6,8 @@
 
 ## L002
 
+**Overtaking · 2026-12-19.** A clear forward path did not capture other actors catching up from behind. Their reported velocities could be zero while their positions changed. Estimate motion from successive poses with stable identity. Check side clearance before stepping away, keep solving the stance and allow a departing actor to clear the path. Guard the [standing sidestep](../tools/sidestep.mjs) with mirrored shifts, a rotated lane, grip loss, an unobserved actor and an intentionally late warning.
+
 **Checkpoint evaluation · 2026-12-19.** Equal arrival totals on one seed set hid a failure after a temporary closure at 480 Hz and lost trips on new layouts. Require paired outcomes and compare the actual cases lost. Reject new falls or mismatched starts. Keep candidate selection separate from [evaluation](../tools/qualify-navigation.mjs). An external physics runtime exhausted its own memory after repeated world creation in one worker. Release scenes and bound the number of worlds per worker.
 
 **Interrupted routes · 2026-12-19.** Rechecking only the straight line missed every obstruction that arrived during a committed bypass in ten mirrored trials. Sample the curve again during travel. Keep the swing plan through braking, preview support between the displaced feet, then plan from the measured position. Check a safe timeout independently of arrivals. A moving host actor can also overtake the body from behind during a clear forward approach. Guard with [changed-route trials](../tools/replanning.mjs) and compare candidate settings on the same host seeds.

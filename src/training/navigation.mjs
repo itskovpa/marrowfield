@@ -1,4 +1,5 @@
 import { courseRunner } from './course.mjs';
+import { overtaking } from './overtaking.mjs';
 
 // A level corridor in the lane's local frame. Probe the host at 10 Hz,
 // continuing to check actual clearance and ground support every physics tick.
@@ -10,6 +11,7 @@ export function navigator(body, world, lane, policy) {
   }
   const runner = courseRunner(body, world, lane), { state, result } = runner;
   const c = Math.cos(yaw), s = Math.sin(yaw), sampleM = .1;
+  const observe = world.traffic && overtaking(lane, body.scale);
   let gait = lane.gait ?? 'walk', release = true, origin = 0, startX = 0, next = 0, path;
   const actions = [];
   function record(type, side = 0) {
@@ -53,7 +55,23 @@ export function navigator(body, world, lane, policy) {
     }
   }
   function decide() {
+    const traffic = observe && observe(world.traffic(), result);
     if (state.travel?.braking) return;
+    if (traffic?.shift && !state.travel) {
+      const { shift } = traffic;
+      let room = true;
+      const count = Math.ceil(Math.abs(shift) / sampleM);
+      for (let i = 1; i <= count; i++) {
+        if (blocked(result.progress, result.across + i * shift / count)) room = false;
+      }
+      if (room) {
+        path = null;
+        if (runner.sidestep(shift)) record('sidestep', Math.sign(shift));
+        release = false;
+        gait = 'walk';
+        return;
+      }
+    }
     if (path) {
       if (result.progress < path.end && !clear(path.lateral, result.progress, path.end)) {
         // Keep the existing swing trajectory while braking. The next
@@ -64,9 +82,17 @@ export function navigator(body, world, lane, policy) {
       return;
     }
     const from = state.travel || Math.abs(result.across) < .02 ? 0 : result.across;
-    if (from) {
-      const start = result.progress, end = start + span;
-      const lateral = p => from * (1 - smooth((p - start) / span));
+    const horizon = span + (gait === 'run' ? 3.2 : 1.5) + (from ? span : 0);
+    const limit = Math.min(distance, result.progress + horizon);
+    let p = result.progress;
+    while (p < limit && !blocked(p, 0)) p += sampleM;
+    if (from && traffic && p < limit && Math.abs(traffic.departing - p) < .8 * body.scale) return wait();
+    // From the shoulder, plan through the next barrier before attempting
+    // a separate return that could use up all of the approach distance.
+    if (from && (p >= limit || p < result.progress + span)) {
+      const start = result.progress, ramp = Math.max(.6, Math.abs(from) / .55, Math.min(span, result.remaining - .6));
+      const end = start + ramp;
+      const lateral = p => from * (1 - smooth((p - start) / ramp));
       if (end < distance - .55 && clear(lateral, start, end)) {
         path = { lateral, end };
         record('return');
@@ -74,9 +100,6 @@ export function navigator(body, world, lane, policy) {
         return;
       }
     }
-    const limit = Math.min(distance, result.progress + span + (gait === 'run' ? 3.2 : 1.5));
-    let p = result.progress;
-    while (p < limit && !blocked(p, 0)) p += sampleM;
     if (p >= limit) {
       if (from) return wait();
       if (!release) record('resume');
