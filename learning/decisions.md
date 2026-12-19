@@ -6,6 +6,8 @@
 
 ## L002
 
+**Decision clock · 2026-12-19.** At 480 Hz, 144 increments fell just below 0.3 s. A strict readiness check delayed an otherwise valid sidestep until the next 10 Hz observation, changing a near pass into a block. Use the same time tolerance at the command boundary as at observation and guard both the start time and [passing outcome](../tools/sidestep.mjs) at 240 and 480 Hz.
+
 **Position and momentum · 2026-12-19.** Zero lateral momentum still allowed roughly 0.6 mm of displacement during a frictionless sidestep and fall at 240 Hz. Integrating pelvis velocity alone missed the finite rotation of each mass relative to the root. Integrate the center coordinate from the same external impulse balance, then recover the floating base from the new segment geometry. Guard [ballistic travel and geometry reconstruction](../tools/muscle-balance.mjs) and [loss of grip](../tools/sidestep.mjs).
 
 **Overtaking · 2026-12-19.** A clear forward path did not capture other actors catching up from behind. Their reported velocities could be zero while their positions changed. Estimate motion from successive poses with stable identity. Check side clearance before stepping away, keep solving the stance and allow a departing actor to clear the path. Guard the [standing sidestep](../tools/sidestep.mjs) with mirrored shifts, a rotated lane, grip loss, an unobserved actor and an intentionally late warning.

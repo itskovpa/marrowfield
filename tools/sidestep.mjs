@@ -63,8 +63,11 @@ function pass(across, behind, observe, hz) {
     minimum = Math.min(minimum, Math.hypot(actor.x - result.x, actor.z - result.z));
   }
   if (result.status === 'stopped') {
-    assert(minimum > .72 && Math.abs(result.remaining) < .05 && Math.abs(result.across) < .01);
+    // At least 1 cm spare in the short warning case, 2 cm otherwise.
+    assert(minimum > (behind === 2 ? .71 : .72));
+    assert(Math.abs(result.remaining) < .05 && Math.abs(result.across) < .01);
     assert.deepEqual(agent.actions.map(a => a.type), ['sidestep', 'return']);
+    assert(Math.abs(agent.actions[0].time - .3) < 1e-8);
     assert.equal(agent.actions[0].side, -Math.sign(across));
   }
   return result.status;
@@ -75,6 +78,7 @@ for (const hz of [240, 480]) {
   stepAside(-.6, hz);
   stepAside(.32, hz, 0);
   assert.equal(pass(.45, 3.6, true, hz), 'stopped');
+  assert.equal(pass(.6, 2, true, hz), 'stopped');
   assert.equal(pass(-.27, 5.1, true, hz), 'stopped');
 }
 assert.equal(pass(.45, 3.6, false, 240), 'blocked');

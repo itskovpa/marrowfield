@@ -37,7 +37,9 @@ export function courseRunner(body, world, {
     pausing = true;
   }
   function sidestep(shift) {
-    if (result.status !== 'moving' || state.travel || state.time < .3) return false;
+    // Match the decision clock tolerance. A missed threshold would defer
+    // this command for an entire 100 ms observation period.
+    if (result.status !== 'moving' || state.travel || state.time + 1e-8 < .3) return false;
     state.travel = muscleSidestep(state, shift);
     pausing = true;
     return true;
