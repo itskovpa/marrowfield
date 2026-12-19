@@ -100,6 +100,14 @@ A pass requires a quiet stop within 8 cm of the goal before the 30 s trial expir
 
 The reports in `out/training/corridor-311/generation-N.json` contain the full candidates, actions and outcomes. `latest.json` holds the selected parameters, random state and replay seeds. Repeat the command with the same seed to add generations. Use another seed to start a separate run. Run only one writer per host and seed. Training stops after the requested generations. Adopting a preset for the lab is a separate, reviewed change.
 
+### Compare a saved controller with the lab preset
+
+Run `node tools/qualify-navigation.mjs out/training/corridor-311/latest.json 20 1723`. The last two numbers specify the number of evaluation trips and a separate random seed. Optionally add a local host module as the last argument. Choose fresh seeds for final evaluation and keep them separate from parameter search.
+
+The [comparison](../tools/qualify-navigation.mjs) runs both policies on the same scenes. It first tests four public interruptions, including one at 480 Hz. Then it alternates walking and running approaches in the evaluation host. A missing start on both sides is reported separately. A mismatch in start availability invalidates the comparison. A candidate must clear the interruption checks, finish at least one host trip, preserve every reference success and introduce no new falls. Ties in completed trips require equal or lower aggregate cost on paired successes.
+
+Results go to `out/training/qualification-HOST-SEED-gGENERATION.json`. Every batch updates the report. Check `complete` before using `eligible`. The command exits normally on a completed comparison, including a rejected candidate. Repeating the same host, evaluation seed and generation replaces the report. Neither the source preset nor the training checkpoint changes.
+
 ### Connect an offline game host
 
 Pass a trusted local module as the third argument, for example `node tools/train-navigation.mjs 2 311 ./my-host.mjs`. The module runs in each Node worker and exports a lowercase alphanumeric or hyphenated `id` and a synchronous `createScene(seed, gait)`. Give each host version a distinct ID for separate checkpoints. Return `null` for an unavailable start. Otherwise return these fields.
@@ -107,5 +115,6 @@ Pass a trusted local module as the third argument, for example `node tools/train
 - `lane` supplies the start, yaw, distance, gait and braking distance as in the single-runner example. Use metres and radians.
 - `world` implements the same support and obstruction queries. Check live actors in addition to static geometry.
 - `tick(time)` advances a fresh deterministic game instance by one 30 Hz frame before advancing the agent. The argument is elapsed simulation time in seconds.
+- Optional synchronous `dispose()` releases scene resources after a trial, including on failure. The [worker pool](../tools/navigation-batch.mjs) also retires a worker after at most twelve episodes to bound the number of retained native worlds.
 
 The navigation trainer runs independent episodes. Use the crossing experiment for several agents making decisions on the same tick. A shared, two-way physics simulation and unrestricted map navigation remain future work.

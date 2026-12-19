@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { buildBody } from '../src/anatomy/body.mjs';
 import { corridor, initialBypass, navigateEpisode, trainedBypass as policy } from '../src/training/corridor.mjs';
 import { navigator } from '../src/training/navigation.mjs';
+import { qualifyRoutes } from '../src/training/qualification.mjs';
 
 const body = buildBody(JSON.parse(await readFile('examples/lift.json')).body);
 for (const gait of ['walk', 'run']) {
@@ -43,4 +44,13 @@ for (let i = 0; agent.result.status === 'moving'; i++) {
 }
 assert(peak > .85 && Math.abs(agent.result.x - lane.distance) < .05 && Math.abs(agent.result.z) < .05);
 assert.equal(agent.result.status, 'stopped');
+const pair = (before, after) => ({ scene: lane, before, after });
+const missing = { status: 'no-start', passed: false };
+const faster = { ...wait, cost: wait.cost - 1 };
+assert(qualifyRoutes([pair(wait, faster)]).eligible);
+assert(!qualifyRoutes([pair(faster, wait)]).eligible);
+assert(!qualifyRoutes([pair(wait, blocked), pair(blocked, wait), pair(blocked, wait)]).eligible);
+assert(!qualifyRoutes([pair(missing, missing)]).eligible);
+assert(!qualifyRoutes([pair(wait, faster), pair(missing, wait)]).eligible);
+assert(!qualifyRoutes([pair(wait, faster), pair(blocked, { status: 'fell', passed: false })]).eligible);
 console.log('Left and right detours, braking, waiting, timeouts, rotation and lateral momentum passed');
