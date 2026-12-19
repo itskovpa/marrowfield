@@ -149,30 +149,42 @@ export function navigator(body, world, lane, policy) {
       }
     }
   }
+  function command(hold = false, observeNow = result.time + 1e-8 >= next) {
+    if (result.status !== 'moving') return;
+    // Capture the settled origin before decide() can launch a sidestep.
+    if (!state.travel) {
+      origin = result.progress;
+      startX = result.across;
+    }
+    if (observeNow) {
+      if (hold) {
+        // The traffic horizon reserves room for a full running stop.
+        // Shortening the final running strides can pitch the torso over.
+        wait(gait === 'run' ? undefined : 0);
+        path = null;
+      } else decide();
+      next += .1;
+    }
+    if (path && state.travel && !path.bound) {
+      const { lateral } = path;
+      state.travel.lateral = p => lateral(p + origin) - startX;
+      path.bound = true;
+    }
+    runner.command(!hold && release, gait, gait === 'walk' && lane.gait === 'run' ? .94 : lane.brakeM);
+  }
+  function measure() {
+    runner.measure();
+    // Keep the bias back to center until the trailing foot lands.
+    if (path && result.progress >= path.end + .8) path = null;
+  }
   function advance(ticks = 1) {
     if (!Number.isSafeInteger(ticks) || ticks < 1) throw new RangeError('Invalid physics ticks');
     for (let i = 0; i < ticks && result.status === 'moving'; i++) {
-      // Capture the settled origin before decide() can launch a sidestep
-      // on the first observation after braking.
-      if (!state.travel) {
-        origin = result.progress;
-        startX = result.across;
-      }
-      if (result.time + 1e-8 >= next) {
-        decide();
-        next += .1;
-      }
-      if (path && state.travel && !path.bound) {
-        const { lateral } = path;
-        state.travel.lateral = p => lateral(p + origin) - startX;
-        path.bound = true;
-      }
-      runner.advance(1, release, gait, gait === 'walk' && lane.gait === 'run' ? .94 : lane.brakeM);
-      // The completed path still supplies the bias back to the original
-      // center line. A new route can replace it after the trailing foot lands.
-      if (path && result.progress >= path.end + .8) path = null;
+      command();
+      state.step();
+      measure();
     }
     return result;
   }
-  return { state, result, actions, advance };
+  return { state, result, actions, advance, command, measure };
 }

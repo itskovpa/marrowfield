@@ -64,25 +64,32 @@ export function courseRunner(body, world, {
     if (state.time >= 30) return 'timeout';
     return 'moving';
   }
+  // Shared worlds issue every command before integrating any body.
+  function command(release = true, motion = gait, brake = brakeM) {
+    if (result.status !== 'moving') return;
+    // The trailing foot closes a lateral step in double support.
+    if (pausing && quiet > (state.travel.sideStepM ? .25 : .65)) {
+      state.travel = null;
+      quiet = 0;
+      pausing = false;
+    }
+    if (release && !state.travel && state.time >= .5) state.travel = muscleGait(state, motion);
+    if (state.travel?.active && !state.travel.braking && result.remaining <= brake) state.travel.stop(result.remaining);
+  }
+  function measure() {
+    quiet = state.travel?.braking && !state.travel.active && Math.hypot(...model.com.velocity) < .02 ? quiet + dt : 0;
+    result.status = sample();
+  }
   function advance(ticks = 1, release = true, motion = gait, brake = brakeM) {
     if (!Number.isSafeInteger(ticks) || ticks < 1) throw new RangeError('Invalid physics ticks');
     if (result.status !== 'moving') return result;
     for (let i = 0; i < ticks; i++) {
-      // The trailing foot closes a lateral step in double support.
-      // Require the same measured quiet interval as a completed trip.
-      if (pausing && quiet > (state.travel.sideStepM ? .25 : .65)) {
-        state.travel = null;
-        quiet = 0;
-        pausing = false;
-      }
-      if (release && !state.travel && state.time >= .5) state.travel = muscleGait(state, motion);
-      if (state.travel?.active && !state.travel.braking && result.remaining <= brake) state.travel.stop(result.remaining);
+      command(release, motion, brake);
       state.step();
-      quiet = state.travel?.braking && !state.travel.active && Math.hypot(...model.com.velocity) < .02 ? quiet + dt : 0;
-      result.status = sample();
+      measure();
       if (result.status !== 'moving') break;
     }
     return result;
   }
-  return { state, result, advance, pause, sidestep };
+  return { state, result, advance, pause, sidestep, command, measure };
 }

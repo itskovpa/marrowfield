@@ -1,16 +1,21 @@
 import { courseRunner } from './course.mjs';
 
-// Solve for distances along two unit directions at their intersection.
+// Signed distances to the intersection of two unit headings in XZ.
+export function intersection(dx, dz, x, z, a, b) {
+  const det = x * b - z * a;
+  if (Math.abs(det) < 1e-8) return;
+  return { ours: (dx * b - dz * a) / det, theirs: (dx * z - dz * x) / det };
+}
+
 // Earlier lanes have priority. Parallel routes can still fail clearance.
 function conflicts(lanes, i) {
   const lane = lanes[i], x = Math.sin(lane.yaw ?? 0), z = Math.cos(lane.yaw ?? 0);
   const waits = [];
   for (let leader = 0; leader < i; leader++) {
     const other = lanes[leader], a = Math.sin(other.yaw ?? 0), b = Math.cos(other.yaw ?? 0);
-    const det = x * b - z * a;
-    if (Math.abs(det) < 1e-8) continue;
-    const dx = other.x - lane.x, dz = other.z - lane.z;
-    const ours = (dx * b - dz * a) / det, theirs = (dx * z - dz * x) / det;
+    const crossing = intersection(other.x - lane.x, other.z - lane.z, x, z, a, b);
+    if (!crossing) continue;
+    const { ours, theirs } = crossing;
     if (theirs > 0 && theirs < other.distance && ours > 0 && ours < lane.distance) {
       waits.push({ leader, theirs, ours });
     }

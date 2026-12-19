@@ -6,6 +6,8 @@
 
 ## L002
 
+**Yield during travel · 2026-12-19.** Shortening a stop passed all 64 walking crossings and caused six falls in 64 running crossings. Reserve enough approach distance for full running strides under braking. Freeze peer observations before issuing any command. A waiting or arrived actor still has to balance. Guard [changing routes and traffic](../tools/shared.mjs) by reversing integration order and varying batch sizes at each rate. Check center displacement against measured velocity and floor impulse through the entire episode.
+
 **Redirecting a pass · 2026-12-19.** Reversing the target at 1.75 s missed in all eight initial cases per rate when only the striking foot could change. Preserve the active landing and replan later supports until the second swing. A more aggressive correction at 1.90 s reached the target but toppled four heavy-ball walkers at 480 Hz. Prefer a stable miss after the approach locks. The [reversal guard](../tools/passing.mjs) checks the first landing, foot separation during the turn, early success and late balance separately.
 
 **Purposeful contact · 2026-12-19.** A straight approach can score by chance. Compare the same ball, clock, striking foot and stop with aiming switched off. Count the first crossing and require the body to settle after contact. A heavy diagonal strike could topple the walker at 0.80 m/s. Planning the final supports from the start and approaching at 0.755 m/s reduced the worst overlap in a heavy-ball grid from over 1 mm at 0.77 m/s to 0.94 mm. Guard [aim, mirrored impulses, support and contact removal](../tools/passing.mjs) at both rates. Keep changes to the chosen line bounded by the remaining swing and lock it at liftoff.

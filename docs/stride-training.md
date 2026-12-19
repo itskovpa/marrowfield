@@ -133,4 +133,4 @@ Pass a trusted local module as the third argument, for example `node tools/train
 - `tick(time)` advances a fresh deterministic game instance by one 30 Hz frame before advancing the agent. The argument is elapsed simulation time in seconds.
 - Optional synchronous `dispose()` releases scene resources after a trial, including on failure. The [worker pool](../tools/navigation-batch.mjs) also retires a worker after at most twelve episodes to bound the number of retained native worlds.
 
-The navigation trainer runs independent episodes. Use the crossing experiment for several agents making decisions on the same tick. A shared, two-way physics simulation and unrestricted map navigation remain future work.
+The navigation trainer runs independent episodes. Use the [shared junction](shared.md) for agents that observe one another during travel and replan as a route changes. Unrestricted map navigation remains future work.

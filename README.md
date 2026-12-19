@@ -16,6 +16,8 @@ Run `node tools/workbench.mjs` and open `out/pass.html` for the [passing lab](do
 
 Run `node tools/train-crossing.mjs` to [train three runners to share a crossing](docs/stride-training.md#learn-when-to-yield) and compare their stops and closest approach.
 
+Run `node tools/shared.mjs` to [test moving agents on one clock](docs/shared.md). They observe one another, brake, wait for a route to clear and resume. Add `--sweep` for 128 walking and running crossings.
+
 In the default **Locomotion** controller, hold W to walk, A or D to turn and Q or E to sidestep. Try a sideways push from rest with recovery steps on and off. This path combines 3D mass dynamics, foot placement and leg IK with optional captured upper-body motion.
 
 Hold **R** to run, steer with **A/D** and press **J** to jump in stride. Adjust walking (0.1–2.2 m/s) and running (1.5–8 m/s) independently. Compare step speed, cadence and contact time at the same target. **Running jump** also takes a run-up from rest. [Running and jumping](docs/walking.md#running-and-jumping) share a horizontal traction limit with the acrobatics controller.
