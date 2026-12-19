@@ -130,7 +130,33 @@ function rolling(hz, grip) {
   near(Math.hypot(...field.fromFloor), 0);
 }
 
+// Equal 4 kg links converge at 1 m/s on a stationary ball. The common
+// post-impact velocity is zero and each surface has to deliver 4 N s.
+function squeeze(hz) {
+  const { tree: left, field, prop } = pair([.35, 0, 0], [0, 0, 0], 0);
+  const { tree: right } = pair([.35, 0, 0], [0, 0, 0], 0);
+  right.q[0] = .7;
+  left.v[0] = 1;
+  right.v[0] = -1;
+  for (const tree of [left, right]) {
+    tree.locate();
+    tree.prepare(0);
+    tree.freeStep(1 / hz);
+  }
+  field.begin([left.contactBody, right.contactBody], 1 / hz, 0, -10, 0);
+  for (let i = 0; i < 24; i++) field.solve();
+  field.finish();
+  assert.equal(field.contacts.length, 2);
+  for (const c of field.contacts) near(c.normalImpulse, 4, 1e-7);
+  near(prop.velocity[0], 0, 1e-7);
+  for (const tree of [left, right]) {
+    tree.finishStep(1 / hz);
+    near(tree.com.velocity[0], 0, 1e-7);
+  }
+}
+
 for (const hz of [240, 480]) {
+  squeeze(hz);
   collision(hz, .5, 0, 0);
   for (const mu of [0, .1, .6]) collision(hz, mu, 1.2, -1.6);
   // The straight path passes 0.1 mm outside tangency halfway through

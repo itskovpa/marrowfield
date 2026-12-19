@@ -23,6 +23,16 @@ Pass a body from `buildBody`. Each route has a unique string `id`, a priority (l
 
 At a fixed solver rate, reversing the input order and varying batch sizes must reproduce events, actions, results and final generalized poses and velocities exactly. At different rates compare physical outcomes. A braking or release decision can shift by a 100 ms observation period.
 
+## Two walkers and one ball
+
+Run `node tools/exchange.mjs`, or substitute `exchange()` from [the two-walker fixture](../src/training/exchange.mjs) for `junction()` above. The walkers approach one another from 5.5 m apart on lines offset by 25 cm. The starting position of a stationary 450 g ball puts it in a swing path. The walkers have ordinary walking commands. This is a contact test with a selected layout, without aiming or learned teamwork.
+
+Supply a `scene.ball` or a `ball` option with `kg`, `radius`, world `position` and optional `velocity`, `spin`, `surface` and `floorFriction`. The latter two are friction coefficients. Pass `ball: null` to remove it. The optional fourth argument to `decide` is a frozen prop observation. The [coupled step](../src/motion/shared-ball.mjs) advances gravity once, solves all contacts in stable ID order between each round of joint and ground constraints, then integrates the ball once. Inspect `trial.field.prop` for the live sphere and `trial.touches` for consecutive loaded ticks per probe with player, link and world impulse on the ball in N·s.
+
+Both rates produced two left-foot strikes, around 3.00 and 3.94 s. Maximum measured overlap stayed below 0.06 mm. The second strike reversed the forward velocity at both rates. The ball kept rolling after the walkers stopped. Its positions at that moment differed by about 43 cm between rates, mainly sideways. A second setup at 6 m spacing and 7.5 cm offset produced secondary shin contacts, with four total contact intervals at 240 Hz and six at 480 Hz. Treat exact return paths and secondary touches as rate-sensitive.
+
+The check rotates and translates the scene, reverses input order and sums measured momentum over every link of each walker against gravity, floor and ball reactions. A distant ball follows the discrete ballistic solution and leaves both bodies unchanged. The ball interacts with the common level floor and body probes. Host clearance queries do not act on it.
+
 ## Evidence and limits
 
 In the default three-person test the eastbound walker begins braking about 2.91 m into the approach, settles near 3.82 m and resumes at 9.5 s. All three arrive in about 20.4 s, with at least 1.03 m between centers. Disabling observation in the two-person crossing yields an overlap. A permanent closure times out. Removing one traveler's friction produces a fall with no forward center travel.

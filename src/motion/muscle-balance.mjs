@@ -99,7 +99,7 @@ export function muscleBalance(body, hz = 240) {
     const ticks = Math.round(.1 * hz);
     pushes.push({ site: link.site, ticks, fx: x / (ticks * dt), fz: z / (ticks * dt) });
   }
-  function step() {
+  function recruit() {
     model.prepare(state.gravity);
     const moving = state.travel?.active && !state.bracing;
     const demand = moving ? state.travel.plan(target) : policy.plan(target);
@@ -111,9 +111,15 @@ export function muscleBalance(body, hz = 240) {
       for (const i of p.site.link.path) model.force[i] += p.fx * J[0][i] + p.fz * J[2][i];
       if (!--p.ticks) pushes.splice(k, 1);
     }
-    model.advance(dt, state.friction, 0, 24, state.contacts);
+  }
+  function finish() {
     state.time += dt;
     if (model.com.position[1] < .54 * body.scale) state.fallen = true;
   }
-  return Object.assign(state, { step, reset, push });
+  function step() {
+    recruit();
+    model.advance(dt, state.friction, 0, 24, state.contacts);
+    finish();
+  }
+  return Object.assign(state, { step, recruit, finish, reset, push });
 }

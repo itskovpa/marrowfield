@@ -210,14 +210,16 @@ export function articulatedTree(links, probes) {
       }
     }
   }
-  function advance(dt, friction, floor = 0, iterations = 24, contacts = null) {
+  // Phase boundaries allow a shared contact solve across multiple trees.
+  function freeStep(dt) {
     for (let k = 0; k < 3; k++) momentum[k] = com.kg * com.velocity[k] + dt * (force[k] - free[k]);
     momentum[1] -= dt * gravityY * com.kg;
     factor(dt);
     for (const j of joints) force[j.index] -= j.damping * v[j.index];
     solve(force, scratch);
     apply(scratch, dt);
-    contacts?.begin(contactBody, dt, gravityY, floor, friction);
+  }
+  function prepareConstraints(dt, floor) {
     active.length = stops.length = 0;
     for (const j of joints) {
       const i = j.index, margin = .06 + Math.abs(v[i]) * dt;
@@ -242,27 +244,27 @@ export function articulatedTree(links, probes) {
       }
       active.push(p);
     }
-    for (let pass = 0; pass < iterations; pass++) {
-      for (const j of stops) {
-        const rate = v[j.index], change = Math.max(j.low, Math.min(j.high, rate)) - rate;
-        if (change) apply(j.response, change / j.response[j.index]);
-      }
-      for (const p of active) {
-        const { J, impulse: u, inverse: inv, response: r } = p;
-        const normal = Math.max(0, u[1] + (p.limit - dot(J[1], v)) * inv[1]);
-        apply(r[1], normal - u[1]);
-        u[1] = normal;
-        const x = u[0] - dot(J[0], v) * inv[0] * .8;
-        const z = u[2] - dot(J[2], v) * inv[2] * .8;
-        const gain = Math.min(1, friction * normal / Math.max(1e-14, Math.hypot(x, z)));
-        apply(r[0], x * gain - u[0]);
-        apply(r[2], z * gain - u[2]);
-        u[0] = x * gain;
-        u[2] = z * gain;
-      }
-      contacts?.solve();
+  }
+  function solveConstraints(friction) {
+    for (const j of stops) {
+      const rate = v[j.index], change = Math.max(j.low, Math.min(j.high, rate)) - rate;
+      if (change) apply(j.response, change / j.response[j.index]);
     }
-    contacts?.finish();
+    for (const p of active) {
+      const { J, impulse: u, inverse: inv, response: r } = p;
+      const normal = Math.max(0, u[1] + (p.limit - dot(J[1], v)) * inv[1]);
+      apply(r[1], normal - u[1]);
+      u[1] = normal;
+      const x = u[0] - dot(J[0], v) * inv[0] * .8;
+      const z = u[2] - dot(J[2], v) * inv[2] * .8;
+      const gain = Math.min(1, friction * normal / Math.max(1e-14, Math.hypot(x, z)));
+      apply(r[0], x * gain - u[0]);
+      apply(r[2], z * gain - u[2]);
+      u[0] = x * gain;
+      u[2] = z * gain;
+    }
+  }
+  function finishStep(dt) {
     for (let k = 0; k < 3; k++) previousCenter[k] = com.position[k];
     for (let i = 6; i < n; i++) q[i] += dt * v[i];
     const spin = [v[3], v[4], v[5]], angle = Math.hypot(...spin) * dt;
@@ -272,6 +274,17 @@ export function articulatedTree(links, probes) {
     }
     locate();
     recoverTranslation(dt);
+  }
+  function advance(dt, friction, floor = 0, iterations = 24, contacts = null) {
+    freeStep(dt);
+    contacts?.begin(contactBody, dt, gravityY, floor, friction);
+    prepareConstraints(dt, floor);
+    for (let pass = 0; pass < iterations; pass++) {
+      solveConstraints(friction);
+      contacts?.solve();
+    }
+    contacts?.finish();
+    finishStep(dt);
   }
   function reset() {
     q.fill(0);
@@ -283,5 +296,6 @@ export function articulatedTree(links, probes) {
     locate();
   }
   reset();
-  return { q, v, rotation, mass, free, force, links, joints, probes, com, prepare, advance, reset, push, locate };
+  return { q, v, rotation, mass, free, force, links, joints, probes, com, prepare, advance, reset, push, locate,
+    contactBody, freeStep, prepareConstraints, solveConstraints, finishStep };
 }

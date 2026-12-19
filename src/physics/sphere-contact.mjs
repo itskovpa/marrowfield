@@ -30,9 +30,10 @@ export function sphereContacts(prop, initialFriction = .5) {
   const { position, velocity, spin, kg, inertia, radius } = prop;
   const pool = [], contacts = [], ground = constraint(0);
   const fromBody = vec(), fromFloor = ground.impulse;
-  let body, dt, supported;
+  let dt, supported;
 
-  function prepare(c, probe, gap, mu, x, y, z) {
+  function prepare(c, probe, gap, mu, x, y, z, body = null) {
+    c.body = body;
     c.probe = probe;
     c.gap = gap;
     c.friction = mu;
@@ -62,7 +63,6 @@ export function sphereContacts(prop, initialFriction = .5) {
   }
 
   function begin(port, step, gravity, floor, floorFriction) {
-    body = port;
     dt = step;
     velocity[1] -= gravity * dt;
     contacts.length = 0;
@@ -71,6 +71,11 @@ export function sphereContacts(prop, initialFriction = .5) {
     const gap = position[1] - radius - floor;
     supported = gap <= Math.max(.002, dt * (1 - velocity[1]));
     if (supported) prepare(ground, null, gap, floorFriction, 0, 1, 0);
+    if (Array.isArray(port)) {
+      for (const body of port) include(body);
+    } else include(port);
+  }
+  function include(body) {
     for (const p of body.probes) {
       const dx = position[0] - p.position[0], dy = position[1] - p.position[1], dz = position[2] - p.position[2];
       const reach = radius + p.radius;
@@ -85,19 +90,19 @@ export function sphereContacts(prop, initialFriction = .5) {
       const i = contacts.length;
       if (pool[i]?.axes[0].row.length !== body.v.length) pool[i] = constraint(body.v.length);
       const c = pool[i];
-      prepare(c, p, gap, friction, dx / distance, dy / distance, dz / distance);
+      prepare(c, p, gap, friction, dx / distance, dy / distance, dz / distance, body);
       contacts.push(c);
     }
   }
 
-  function relative(a) {
-    return dot(a.unit, velocity) + dot(a.lever, spin) - dot(a.row, body.v);
+  function relative(a, body) {
+    return dot(a.unit, velocity) + dot(a.lever, spin) - (body ? dot(a.row, body.v) : 0);
   }
   // Keep the normal on the current line of centers. A predicted normal
   // applied at today's centers gives a spinning probe a fictitious
   // closing speed and even a frictionless impact a torque.
   function sweptTarget(c, speed) {
-    const { gap, probe } = c, r = radius + probe.radius, distance = r + gap;
+    const { gap, probe, body } = c, r = radius + probe.radius, distance = r + gap;
     const dx = velocity[0] - dot(probe.J[0], body.v), dy = velocity[1] - dot(probe.J[1], body.v);
     const dz = velocity[2] - dot(probe.J[2], body.v);
     const lateral2 = dt * dt * Math.max(0, dx * dx + dy * dy + dz * dz - speed * speed);
@@ -109,7 +114,7 @@ export function sphereContacts(prop, initialFriction = .5) {
     }
     return -(gap + lateral2 / (r + Math.sqrt(r * r - lateral2))) / dt;
   }
-  function update(a, total) {
+  function update(a, total, body) {
     const delta = total - a.total;
     if (!delta) return;
     a.total = total;
@@ -117,11 +122,11 @@ export function sphereContacts(prop, initialFriction = .5) {
       velocity[k] += a.unit[k] * delta / kg;
       spin[k] += a.lever[k] * delta / inertia;
     }
-    if (a.row.length) body.contactImpulse(a.row, a.response, -delta);
+    if (body) body.contactImpulse(a.row, a.response, -delta);
   }
   function project(c) {
     const [normal, first, second] = c.axes;
-    const speed = relative(normal);
+    const speed = relative(normal, c.body);
     if (c.probe && c.gap > 0) {
       c.target = sweptTarget(c, speed);
     } else if (c.probe && c.gap < 0) {
@@ -133,12 +138,12 @@ export function sphereContacts(prop, initialFriction = .5) {
     }
     const load = Math.max(0, normal.total + (c.target - speed) * c.normalGain);
     if (!load && !normal.total) return;
-    update(normal, load);
-    const u = first.total - relative(first) * c.tangentGain;
-    const v = second.total - relative(second) * c.tangentGain;
+    update(normal, load, c.body);
+    const u = first.total - relative(first, c.body) * c.tangentGain;
+    const v = second.total - relative(second, c.body) * c.tangentGain;
     const scale = Math.min(1, c.friction * load / Math.max(1e-15, Math.hypot(u, v)));
-    update(first, u * scale);
-    update(second, v * scale);
+    update(first, u * scale, c.body);
+    update(second, v * scale, c.body);
   }
   function solve() {
     for (const contact of contacts) project(contact);

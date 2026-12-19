@@ -3,6 +3,7 @@ import { trainedBypass } from './corridor.mjs';
 import { defaultTraffic, yieldTo } from './right-of-way.mjs';
 import { strideProfiles } from '../motion/muscle-gait.mjs';
 import { placedBody, probesOverlap } from '../physics/placed-body.mjs';
+import { sharedBall } from '../motion/shared-ball.mjs';
 
 const compare = (a, b) => a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
@@ -43,7 +44,7 @@ function swept(a, b) {
 // clock. Input order is retained for integration. Identity and priority
 // determine the order of observations, reports and failure attribution.
 export function sharedTrial(body, scene, routes, {
-  hz = 240, seconds = 30, decide = yieldTo, traffic = defaultTraffic,
+  hz = 240, seconds = 30, decide = yieldTo, traffic = defaultTraffic, ball = scene.ball,
 } = {}) {
   if (!Number.isSafeInteger(hz / 30) || hz < 240 || !Number.isFinite(seconds) || seconds <= 0 ||
       seconds > 30 || routes.length < 2 || typeof decide !== 'function' ||
@@ -62,6 +63,7 @@ export function sharedTrial(body, scene, routes, {
     a.lastZ = a.result.z;
   }
   const end = Math.ceil(seconds * hz), events = [];
+  const game = ball == null ? null : sharedBall(order, ball);
   const result = { tick: 0, time: 0, status: 'moving', separation: Infinity, failure: null,
     runners: actors.map(a => Object.assign(a.result, { id: a.id })) };
   let snapshot;
@@ -82,10 +84,11 @@ export function sharedTrial(body, scene, routes, {
   }
   function decideAll() {
     snapshot = Object.freeze(actors.map(a => observe(a, result.tick, result.time)));
+    const prop = game?.observe();
     for (const a of actors) {
       const self = snapshot[a.rank];
       const peers = Object.freeze(snapshot.filter(p => p !== self));
-      const id = self.stopped ? null : decide(self, peers, traffic);
+      const id = self.stopped ? null : decide(self, peers, traffic, prop);
       if (id !== null && !peers.some(p => p.id === id)) throw new RangeError('Invalid yielding decision');
       if (a.heldBy !== id) {
         events.push({ type: id === null ? 'clear' : 'yield', tick: result.tick, id: a.id, peer: id ?? a.heldBy });
@@ -101,6 +104,12 @@ export function sharedTrial(body, scene, routes, {
       for (const a of actors) {
         const { x, y, z } = a.lane;
         if (world.blocked(x, y, z, .35 * body.scale, 1.8 * body.scale)) fail('blocked', a);
+        if (game) {
+          const { position: p, radius } = game.field.prop;
+          for (const { position: q, radius: r } of a.placement.probes) {
+            if (Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < radius + r - 1e-9) fail('prop overlap', a);
+          }
+        }
       }
       if (result.status !== 'moving') return;
     }
@@ -110,7 +119,8 @@ export function sharedTrial(body, scene, routes, {
       a.lastZ = a.result.z;
       a.command(a.heldBy !== null, sense);
     }
-    for (const a of order) a.state.step();
+    if (game) game.step();
+    else for (const a of order) a.state.step();
     result.time = ++result.tick / hz;
     for (const a of order) {
       a.measure();
@@ -136,5 +146,6 @@ export function sharedTrial(body, scene, routes, {
     for (let i = 0; i < ticks && result.status === 'moving'; i++) tick();
     return result;
   }
-  return { actors, result, events, advance, get snapshot() { return snapshot; } };
+  return { actors, result, events, advance, field: game?.field, touches: game?.touches,
+    get snapshot() { return snapshot; } };
 }

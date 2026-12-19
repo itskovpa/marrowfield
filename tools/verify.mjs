@@ -30,6 +30,7 @@ run('tools/passing', ...(full ? ['--sweep'] : []));
 run('tools/muscle-gait');
 run('tools/train-crossing');
 run('tools/shared', ...(full ? ['--sweep'] : []));
+run('tools/exchange');
 run('tools/navigation');
 run('tools/replanning', ...(full ? ['--full'] : []));
 run('tools/sidestep');
