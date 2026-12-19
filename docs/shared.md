@@ -20,7 +20,7 @@ Pass a body from `buildBody`. Each route has a unique string `id`, a priority (l
 
 Build with `node tools/workbench.mjs` and open `out/junction.html` directly in a modern browser. This file includes the body recipe, simulation and software renderer. No server, host map or checkpoint is required.
 
-Run `node tools/junction-check.mjs` after the build for an optional browser check. It uses [the clip renderer's Playwright and Chrome setup](shorts.md#reproduce-locally) without FFmpeg. It verifies repeatable pixels after a backward and forward step, event seeking, camera changes, the blind failure, a ball exchange and viewport bounds after scrolling down to the last event.
+Run `node tools/junction-check.mjs` after the build for an optional browser check. It uses [the clip renderer's Playwright and Chrome setup](shorts.md#reproduce-locally) without FFmpeg. It verifies a mean absolute change below 0.01 per 8-bit channel after a backward and forward step, event seeking, camera changes, the blind failure, a ball exchange and viewport bounds after scrolling down to the last event.
 
 | Action | Key or control |
 | --- | --- |

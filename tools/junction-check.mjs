@@ -21,14 +21,25 @@ try {
   await key('c');
   assert.equal(await read('phase'), 'East yields');
   const at = await read('time');
-  const image = () => page.locator('canvas').evaluate(canvas => canvas.toDataURL());
-  const original = await image();
+  const stage = page.locator('canvas');
+  const original = await stage.evaluateHandle(c => c.getContext('2d').getImageData(0, 0, c.width, c.height));
+  const difference = () => stage.evaluate((c, prior) => {
+    const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let total = 0;
+    for (let i = 0; i < data.length; i++) total += Math.abs(data[i] - prior.data[i]);
+    return total / data.length;
+  }, original);
   await key('j');
   assert.notEqual(await read('time'), at);
   await key('n');
-  assert.equal(await image(), original);
+  assert.equal(await read('time'), at);
+  const drift = await difference();
+  console.log('Mean channel difference after rewind', drift);
+  // Canvas antialiasing can vary between accelerated and CPU draws.
+  assert(drift < .01);
   await key('v');
-  assert.notEqual(await image(), original);
+  assert(await difference() > 1);
+  await original.dispose();
   await page.locator('#log button').last().click();
   assert.equal(await read('time'), '5.53 s');
   await key('b');
