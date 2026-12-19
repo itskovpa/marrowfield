@@ -122,6 +122,42 @@ for (const kind of ['miss', 'chest', 'glance', 'hand', 'walk', 'run', 'release']
     console.log(kind, side, 'forward impulse at 240/480 Hz', a.impulse[2].toFixed(3), b.impulse[2].toFixed(3), 'N·s');
   }
 }
+// Remove hand friction 125 ms after launch while the sphere is still
+// pressing into the hand. The dry floor never touches the sphere.
+function handSlip(hz, side, slipTicks) {
+  const s = muscleBalance(body, hz), grip = s.friction;
+  for (let i = 0; i < hz / 2; i++) s.step();
+  const prop = solidSphere({ kg: 2, radius: .115, position: [side * .34, .82, .5], velocity: [0, 0, -3] });
+  const field = s.contacts = sphereContacts(prop);
+  for (let i = 0; i < hz / 8; i++) auditedStep(s);
+  const spin = prop.spin.slice();
+  assert(magnitude(spin) > 1 && magnitude(field.fromBody) > 0);
+  if (slipTicks) field.friction = 0;
+  let load = 0;
+  for (let i = 0; i < hz / 8; i++) {
+    if (i === slipTicks) field.friction = .5;
+    auditedStep(s);
+    near(magnitude(field.fromFloor), 0);
+    near(s.friction, grip);
+    if (i < slipTicks) for (let k = 0; k < 3; k++) near(prop.spin[k], spin[k]);
+    for (const c of field.contacts) if (c.normalImpulse > 0) {
+      assert.equal(c.probe.link.name, side > 0 ? 'left:hand' : 'right:hand');
+      load += cone(c.impulse, c.normal, i < slipTicks ? 0 : .5);
+    }
+  }
+  assert(load > .2);
+  near(magnitude(field.fromBody), 0);
+  const finalSpin = magnitude(prop.spin);
+  s.reset();
+  near(field.friction, .5);
+  return finalSpin;
+}
+for (const hz of [240, 480]) for (const side of [1, -1]) {
+  const dry = handSlip(hz, side, 0), slip = handSlip(hz, side, hz / 8), restored = handSlip(hz, side, hz / 40);
+  assert(dry > slip + 2 && restored > slip && restored < dry);
+  console.log(hz, 'Hz hand', side, 'spin with grip / after slip / restored after 25 ms',
+    dry.toFixed(3), slip.toFixed(3), restored.toFixed(3), 'rad/s');
+}
 console.log('Segment momentum, surface torque, unilateral force, friction cones, loss of grip and misses passed.');
 
 // Separate solver invariants from trajectory agreement. Two falls may

@@ -156,4 +156,10 @@ for (const hz of [240, 480]) {
 assert.throws(() => solidSphere({ kg: 0, radius: .1, position: [1, 2, 3] }), RangeError);
 assert.throws(() => pair([Infinity, 0, 0], [0, 0, 0], .2), RangeError);
 assert.throws(() => pair([1, 0, 0], [0, 0, 0], -1), RangeError);
+const { field } = pair([1, 0, 0], [0, 0, 0], .3);
+for (const value of [-1, NaN, Infinity]) assert.throws(() => { field.friction = value; }, RangeError);
+near(field.friction, .3);
+field.friction = 0;
+field.reset();
+near(field.friction, .3);
 console.log('Two spheres at 240/480 Hz. 4 N·s direct, 6 J dissipated, spin, slip, grazing miss and rolling passed.');

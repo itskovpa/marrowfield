@@ -20,8 +20,13 @@ function constraint(size) {
     friction: 0, target: 0, normalGain: 0, tangentGain: 0, normalImpulse: 0 };
 }
 
-export function sphereContacts(prop, friction = .5) {
-  if (!Number.isFinite(friction) || friction < 0) throw new RangeError('Invalid surface friction');
+function surfaceFriction(value) {
+  if (!Number.isFinite(value) || value < 0) throw new RangeError('Invalid surface friction');
+  return value;
+}
+
+export function sphereContacts(prop, initialFriction = .5) {
+  let friction = surfaceFriction(initialFriction);
   const { position, velocity, spin, kg, inertia, radius } = prop;
   const pool = [], contacts = [], ground = constraint(0);
   const fromBody = vec(), fromFloor = ground.impulse;
@@ -154,9 +159,14 @@ export function sphereContacts(prop, friction = .5) {
   }
   function reset() {
     prop.reset();
+    friction = initialFriction;
     contacts.length = 0;
     fromBody.fill(0);
     fromFloor.fill(0);
   }
-  return { prop, contacts, fromBody, fromFloor, begin, solve, finish, reset };
+  return {
+    prop, contacts, fromBody, fromFloor, begin, solve, finish, reset,
+    get friction() { return friction; },
+    set friction(value) { friction = surfaceFriction(value); },
+  };
 }
