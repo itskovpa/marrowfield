@@ -34,7 +34,7 @@ function stepAside(shift, hz, grip = .85) {
   }
   const travel = model.com.position[0] - start[0];
   if (!grip) {
-    assert(Math.abs(impulse) < 1e-6 && Math.abs(travel) < .001 && state.fallen);
+    assert(Math.abs(impulse) < 1e-6 && Math.abs(travel) < 1e-10 && state.fallen);
     return;
   }
   assert.equal(leading, Math.sign(shift));

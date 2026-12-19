@@ -10,6 +10,8 @@ Every tick, the [planner](../src/motion/muscle-gait.mjs) compares measured cente
 
 The 64 opposing muscle-tendon units on 32 joint axes turn those requests into tension with delayed activation and torque feedback. Contact impulses come from the articulated body's floor solver. No step pins a sole, sets the pelvis position or guarantees lift-off. A braking request can trim future foot placements within bounds. A late request can miss the target.
 
+The [articulated solver](../src/physics/articulated.mjs) advances total linear momentum from external forces and impulses. Each time step advances the mass center by that new momentum times the step duration divided by total mass. After rotating the segments it recovers the pelvis translation from the mass-weighted geometry. The [ballistic test](../tools/muscle-balance.mjs) independently sums link positions and checks all three directions during an airborne hand impulse and muscle contractions.
+
 ```js
 import { stance } from './src/motion/stance.mjs';
 

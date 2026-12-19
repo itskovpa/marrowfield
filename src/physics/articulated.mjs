@@ -27,7 +27,7 @@ export function articulatedTree(links, probes) {
   const matrix = () => Array.from({ length: n }, vector);
   const q = vector(), v = vector(), force = vector(), free = vector(), scratch = vector();
   const mass = matrix(), lower = matrix();
-  const momentum = [0, 0, 0];
+  const momentum = [0, 0, 0], previousCenter = [0, 0, 0];
   let gravityY = 0;
   const com = { kg: links.reduce((sum, link) => sum + link.kg, 0), position: [0, 0, 0], velocity: [0, 0, 0] };
   const root = links[0], rotation = identity.slice();
@@ -165,16 +165,30 @@ export function articulatedTree(links, probes) {
   }
   const active = [], stops = [];
   // Integrate the three cyclic translation momenta in world coordinates.
-  // After rotation, J(q) changes. Recover base velocity from P = sum(m J v)
-  // using the new axes. No position or rest-pose target enters this update.
-  function recoverTranslation() {
+  // Integrate the center coordinate with the same post-impulse momentum
+  // used for velocity. Advancing the pelvis alone loses the finite change
+  // of each rotating limb's lever. All relative positions and J stay fixed
+  // under the common translation, including for welded child frames.
+  function recoverTranslation(dt) {
     for (let k = 0; k < 3; k++) {
       for (const p of active) momentum[k] += p.impulse[k];
       const speed = momentum[k] / com.kg, delta = speed - com.velocity[k];
+      const step = previousCenter[k] - com.position[k] + dt * speed;
+      q[k] += step;
+      axes[3].origin[k] += step;
+      com.position[k] += step;
       v[k] += delta;
       com.velocity[k] = speed;
-      for (const link of links) link.site.velocity[k] += delta;
-      for (const p of probes) p.velocity[k] += delta;
+      for (const j of joints) j.origin[k] += step;
+      for (const link of links) {
+        if (link.frame !== link.parent?.frame) link.frame[4 * k + 3] += step;
+        link.site.position[k] += step;
+        link.site.velocity[k] += delta;
+      }
+      for (const p of probes) {
+        p.position[k] += step;
+        p.velocity[k] += delta;
+      }
     }
   }
   function advance(dt, friction, floor = 0, iterations = 24) {
@@ -227,14 +241,15 @@ export function articulatedTree(links, probes) {
         u[2] = z * gain;
       }
     }
-    for (let i = 0; i < n; i++) if (i < 3 || i >= 6) q[i] += dt * v[i];
+    for (let k = 0; k < 3; k++) previousCenter[k] = com.position[k];
+    for (let i = 6; i < n; i++) q[i] += dt * v[i];
     const spin = [v[3], v[4], v[5]], angle = Math.hypot(...spin) * dt;
     if (angle > 0) {
       const next = compose(rotate(spin, angle), rotation);
       for (let i = 0; i < 12; i++) rotation[i] = next[i];
     }
     locate();
-    recoverTranslation();
+    recoverTranslation(dt);
   }
   function reset() {
     q.fill(0);

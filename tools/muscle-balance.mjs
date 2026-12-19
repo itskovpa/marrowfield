@@ -55,6 +55,28 @@ near(m.com.velocity[0] * m.com.kg, 1);
 near(m.com.velocity[2] * m.com.kg, 2);
 assert(Math.abs(m.v[m.byName['left:hand'].joints[0].index]) > .1);
 
+// Internal torques and rapid rotations cannot displace the ballistic
+// center. Reconstruct it from individual links, independently of com.
+const origin = m.com.position.slice();
+for (let tick = 1; tick <= 120; tick++) {
+  m.prepare(9.81);
+  muscles.drive(demand, 1, dt);
+  m.advance(dt, .85, -5);
+  const expected = [tick * dt / m.com.kg, -9.81 * tick * (tick + 1) * dt * dt / 2, 2 * tick * dt / m.com.kg];
+  for (let k = 0; k < 3; k++) {
+    const center = m.links.reduce((sum, link) => sum + link.kg * link.site.position[k], 0) / m.com.kg;
+    near(center - origin[k], expected[k], 1e-10);
+  }
+}
+const sampleGeometry = () => [
+  ...m.links.flatMap(link => [...link.frame, ...link.site.position, ...link.site.velocity]),
+  ...m.joints.flatMap(joint => [...joint.origin]),
+  ...m.probes.flatMap(p => [...p.position, ...p.velocity]),
+];
+const integrated = sampleGeometry();
+m.locate();
+sampleGeometry().forEach((value, i) => near(value, integrated[i], 1e-10));
+
 function challenge(hz, x, z, drop = false) {
   const s = muscleBalance(body, hz), { model } = s;
   run(s, .5);

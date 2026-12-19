@@ -6,6 +6,8 @@
 
 ## L002
 
+**Position and momentum · 2026-12-19.** Zero lateral momentum still allowed roughly 0.6 mm of displacement during a frictionless sidestep and fall at 240 Hz. Integrating pelvis velocity alone missed the finite rotation of each mass relative to the root. Integrate the center coordinate from the same external impulse balance, then recover the floating base from the new segment geometry. Guard [ballistic travel and geometry reconstruction](../tools/muscle-balance.mjs) and [loss of grip](../tools/sidestep.mjs).
+
 **Overtaking · 2026-12-19.** A clear forward path did not capture other actors catching up from behind. Their reported velocities could be zero while their positions changed. Estimate motion from successive poses with stable identity. Check side clearance before stepping away, keep solving the stance and allow a departing actor to clear the path. Guard the [standing sidestep](../tools/sidestep.mjs) with mirrored shifts, a rotated lane, grip loss, an unobserved actor and an intentionally late warning.
 
 **Checkpoint evaluation · 2026-12-19.** Equal arrival totals on one seed set hid a failure after a temporary closure at 480 Hz and lost trips on new layouts. Require paired outcomes and compare the actual cases lost. Reject new falls or mismatched starts. Keep candidate selection separate from [evaluation](../tools/qualify-navigation.mjs). An external physics runtime exhausted its own memory after repeated world creation in one worker. Release scenes and bound the number of worlds per worker.
