@@ -21,6 +21,19 @@ const later = generationPlan({ ...saved, generation: 4, policy: refine.policies[
 assert.equal(later.policies[2].returnBuffer, .5);
 const seen = new Set(trafficCases(seed, 1024).map(s => s.seed));
 assert(trafficCases(seed, 1024, true).every(s => !seen.has(s.seed)));
+const standard = trafficScene({ kind: 'detour', seed });
+for (const eastShift of [-.05, .05]) {
+  const shifted = trafficScene({ kind: 'detour', seed, eastShift });
+  assert.deepEqual(shifted.routes[0], standard.routes[0]);
+  const a = standard.routes[1], b = shifted.routes[1];
+  assert(Math.abs(a.x - b.x - eastShift) < 1e-10);
+  assert(Math.abs(a.x + a.distance - b.x - b.distance) < 1e-10);
+  for (const t of [0, 2, 2.5, 3, 10]) {
+    standard.tick(t);
+    shifted.tick(t);
+    assert.deepEqual(shifted.boxes, standard.boxes);
+  }
+}
 for (const scene of resumed.cases) {
   const { routes } = trafficScene(scene);
   assert(routes.length >= 2 && routes.every(r => r.distance > 1.16));

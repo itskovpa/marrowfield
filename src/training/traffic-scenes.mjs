@@ -18,7 +18,7 @@ export function trafficCases(seed, count, evaluation = false) {
   }));
 }
 
-export function trafficScene({ kind, seed }) {
+export function trafficScene({ kind, seed, eastShift = 0 }) {
   switch (kind) {
     case 'crossing': return junction();
     case 'running': return junction({ gait: 'run', east: 4, north: 4 });
@@ -31,7 +31,7 @@ export function trafficScene({ kind, seed }) {
   }
   if (!kinds.includes(kind) || seed !== (seed >>> 0)) throw new RangeError('Invalid traffic case');
   const next = randomStream(seed), unit = () => next() / 2 ** 32;
-  const north = 3.5 + 3 * unit(), east = north + 2.4 * (unit() - .5);
+  const north = 3.5 + 3 * unit(), east = north + 2.4 * (unit() - .5) + eastShift;
   const angle = 1.05 + 1.1 * unit();
   if (kind === 'three-way') return junction({ north, east, third: true, angle: 1.4 + .34 * unit() });
   if (kind === 'temporary' || kind === 'detour') {
