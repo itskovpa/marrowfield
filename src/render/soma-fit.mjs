@@ -1,4 +1,4 @@
-const chains = [[2,1,0,6,7,8], [5,4,3,9,10,11]];
+const chains = [[2,1,0,18,20,6,7,8], [19,5,4,3,9,10,11,21]];
 const mid = (a,b) => [(a[0]+b[0])/2, (a[1]+b[1])/2];
 
 export function drawFit(ctx, project, joints, selected, mode) {
@@ -14,7 +14,7 @@ export function drawFit(ctx, project, joints, selected, mode) {
   function draw(key, color, radius) {
     const points = joints.map(j => project(...j[key]));
     const lines = chains.map(chain => chain.map(i => points[i]));
-    lines.push([mid(points[3], points[9]), ...points.slice(12)]);
+    lines.push([mid(points[3], points[9]), ...points.slice(12,18)]);
     for (const line of lines) {
       stroke(line, '#09181acc', 4);
       stroke(line, color, 2);
@@ -31,7 +31,7 @@ export function drawFit(ctx, project, joints, selected, mode) {
   }
   if (mode !== 'rig') draw('soma', '#ffad51', 5);
   if (mode !== 'soma') draw('rig', '#68f1dc', 3.4);
-  if (mode === 'both') {
+  if (mode === 'both' && selected >= 0) {
     const joint = joints[selected];
     const a = project(...joint.rig), b = project(...joint.soma);
     stroke([a,b], '#ffffff', 1.5);

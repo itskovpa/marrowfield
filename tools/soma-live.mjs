@@ -64,10 +64,16 @@ try {
     await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) > 2.2);
     await page.keyboard.press('p');
     await page.waitForFunction(() => document.querySelector('#torque').value === '0.0 N·m');
+    assert(!latest.driven && latest.pose[0][2] < .4);
+    assert.equal(await page.locator('#range').textContent(), '-160.0° to 0.0°');
+    assert.equal(await page.locator('#target').textContent(), 'Off');
+    assert.equal(await page.locator('#gap').textContent(), '0.0 cm');
+    assert.equal(await page.locator('#event').textContent(), 'Motors off · Limits on');
     await page.keyboard.press('0');
     await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) < .5);
     await page.selectOption('#clip', 'Jog');
     await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) > 1);
+    assert(latest.driven && latest.torque.some(t => t !== 0));
     if (errors.length) throw errors[0];
     console.log('Live WASD, focus loss, fit overlay, push, release, pause, restart and motion switch passed');
   } else await once(page, 'close');

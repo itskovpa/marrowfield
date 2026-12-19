@@ -69,17 +69,19 @@ h2 + select{margin-bottom:8px}
 <label>Mean joint gap <output id="mean"></output></label>
 <select id="landmark" aria-label="Joint landmark"><option>Largest gap</option></select>
 <label><span id="joint"></span><output id="gap"></output></label>
-<p>World-space gap at 12 limb and 6 spine, neck and head pivots. The white ring marks the selected pair.</p>
+<p>World-space gap at 22 joint pivots. The white ring marks the selected pair.</p>
 </div>
 <h2>Disturbances</h2>
 <div class="row"><button id="push">Push · T</button><button id="off">Release · U</button></div>
 <p id="hint"></p>
 <h2>Joint feedback</h2>
 <select id="axis" aria-label="SOMA motor"></select>
+<label>Allowed range <output id="range"></output></label>
 <label>Target angle <output id="target"></output></label>
 <label>Actual angle <output id="angle"></output></label>
 <label>Motor torque <output id="torque"></output></label>
 <label>Tracking error <output id="error"></output></label>
-<p>Mean position error over 53 simulated bodies, including hinge carriers. Angles and torque belong to the SOMA skeleton. Fingers are posed.</p>
+<p>Release cuts motor torque. The 52 hinge axes, stops, passive damping and contacts remain active. Fingers are posed.</p>
+<p>Tracking error averages 53 simulated bodies, including hinge carriers.</p>
 <p>ProtoMotions · Anatomical SOMA FSQ<br>BONES-SEED · MuJoCo · 30 Hz control</p>
 </aside></body></html>

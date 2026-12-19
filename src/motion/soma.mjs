@@ -1,10 +1,17 @@
 import { compose, identity, rotate, transform } from '../geometry/frame.mjs';
+import { rigidPart } from '../geometry/binding.mjs';
 import { poseDigits, poseCarpus } from '../anatomy/digits.mjs';
 import { spinePivot } from '../anatomy/spine.mjs';
 import { handShape } from './gesture.mjs';
 
 // SOMA +X forward, +Y left, +Z up. Marrowfield +Z forward, +X left, +Y up.
-// A cyclic basis change preserves handedness. Quaternions are MuJoCo wxyz.
+const point = ([x,y,z]) => [y,z,x];
+const minus = (a,b) => a.map((v,i) => v-b[i]);
+const mirror = [-1,0,0,0, 0,1,0,0, 0,0,1,0];
+const relaxed = handShape(.24);
+const forward = [0,0,1], zero = [0,0,0];
+const sole = .045; // Pinned MJCF heel depth below the ankle, metres.
+
 function orientation([, , , w, z, x, y]) {
   const scale = 2 / (x*x + y*y + z*z + w*w);
   return [
@@ -20,64 +27,99 @@ function attach(frame, local, world) {
   return frame;
 }
 
-const mirror = [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
-const forward = [0, 0, 1];
-const relaxed = handShape(.24);
+// Calibrate once in neutral body coordinates. The rank-one correction maps
+// the authored bone vector to its physical offset, preserving cross sections.
+// Every frame then uses only rigid motion of that fixed shape.
+function link(basis, from, to, offset) {
+  const span = minus(to, from), squared = span.reduce((s,v) => s+v*v, 0);
+  const delta = minus(offset, transform(basis, span, 0));
+  const shape = basis.slice();
+  for (let i=0; i<3; i++) for (let j=0; j<3; j++) shape[i*4+j] += delta[i]*span[j]/squared;
+  return { basis, shape, from };
+}
 
-export function somaBinding({ body, digits }, bodies) {
-  const index = new Map(bodies.map((name, i) => [name, i]));
+export function toePivot(body, offset) {
+  return [body.ankle[0], body.ankle[1] * (1 + offset[1]/sole), offset[2]];
+}
+
+// Keep the general-purpose rig reusable by other controllers. Each SOMA toe
+// hinge carries all phalanges on its side, leaving metatarsals on the foot.
+export function somaRig(rig) {
+  const parts = rig.parts.map(part => /^toe-\d-[123]$/.test(part.bone)
+    ? { ...part, frame: part.side+':toes' } : part);
+  return { ...rig, parts };
+}
+
+export function somaBinding(rig, bodies, rest) {
+  const { body, digits } = rig;
+  if (rest?.length !== bodies.length) throw new Error('Rebuild SOMA data with neutral joint positions');
+  const index = new Map(bodies.map((name,i) => [name,i]));
+  const neutral = name => point(rest[index.get(name)]);
+  const offset = (a,b) => minus(neutral(b),neutral(a));
   const { scale, shoulder, elbow, hip, knee, ankle } = body;
-  const wrist = [0, -body.forearmM, 0], zero = [0, 0, 0];
-  const armBind = rotate(forward, Math.atan2(shoulder[1] - elbow[1], elbow[0] - shoulder[0]));
-  const lowerBind = rotate(forward, Math.PI / 2);
-  // Match limb lengths without stretching bones. Preserve root travel in metres.
-  const length = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
-  // Sagittal offsets from the pinned MJCF. Both segments slope backward at rest.
-  const upper = [.4322, .008], lowerLeg = [.4216, .0348];
-  const legScale = (length(hip, knee) + length(knee, ankle)) / (Math.hypot(...upper) + Math.hypot(...lowerLeg));
-  const thighBind = rotate(forward, Math.atan2(hip[0] - knee[0], hip[1] - knee[1]));
-  const shinBind = rotate(forward, Math.atan2(knee[0] - ankle[0], knee[1] - ankle[1]));
-  const upperRest = compose(rotate([1,0,0], Math.atan2(upper[1], upper[0])), thighBind);
-  const lowerRest = compose(rotate([1,0,0], Math.atan2(lowerLeg[1], lowerLeg[0])), shinBind);
-  const unit = scale / 1000;
+  const wrist = [0,-body.forearmM,0], socket = minus(shoulder,elbow);
+  const armBind = rotate(forward, Math.atan2(socket[1],-socket[0]));
+  const lowerBind = rotate(forward, Math.PI/2);
+  const clavicle = [.024*scale, 1.444*scale, .077*scale];
+  const unit = scale/1000;
+  const spine = [
+    ['Spine1',['L5','L4']], ['Spine2',['L3','L2']], ['Chest',['L1','chest']],
+    ['Neck1',['C7','C6','C5','neck']], ['Neck2',['C4','C3']], ['Head',['C2','C1','head','jaw']],
+  ].map(([name,keys]) => ({ name, keys, pivot: spinePivot(keys[0][0], +keys[0][1], unit) }));
+  for (const [i,s] of spine.entries()) {
+    const next = spine[i+1];
+    if (next) s.link = link(identity, s.pivot, next.pivot, offset(s.name,next.name));
+  }
+  const sides = ['Left','Right'].map(side => {
+    const prefix = side.toLowerCase()+':', reflect = side === 'Left' ? identity : mirror;
+    const span = (a,b) => offset(side+a, side+b);
+    const foot = reflect.slice();
+    foot[5] = sole/ankle[1];
+    const toe = toePivot(body, span('Foot','ToeBase'));
+    return { side, prefix, reflect, hipOffset: offset('Hips',side+'Leg'),
+      foot: { basis: reflect, shape: foot, from: ankle },
+      toes: { basis: reflect, shape: foot, from: toe },
+      girdle: link(reflect, clavicle, shoulder, span('Shoulder','Arm')),
+      arm: link(compose(reflect,armBind), socket, zero, span('Arm','ForeArm')),
+      lower: link(compose(reflect,lowerBind), zero, wrist, span('ForeArm','Hand')),
+      thigh: link(reflect, hip, knee, span('Leg','Shin')),
+      shin: link(reflect, knee, ankle, span('Shin','Foot')) };
+  });
+  const hipCenter = sides[0].hipOffset.map((v,i) => (v+sides[1].hipOffset[i])/2);
+  const pelvis = link(identity,[0,hip[1],0],spine[0].pivot,minus(offset('Hips','Spine1'),hipCenter));
+
   return function bind({ pose }) {
     const source = name => pose[index.get(name)];
     const frame = name => orientation(source(name));
-    const a = source('LeftLeg'), b = source('RightLeg');
-    const center = [(a[1]+b[1])/2, (a[2]+b[2])/2 * legScale + ankle[1] - .045 * legScale, (a[0]+b[0])/2];
-    const frames = { pelvis: attach(frame('Hips'), [0, hip[1], 0], center) };
-    let parent = frames.pelvis;
-    for (const [region, chain] of [['L', ['Spine1','Spine1','Spine2','Spine2','Chest']],
-      ['C', ['Neck1','Neck1','Neck1','Neck2','Neck2','Head','Head']]]) {
-      for (let j = 0; j < chain.length; j++) {
-        const n = chain.length - j, pivot = spinePivot(region, n, unit);
-        parent = frames[region + n] = attach(frame(chain[j]), pivot, transform(parent, pivot));
-      }
+    const joint = name => point(source(name));
+    function placed(name, { basis, shape, from }, pivot = joint(name)) {
+      const rotation = frame(name);
+      const result = attach(compose(rotation,shape), from, pivot);
+      result[rigidPart] = attach(compose(rotation,basis), from, pivot);
+      return result;
     }
-    frames.chest = frames.L1;
-    frames.neck = frames.C5;
-    frames.head = frames.jaw = frames.C1;
-    for (const side of ['Left', 'Right']) {
-      const prefix = side.toLowerCase() + ':', reflect = side === 'Left' ? identity : mirror;
-      const limb = name => compose(frame(side + name), reflect);
-      for (const name of ['head','chest','pelvis']) frames[prefix + name] = compose(frames[name], reflect);
-      const clavicle = [.024*scale, 1.444*scale, .077*scale];
-      const girdle = frames[prefix+'girdle'] = attach(limb('Shoulder'), clavicle, transform(frames[prefix+'chest'], clavicle));
-      const arm = compose(limb('Arm'), armBind);
-      // Marrowfield's entire arm mesh uses the elbow as its bind origin.
-      attach(arm, shoulder, transform(girdle, shoulder));
-      const joint = transform(arm, elbow);
-      frames[prefix+'humerus'] = frames[prefix+'hinge'] = attach(arm, zero, joint);
-      const lower = attach(compose(limb('ForeArm'), lowerBind), zero, joint);
-      frames[prefix+'ulna'] = frames[prefix+'radius'] = lower;
-      frames[prefix+'hand'] = attach(compose(limb('Hand'), lowerBind), wrist, transform(lower, wrist));
-      poseCarpus(frames, prefix, wrist);
-      poseDigits(digits, frames, prefix, relaxed);
-      const thigh = compose(limb('Leg'), upperRest);
-      frames[prefix+'thigh'] = attach(thigh, hip, transform(frames[prefix+'pelvis'], hip));
-      const shin = compose(limb('Shin'), lowerRest);
-      frames[prefix+'shin'] = frames[prefix+'patella'] = attach(shin, knee, transform(thigh, knee));
-      frames[prefix+'foot'] = attach(limb('Foot'), ankle, transform(shin, ankle));
+    const root = attach(frame('Hips'),zero,joint('Hips'));
+    const center = transform(root,hipCenter);
+    const frames = { pelvis: placed('Hips',pelvis,center) };
+    for (const s of spine) {
+      const part = s.link ? placed(s.name,s.link) : attach(frame(s.name),s.pivot,joint(s.name));
+      for (const key of s.keys) frames[key] = part;
+    }
+    for (const s of sides) {
+      const { side, prefix, reflect } = s;
+      for (const name of ['head','chest']) frames[prefix+name] = compose(frames[name],reflect);
+      frames[prefix+'pelvis'] = attach(compose(root,reflect),hip,transform(root,s.hipOffset));
+      frames[prefix+'girdle'] = placed(side+'Shoulder',s.girdle);
+      frames[prefix+'humerus'] = frames[prefix+'hinge'] = placed(side+'Arm',s.arm);
+      frames[prefix+'ulna'] = frames[prefix+'radius'] = placed(side+'ForeArm',s.lower);
+      const hand = side+'Hand';
+      frames[prefix+'hand'] = attach(compose(compose(frame(hand),reflect),lowerBind),wrist,joint(hand));
+      poseCarpus(frames,prefix,wrist);
+      poseDigits(digits,frames,prefix,relaxed);
+      frames[prefix+'thigh'] = placed(side+'Leg',s.thigh);
+      frames[prefix+'shin'] = frames[prefix+'patella'] = placed(side+'Shin',s.shin);
+      frames[prefix+'foot'] = placed(side+'Foot',s.foot);
+      frames[prefix+'toes'] = placed(side+'ToeBase',s.toes);
     }
     return { segmentFrames: frames, mass: { x: center[0], y: center[1], z: center[2] },
       trail: [], feet: [], support: { hull: [], points: [] } };

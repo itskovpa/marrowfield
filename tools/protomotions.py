@@ -78,6 +78,18 @@ def make_model(robot):
     model.opt.timestep = 1 / fps
     model.opt.integrator = mj.mjtIntegrator.mjINT_IMPLICITFAST
     model.geom_friction[:, 0] = 1
+    # Keep the same unilateral stops under power and during free fall. Start
+    # braking just inside the range so the compliant solve has room to act.
+    if (model.jnt_type[0] != mj.mjtJoint.mjJNT_FREE or
+            not np.all(model.jnt_type[1:] == mj.mjtJoint.mjJNT_HINGE) or
+            not np.all(model.jnt_limited[1:]) or
+            model.opt.disableflags & (mj.mjtDisableBit.mjDSBL_LIMIT | mj.mjtDisableBit.mjDSBL_CONSTRAINT)):
+        raise ValueError("Expected a free pelvis and limited SOMA hinge axes")
+    model.jnt_solref[1:] = [2 * model.opt.timestep, 1.]
+    model.jnt_margin[1:] = np.deg2rad(1.)
+    # Empirical unloaded damping, in N m s/rad. The powered PD controller
+    # already supplies velocity feedback. Never use a passive position servo.
+    passive = .10 * model.dof_damping
     model.jnt_stiffness[:] = 0
     model.dof_damping[:] = 0
     gains = robot["control"]["override_control_info"]
@@ -95,14 +107,14 @@ def make_model(robot):
         model.actuator_forcelimited[i] = True
         model.actuator_forcerange[i] = [-info["effort_limit"], info["effort_limit"]]
     mj.mj_setConst(model, mj.MjData(model))
-    return model
+    return model, passive
 
 
 class Tracker:
     def __init__(self):
         cfg = json.loads((BUNDLE / "resolved_configs.json").read_text())["configs"]
         robot, env = cfg["robot"], cfg["env"]
-        self.model = make_model(robot)
+        self.model, self.passive = make_model(robot)
         m = self.model
         self.contacts = m.opt.cone, m.opt.impratio, m.geom_solref[:, 0].copy()
         if self.model.nu != 52 or self.model.nbody != 54:
@@ -130,7 +142,18 @@ class Tracker:
         self.vel = np.empty((self.model.nbody - 1, 6))
         self.semantic = [i for i in range(1, self.model.nbody) if not self.model.body(i).name.endswith("_link")]
 
+    def set_drive(self, enabled):
+        m = self.model
+        if enabled:
+            m.opt.disableflags &= ~int(mj.mjtDisableBit.mjDSBL_ACTUATION)
+            m.dof_damping[:] = 0
+        else:
+            m.opt.disableflags |= mj.mjtDisableBit.mjDSBL_ACTUATION
+            m.dof_damping[:] = self.passive
+        self.driven = enabled
+
     def reset(self, clip):
+        self.set_drive(True)
         manual = clip == "manual"
         self.steering = None
         m = self.model
@@ -163,9 +186,7 @@ class Tracker:
             mj.mj_forward(self.model, d)
 
     @torch.inference_mode()
-    def step(self, force=(0, 0, 0), drive=True, command=(0, 0, 0)):
-        if not self.steering and self.frame >= self.end:
-            raise StopIteration
+    def command_motors(self, command):
         d, m = self.data, self.model
         for i, row in enumerate(self.vel):
             mj.mj_objectVelocity(m, d, mj.mjtObj.mjOBJ_XBODY, i + 1, row, 0)
@@ -180,17 +201,21 @@ class Tracker:
         codes = torch.round(torch.tanh(self.encode(targets)) * (4.5 * .9999))
         actions = self.decode(torch.cat((current, codes)))
         d.ctrl[:] = self.offset + self.scale * actions.numpy()
+
+    def step(self, force=(0, 0, 0), drive=True, command=(0, 0, 0)):
+        if not self.steering and self.frame >= self.end:
+            raise StopIteration
+        d, m = self.data, self.model
+        if drive != self.driven:
+            self.set_drive(drive)
+        if drive:
+            self.command_motors(command)
         d.xfrc_applied[self.chest + 1, :3] = force
-        if not drive:
-            m.opt.disableflags |= mj.mjtDisableBit.mjDSBL_ACTUATION
-        try:
-            mj.mj_step(m, d, nstep=self.substeps)
-        finally:
-            m.opt.disableflags &= ~int(mj.mjtDisableBit.mjDSBL_ACTUATION)
+        mj.mj_step(m, d, nstep=self.substeps)
         self.effort = d.qfrc_actuator[6:].copy()
-        if not drive and np.any(self.effort):
-            raise RuntimeError("Motor torque after release")
         mj.mj_forward(m, d)
+        if not drive and (np.any(self.effort) or np.any(d.qfrc_actuator)):
+            raise RuntimeError("Motor torque after release")
         self.frame += 1
 
     def error(self):
@@ -202,7 +227,7 @@ class Tracker:
         d = self.data
         # Send only semantic bodies. Joint feedback stays in SOMA axis order.
         pose = np.column_stack((d.xpos, d.xquat))[self.semantic]
-        return dict(pose=pose.round(6).tolist(), error=round(float(self.error()), 6),
+        return dict(pose=pose.round(6).tolist(), error=round(float(self.error()), 6), driven=self.driven,
                     angle=d.qpos[7:].round(5).tolist(), target=d.ctrl.round(5).tolist(),
                     torque=self.effort.round(3).tolist(), time=round(d.time, 6),
                     speed=round(float(np.linalg.norm(d.qvel[:2])), 3),
@@ -210,7 +235,13 @@ class Tracker:
 
     def describe(self):
         m = self.model
+        neutral = mj.MjData(m)
+        mj.mj_kinematics(m, neutral)
+        if not np.allclose(neutral.xquat[self.semantic], [1, 0, 0, 0]):
+            raise ValueError("Unexpected SOMA bind orientation")
         return dict(hz=self.hz, bodies=[m.body(i).name for i in self.semantic],
+                    rest=neutral.xpos[self.semantic].tolist(),
+                    limits=m.jnt_range[1:].tolist(),
                     axes=[m.actuator(i).name for i in range(m.nu)], names=CLIPS)
 
 

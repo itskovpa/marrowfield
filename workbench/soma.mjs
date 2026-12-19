@@ -1,15 +1,15 @@
 import { buildBody } from '../src/anatomy/body.mjs';
 import { buildRig } from '../src/anatomy/rig.mjs';
-import { somaBinding } from '../src/motion/soma.mjs';
+import { somaBinding, somaRig } from '../src/motion/soma.mjs';
 import { walkingView } from '../src/render/walking.mjs';
 import { somaFit } from '../src/motion/soma-fit.mjs';
 import { drawFit } from '../src/render/soma-fit.mjs';
 
 const el = id => document.getElementById(id);
-const { body, hz, bodies, axes, names, trials } = JSON.parse(el('data').textContent);
-const rig = buildRig(buildBody(body)), bind = somaBinding(rig, bodies);
+const { body, hz, bodies, rest, axes, limits, names, trials } = JSON.parse(el('data').textContent);
+const rig = somaRig(buildRig(buildBody(body))), bind = somaBinding(rig, bodies, rest);
 const canvas = el('stage'), { camera, render, project } = walkingView(canvas, rig);
-const fit = somaFit(rig.body, bodies);
+const fit = somaFit(rig.body, bodies, rest);
 for (const joint of fit.joints) el('landmark').add(new Option(joint.name));
 el('fit').onchange = el('landmark').onchange = () => dirty = true;
 const live = !trials, clip = el('clip'), scrub = el('scrub');
@@ -125,11 +125,14 @@ canvas.onwheel = e => {
 new ResizeObserver(() => dirty = true).observe(canvas);
 function draw() {
   const j = el('axis').selectedIndex;
-  for (const id of ['angle', 'target']) el(id).value = (frame[id][j] * 180 / Math.PI).toFixed(1) + '°';
+  const degrees = value => (value * 180 / Math.PI).toFixed(1) + '°';
+  el('range').value = limits[j].map(degrees).join(' to ');
+  el('angle').value = degrees(frame.angle[j]);
+  el('target').value = frame.driven ? degrees(frame.target[j]) : 'Off';
   el('torque').value = frame.torque[j].toFixed(1) + ' N·m';
-  el('error').value = (frame.error * 100).toFixed(1) + ' cm';
+  el('error').value = frame.driven ? (frame.error * 100).toFixed(1) + ' cm' : 'Off';
   el('time').textContent = frame.time.toFixed(2) + ' s';
-  el('event').textContent = !drive || (index === names.length + 1 && tick > 45) ? 'Motors off' :
+  el('event').textContent = !frame.driven ? 'Motors off · Limits on' :
     manual() && frame.pose[0][2] < .45 ? 'Down · 0 to reset' :
     (live ? frame.push : index === names.length && tick > 45 && tick < 61) ? 'Chest push' : '';
   if (!live) scrub.value = tick;
@@ -147,11 +150,13 @@ function draw() {
   el('legend').firstElementChild.hidden = mode === 'rig';
   el('legend').lastElementChild.hidden = mode === 'soma';
   const { joints, mean, worst } = fit.measure(frame, state);
-  const selected = el('landmark').selectedIndex ? el('landmark').selectedIndex - 1 : worst;
+  const automatic = !el('landmark').selectedIndex;
+  const selected = automatic ? worst : el('landmark').selectedIndex - 1;
+  const aligned = automatic && joints[worst].distance < 1e-5;
   el('mean').value = (100 * mean).toFixed(1) + ' cm';
-  el('joint').textContent = joints[selected].name;
+  el('joint').textContent = aligned ? 'All pivots aligned' : joints[selected].name;
   el('gap').value = (100 * joints[selected].distance).toFixed(1) + ' cm';
-  drawFit(canvas.getContext('2d'), project, joints, selected, mode);
+  drawFit(canvas.getContext('2d'), project, joints, aligned ? -1 : selected, mode);
 }
 async function advance(now) {
   if (playing) pending = Math.min(2, pending + (now - previous) * hz * +el('speed').value / 1000);

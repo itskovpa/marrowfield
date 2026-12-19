@@ -163,3 +163,9 @@ Replaced by [L013](#l013).
 ## L013
 
 **Owner direction · 2026-12-19 · project.** Supersedes [L008](#l008). Stop producing progress videos. Verify visible changes directly in the lab and with repeatable tests. Keep earlier material available. Resume video production only on explicit request.
+
+## L014
+
+**Owner direction and experiment · 2026-12-19 · physical rig.** A rotation-only transfer left centimetre-scale gaps at the wrists and elbows. Calibrate the artwork to the physics skeleton once. Check distal bone positions against solved pivots, including a deliberately wrong segment length to prove the check can fail. The [SOMA replay](../tools/soma-check.mjs) keeps this separate from motion tracking error.
+
+Cutting motor power preserves the allowed axes and joint stops. Checking effort at a single instant missed a powered forward evaluation, and default compliant limits let the wrist overshoot by 17° during a jogging fall. Check actuator effort through the last evaluation, passive dissipation, actual joint excursion and limits through impact. Use the same joint constraints during powered motion and [release](../tools/soma-release-check.py).

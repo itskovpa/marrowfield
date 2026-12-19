@@ -7,10 +7,10 @@ This optional backend runs NVIDIA's pretrained Anatomical SOMA tracker with CPU 
 From the repository root, run `node tools/soma-live.mjs` or double-click `tools/soma-live.cmd` on Windows after setup. This launches an isolated Chrome session and a Python process connected through standard input and output. Closing the window ends the session. Set `CHROME` or `PM_PYTHON` for alternative executable paths.
 
 - Live mode starts in **Free control**. Hold **W/S** to walk forward or backward, **A/D** to sidestep and **Q/E** to turn. Combine keys for diagonals and curves. The on-screen buttons also respond to holding. Releasing the controls or leaving the window commands a stop. The camera follows the requested heading.
-- **F** toggles the rig overlay. Orange marks NVIDIA SOMA and mint marks Marrowfield. Inspect the largest gap or select a specific joint. The readout is the 3D distance between solved SOMA and bound Marrowfield pivots in world space. The mean includes 12 limb joints and the first pivot driven by each of six axial bodies. No scale correction or alignment is applied during measurement. These are rig landmarks, not measured anatomical joint centers. Rotate the view to see depth differences.
+- **F** toggles the rig overlay. Orange marks NVIDIA SOMA and mint marks Marrowfield. Inspect the largest gap or select a specific joint. The readout is the 3D distance between solved SOMA and bound Marrowfield pivots in world space. The mean includes 12 limb joints, both clavicles, both toe hinges and six axial pivots. No scale correction or alignment is applied during measurement. The overlay reports alignment below 0.01 mm. These are rig landmarks. Rotate the view to see depth differences.
 - Select a motion or press **←** and **→** outside a form control. Each recording resets the physics to its first state and stops at its final frame. Pressing a movement key during a recording resets to free control.
 - **T** applies 150 N along SOMA world +X at the chest for three decisions, 15 N·s in total. **U** cuts motor power until reset. Try both on the same take. **P** pauses and **0** restarts.
-- Drag to orbit and scroll to zoom. Change the layer, playback rate or inspected motor while watching the character. Rate affects wall time only. The telemetry shows commanded angles, solved angles and the last substep's applied motor effort. Release leaves the command visible while effort drops to zero.
+- Drag to orbit and scroll to zoom. Change the layer, playback rate or inspected motor while watching the character. Rate affects wall time only. The inspector shows the selected axis's signed limits, actual angle and last substep's motor effort. During release the target and tracking readouts switch off. The actual angle stays live. Opposite limbs can use opposite signs.
 - For a self-contained offline replay open `out/soma.html`. The time slider scrubs solved samples. **T** and **U** select precomputed walks with interventions at 1.5 s. Arbitrary live pushes require the Python process.
 
 ## Reproduce the setup
@@ -31,10 +31,11 @@ out/pm-env/Scripts/python tools/protomotions.py
 node tools/soma-check.mjs
 node tools/soma.mjs
 node tools/soma-live.mjs --check
+out/pm-env/Scripts/python -B tools/soma-release-check.py
 out/pm-env/Scripts/python -B tools/soma-steering-check.py --stress
 ```
 
-The Python exporter verifies both files against their Git LFS SHA-256 values before tensor-only loading. It generates `out/soma.json` for the checks, replay builder and progress clip. The live lab reads the original model and motion pack directly.
+The Python exporter verifies both files against their Git LFS SHA-256 values before tensor-only loading. It generates `out/soma.json` for the checks and replay builder. Rebuild older replays to include neutral pivots and signed limits. The live lab reads the original model and motion pack directly.
 
 ## Controller contract
 
@@ -45,14 +46,24 @@ For continuous control, send `{"reset":"manual"}` then `{"command":[1,0,0]}` for
 1. Initialize positions and velocities from one sample. During motion the solver owns the free root and joints. The target sequence advances independently.
 2. Read world body positions, orientations and velocities. Express observations relative to chest heading. Seven target times span one to 25 future decisions. The policy quantizes 40 latent scalars to nine levels and decodes them with current body state into 52 angle commands.
 3. Scale the commands with the saved offsets and gains. Advance torque-limited position servos and contacts for 32 substeps at 960 Hz. The floor is flat. Force is in newtons in SOMA coordinates, +X forward, +Y left and +Z up.
-4. Send 23 body poses in metres and wxyz quaternions to the [binding](../src/motion/soma.mjs). Rotate into Marrowfield's +Z forward, +X left, +Y up frame. Rebuild connected limbs with Marrowfield proportions, elbow-local arms, distributed spine motion and approximate foot height. Fingers use a relaxed pose. Skin, toes and fingers have no separate collision response here.
+4. Send 23 body poses in metres and wxyz quaternions to the [binding](../src/motion/soma.mjs). Rotate into Marrowfield's +Z forward, +X left, +Y up frame. Calibrate segment geometry once using neutral offsets from MuJoCo. Each segment then follows its solved position and orientation with fixed dimensions. The skin blends length corrections separately from rigid rotations. Multiple vertebrae share a simulated body. Each toe hinge carries the corresponding group of phalanges. Fingers use a relaxed pose. The skin and individual digits have no independent contact solve.
+
+## Unpowered motion
+
+The pelvis is free. The same 52 signed hinge axes and ranges apply during tracking and release. A knee or elbow has one hinge. Hip and shoulder sockets each use three. Joint stops begin to brake 1° inside the specified range with a time constant of two 960 Hz timesteps. These are compliant constraints. Extreme loads could still exceed the range.
+
+On release, the tracker skips policy inference and disables actuation through integration and the final dynamics evaluation. The streaming API takes a drive flag per tick. The live interface keeps sending `drive: false` until restart. The passive solve uses 10% of the MJCF damping coefficients and zero spring stiffness. This is an empirical setting. Gravity, collisions, joint limits and external pushes continue to act. There is no pose clamp or powered return to neutral. The model's ranges and damping have no independent human ligament validation.
+
+The [release check](../tools/soma-release-check.py) measures 19,808 unpowered substeps across seven trials including turning under a push, walking, jogging and jumping. Every axis moved by more than 1° in at least one case. No axis crossed its limit and motor torque stayed zero. The closest approach was 0.798° inside the limit. The check also exercises reset and verifies passive dissipation.
 
 ## Checks and boundaries
 
 The [steering check](../tools/soma-steering-check.py) covers direction, stopping, simultaneous turn and walk, opposite arm swing, contact slip, motor release and restoring playback. The optional stress test switches commands every half second across eight seeded 16-second trials. Hands, ankles and feet can still slide or miss their targets. Disturbances can cause falls. Use **0** to restart. Free control currently covers flat-ground walking and turning. Selecting another mode restarts the actor.
 
-The [replay check](../tools/soma-check.mjs) measures mean position error over 53 simulated bodies including 30 hinge carriers. Average each clip after initialization, then average the ten clips equally. The local run measured 4.43 cm. The largest single-frame mean was 14.39 cm. The rendered ankle transfer check separately compares the visible ankle against the simulated ankle with a constant sole-height offset. The maximum difference across the twelve trials was 2.63 cm. This leaves room for visible sliding or floor penetration.
+The [replay check](../tools/soma-check.mjs) measures mean position error over 53 simulated bodies including 30 hinge carriers. Average each clip after initialization, then average the ten clips equally. The local run measured 4.46 cm. The largest single-frame mean was 14.20 cm.
 
-The pushed walk diverged by 7.92 cm at frame 65 and returned within 2.3 mm of the unpushed pelvis at the last frame. Motor release instead dropped the pelvis below 25 cm with zero measured motor effort. These checks cover one push and a power cut. They do not establish arbitrary recovery, continuous steering, transitions or a multi-bot game runtime. The fall clip has an intentional fall target.
+Separately, the maximum world-space pivot gap was 0.00175 mm over 2,139 frames. This is consistent with the precision of the transmitted poses. The check measures the preceding bone's distal end except at the two clavicle roots, tests both sides of connected joints and deliberately changes one neutral forearm by 20 mm to verify sensitivity. This measures registration of the articulated rig. Skin contacts, mesh enclosure and anatomical landmark accuracy remain separate checks.
+
+The pushed walk diverged by 7.92 cm at frame 65 and returned within 1 mm of the unpushed pelvis at the last frame. Motor release dropped the pelvis below 25 cm with zero measured motor effort. These checks do not establish arbitrary recovery, transitions or a multi-bot game runtime. The fall clip has an intentional fall target.
 
 The [source](https://github.com/NVlabs/ProtoMotions/tree/ad3be4df7d0841c30d2cb1e26d2a60262ce43b6d) is Apache-2.0. The checkpoint is licensed by NVIDIA Corporation under the NVIDIA Open Model License. See the [model card and notices](https://github.com/NVlabs/ProtoMotions/blob/ad3be4df7d0841c30d2cb1e26d2a60262ce43b6d/data/pretrained_models/motion_tracker/anatomic_soma_bones_fsq/MODEL_CARD.md). Motion and robot asset rights require separate review before distribution. Keep the clone, model, BONES-SEED samples and generated artifacts local.

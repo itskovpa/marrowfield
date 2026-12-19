@@ -1,6 +1,10 @@
 import { Surface } from './surface.mjs';
 import { compose, transform } from './frame.mjs';
 
+// Optional rotation + translation before a fixed shape correction. Only
+// rigid transforms may be converted to dual quaternions.
+export const rigidPart = Symbol('rigidPart');
+
 function inverse(frame) {
   const result = [frame[0], frame[4], frame[8], 0, frame[1], frame[5], frame[9], 0, frame[2], frame[6], frame[10], 0];
   const translation = transform(result, [-frame[3], -frame[7], -frame[11]]);
@@ -165,7 +169,7 @@ export class Envelope extends Surface {
     const joints = new Map();
     const joint = name => {
       if (!joints.has(name)) joints.set(name, { name, inverse: inverse(rest[name]), dual: new Float64Array(8) });
-      return joints.get(name).dual;
+      return joints.get(name);
     };
     const bands = Array.from(this.bindings.values(), ({ first, second, weight }) => ({
       first: joint(first), second: joint(second), weight, frame: new Float64Array(12),
@@ -173,8 +177,20 @@ export class Envelope extends Surface {
     const weights = Uint16Array.from(this.weights);
     const scratch = new Float64Array(8);
     function deform(frames, displacement) {
-      for (const entry of joints.values()) dualQuaternion(compose(frames[entry.name], entry.inverse), entry.dual);
-      for (const band of bands) blend(band.first, band.second, band.weight, scratch, band.frame);
+      for (const entry of joints.values()) {
+        const frame = frames[entry.name], rigid = frame[rigidPart];
+        const pose = compose(rigid ?? frame, entry.inverse);
+        dualQuaternion(pose, entry.dual);
+        entry.delta = rigid ? compose(frame, entry.inverse) : null;
+        if (rigid) for (let k = 0; k < 12; k++) entry.delta[k] -= pose[k];
+      }
+      for (const { first, second, weight, frame } of bands) {
+        blend(first.dual, second.dual, weight, scratch, frame);
+        // Blend the residual length adjustments separately from rotation.
+        if (first.delta || second.delta) for (let k = 0; k < 12; k++) {
+          frame[k] += (1-weight) * (first.delta?.[k] ?? 0) + weight * (second.delta?.[k] ?? 0);
+        }
+      }
       for (let index = 0, offset = 0; index < weights.length; index++, offset += 3) {
         const frame = bands[weights[index]].frame;
         const posX = source.positions[offset] + (displacement?.[offset] ?? 0);

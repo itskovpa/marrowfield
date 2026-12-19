@@ -1,11 +1,11 @@
 import { buildBody } from '../../src/anatomy/body.mjs';
 import { buildRig } from '../../src/anatomy/rig.mjs';
-import { somaBinding } from '../../src/motion/soma.mjs';
+import { somaBinding, somaRig } from '../../src/motion/soma.mjs';
 import { walkingView } from '../../src/render/walking.mjs';
 import { createStudio, mint, amber } from './studio.mjs';
 
-export function somaStory(recipe, { bodies, trials, hz }) {
-  const rig = buildRig(buildBody(recipe.body)), bind = somaBinding(rig, bodies);
+export function somaStory(recipe, { bodies, trials, hz, rest }) {
+  const rig = somaRig(buildRig(buildBody(recipe.body))), bind = somaBinding(rig, bodies, rest);
   const studio = createStudio(), stage = new OffscreenCanvas(1080, 946);
   const view = walkingView(stage, rig);
   const shots = [

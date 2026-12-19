@@ -80,6 +80,7 @@ export function poseRig({ body, arm, digits }, pose = {}) {
     frames[`${side}:patella`] = joint(thigh, body.knee, knee * 0.5);
     frames[`${side}:shin`] = shin;
     frames[`${side}:foot`] = joint(shin, body.ankle, -ankle);
+    frames[`${side}:toes`] = frames[`${side}:foot`];
   }
   return frames;
 }

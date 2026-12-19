@@ -271,7 +271,7 @@ function armSurface(mesh, rig, side, sign, previous, unit, shoulders) {
   return foldElbow(folds, upper, lower, 0.46 * (1435 - elbow + length) * unit);
 }
 
-function legSurface(mesh, { body, templates }, side, sign, previous, unit) {
+function legSurface(mesh, { body, templates, parts }, side, sign, previous, unit) {
   const knee = body.kneeHeightM / unit, stretch = body.footM / (250 * unit);
   const thigh = `${side}:thigh`, shin = `${side}:shin`, foot = `${side}:foot`;
   const segment = (across, height, depth, width, radius, material = skin, slope = 0) => {
@@ -330,7 +330,8 @@ function legSurface(mesh, { body, templates }, side, sign, previous, unit) {
       const [across, height, depth] = part.landmarks[1].point;
       return [across / unit, height / unit, depth / unit];
     });
-    mesh.bind(`${side}:toe-${index + 1}-3`, foot);
+    const tipId = `${side}:toe-${index + 1}-3`;
+    mesh.bind(tipId, parts.find(part => part.id === tipId).frame);
     path[0][2] += 10 * stretch;
     const tip = path.at(-1), radii = path.map((_, step) => width * (0.94 - 0.09 * step / (path.length - 1)));
     for (const angle of [0.42, 0.87, 1.32]) {
