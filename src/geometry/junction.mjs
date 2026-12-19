@@ -57,6 +57,13 @@ export function bridge(mesh, top, bottom, mirrored = false, blend) {
 }
 
 export function soften(mesh, vertices, passes) {
+  const apply = junctionFilter(mesh, vertices);
+  apply(mesh.positions, passes);
+  apply(mesh.colors, passes);
+}
+
+// Compile the local adjacency once for junctions that move with the pose.
+export function junctionFilter(mesh, vertices) {
   const neighbors = new Map(vertices.map(vertex => [vertex, []]));
   for (let index = 0; index < mesh.indices.length; index += 3) {
     for (let corner = 0; corner < 3; corner++) {
@@ -65,17 +72,17 @@ export function soften(mesh, vertices, passes) {
     }
   }
   const scratch = new Float64Array(vertices.length);
-  for (const values of [mesh.positions, mesh.colors]) {
+  return (values, passes, strength = 0.4) => {
     for (let pass = 0; pass < passes; pass++) for (let axis = 0; axis < 3; axis++) {
       for (const [slot, vertex] of vertices.entries()) {
         const adjacent = neighbors.get(vertex);
         let sum = 0;
         for (const other of adjacent) sum += values[3 * other + axis];
-        scratch[slot] = 0.6 * values[3 * vertex + axis] + 0.4 * sum / adjacent.length;
+        scratch[slot] = (1-strength) * values[3 * vertex + axis] + strength * sum / adjacent.length;
       }
       for (const [slot, vertex] of vertices.entries()) values[3 * vertex + axis] = scratch[slot];
     }
-  }
+  };
 }
 
 export function webbing(mesh, rim, roots, mirrored, sample) {

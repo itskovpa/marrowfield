@@ -25,6 +25,8 @@ node tools/soma-live.mjs --grasp
 
 On Windows you can also open `tools/grasp.cmd`. Choose **1** cube, **2** cylinder or **3** ball. **P** pauses or resumes and **0** restarts. Drag to orbit, scroll to zoom, and press **V** to switch between the hand and the whole body. Try opening the hand with **G** at four seconds. The command stays active until restart. Switching finger control or friction restarts the same shape. Speed affects display time only.
 
+In hand view **V**, pause with **P** to compare the five measured thumb angles with their limits. The base has opposition, spread and flexion. The knuckle (MCP) and tip (IP) each have one flexion axis. The three base hinges approximate a coupled human thumb joint. These are solved angles under contact load. The thumb web smooths locally as the thumb rotates across the palm.
+
 Each trial starts with the right arm raised. The character reaches over a 45 g object and attempts to carry it 105 mm across the table. The mint mark is painted on the surface. The object has a free joint and no actuator. Its position and rotation come from MuJoCo, including after a missed grip. Table resistance stays constant when you remove hand friction. The visible table legs are decorative. The hand uses capsule and palm proxies, so skin contact can differ slightly from solver contact.
 
 ### Who controls the grasp
@@ -33,6 +35,8 @@ Each trial starts with the right arm raised. The character reaches over a 45 g o
 - The [GraspXL adapter](../tools/grasp_xl.py) observes the actual hand, relative object motion, contact flags, estimated normal impulses and nearest surface vectors at 21 sites. The entire primitive is graspable. This approximates the [source observations](https://github.com/zdchan/GraspXL/blob/53ab112d05c55712030af58c10a6055e6f3da36a/raisimGymTorch/raisimGymTorch/env/envs/ours_demo/Environment.hpp) with analytic surfaces, wrist-frame errors and a linear projection of hinge angles.
 - GraspXL originally controlled a floating MANO hand. We discard the six wrist actions, project 45 finger components onto 21 compatible hand axes and leave the two palm cup axes on their authored targets. Each learned correction is limited to 0.09 rad and fades with grip. The inspector reports the largest commanded correction. **Prior only** keeps the same authored closure and removes that contribution.
 - This is a fixed right-hand pick and place. It uses known object geometry and a known starting point. It has no search for new grasps, walking carry, vision, or learned arm planning. No OmniGrasp weights are used.
+
+The simulation settles for one second before the trial clock starts. The head turns toward the pickup and then the destination. The arm solver maintains clearance between the right shoulder and neck collision shapes while following overlapping reach and lift targets. Just before lateral travel the controller checks for loaded thumb contact and at least one other finger. If either is missing, it opens and withdraws. This check covers the initial lift. A later slip can still miss the target.
 
 ### Posture and joint limits
 

@@ -17,7 +17,7 @@ def vec(x):
 
 def smooth(t, start, end):
     u = min(1., max(0.,(t-start)/(end-start)))
-    return u*u*(3-2*u)
+    return u**3*(10+u*(6*u-15))
 
 
 def anatomical_wrist(q):
@@ -39,6 +39,7 @@ def admissible(q):
 
 class Tabletop:
     top = .99
+    neck_clearance = .0035
     origin = np.array([.395, -.285])
     arm = slice(16, 26)
     fingers = slice(75, 98)
@@ -47,11 +48,12 @@ class Tabletop:
         self.shape, self.mass, self.friction = shape, mass, friction
         self.size = {"cube":[.026]*3, "ball":[.028], "cylinder":[.026, .031]}[shape]
         self.start = np.r_[self.origin, self.top+self.size[-1]]
-        self.yaw = 10
+        self.yaw = 13
         a, b = np.radians([-72, self.yaw])
         self.palm = np.array([[np.cos(b), -np.sin(b), 0.], [np.sin(b), np.cos(b), 0.], [0, 0, 1.]]) @ np.array(
             [[0., -1., 0.], [np.cos(a), 0., -np.sin(a)], [np.sin(a), 0., np.cos(a)]])
-        self.offset = np.array([.046, -.095, .009]) + self.palm.T @ [0, 0, -.008]
+        # Leave room for the opposed thumb pad above the tabletop.
+        self.offset = np.array([.046, -.098, .009]) + self.palm.T @ [0, 0, -.024]
         self.pick = self.start-self.palm@self.offset
         self.policy = GraspXL()
         self.enabled = True
@@ -88,44 +90,73 @@ class Tabletop:
         self.hand = m.body("RightPalm").id
         self.scratch = mj.MjData(m)
         self.jac = np.zeros((6, m.nv))
+        self.neck = m.geom("Neck1").id
+        self.shoulder = m.geom("RightShoulder").id
+        self.closest = np.empty(6)
+        self.point_jac = np.empty((3, m.nv))
+        self.damping = .0003*np.eye(7)
         self.qa = t.qidx[self.arm]
         self.va = t.vidx[self.arm]
         self.bounds = m.jnt_range[t.joints[self.arm]]
         self.state = HandState(t)
         self.drop = False
+        self.missed = False
         self.peak = 0.
         self.carried = False
         self.stable = 0
         self.delta = np.zeros(23)
         self.limits = m.jnt_range[t.joints]
         # Select the lower elbow solution. Only reset sets initial joint angles.
-        self.rest = np.radians([12, -5, 9, -8, 12, -19, 74, 0, 15, 0])
-        seed = self.rest
-        self.high = self.ik(t, self.pick+[0, 0, .095], seed, 40)
-        self.idle = self.ik(t, self.pick+[-.075, 0, .115], self.high, 30)
-        if not admissible(self.idle):
+        self.rest = np.radians([12, -5, 19, -8, 12, -19, 74, 0, 15, 0])
+        high = self.ik(t, self.pick+[0, 0, .095], self.rest, 40)
+        self.target = self.ik(t, self.path(0), high, 30)
+        if not admissible(self.target):
             raise ValueError("Invalid tabletop starting posture")
-        d.qpos[self.qa] = self.idle
-        d.ctrl[self.arm] = self.idle
-        t.steering.idle[23:33] = self.idle
-        # Look down toward the right-hand workspace through SOMA's preview.
-        t.steering.idle[16:23] = np.radians([-8, 0, -6, -3, -9, 0, 20])
+        d.qpos[self.qa] = self.target
+        d.ctrl[self.arm] = self.target
+        t.steering.idle[23:33] = self.target
+        self.look = t.steering.idle[16:23].copy()
+        self.focus = np.radians([-8, 0, -6, -3, -9, 0, 20])-self.look
+        self.turn = np.radians([3, 0, 0, 1, 4, 0, 0])
         mj.mj_forward(m, d)
-        self.target = self.idle.copy()
+        self.relaxed = d.ctrl[self.fingers].copy()
         self.kp = np.array([380, 380, 380, 440, 440, 440, 320, 100, 100, 100])
         m.actuator_gainprm[self.arm, 0] = self.kp
         m.actuator_biasprm[self.arm, 1] = -self.kp
         m.actuator_biasprm[self.arm, 2] = -np.array([10, 14, 12, 16, 20, 20, 12, 2, 2, 2])
-        self.open = np.array([1.13, .47, .56, -.07, -.12, 0, .22, .35, .15, 0, .22, .35, .15,
+        self.open = np.array([1.05, .455, .56, -.07, -.12, 0, .22, .35, .15, 0, .22, .35, .15,
                               .035, 0, .22, .35, .15, .06, 0, .22, .35, .15])
-        self.closed = np.array([1.14, .33, .41, .72, .44, 0, .65, .95, .5, 0, .65, .95, .5,
-                                .055, 0, .72, .94, .52, .12, 0, .85, 1., .55])
+        # Excess finger torque forces the thumb MCP backwards against its stop.
+        self.closed = np.array([.96, .435, .56, .21, .28, 0, .435, .65, .325, 0, .435, .65, .325,
+                                .045, 0, .47, .645, .335, .09, 0, .535, .675, .35])
+
+        # Settle the free body for one simulated second before the trial.
+        # Keep the resulting velocities, contact state and motor feedback.
+        d.time = -1.
+        for _ in range(t.hz):
+            t.step()
+        d.time = 0.
+
+    def path(self, now):
+        """Overlapping palm targets in metres. Only contact moves the prop."""
+        rise = smooth(now, 3.1, 4.12)
+        if self.missed:
+            back = smooth(now, 4.12, 5.55)
+            return self.pick+[-.075*back, 0, .085*rise+.03*back]
+        reach = smooth(now, .25, 1.8)
+        descend = smooth(now, .95, 2.4)
+        lift = rise-smooth(now, 4.72, 5.65)
+        carry = smooth(now, 3.65, 5.15)
+        clear = smooth(now, 6.18, 7.3)
+        withdraw = smooth(now, 6.62, 7.95)
+        return self.pick+[-.075*(1-reach+withdraw), .105*(carry-withdraw),
+                          .115*(1-descend+clear)+.085*lift]
 
     def ik(self, t, goal, seed, iterations):
         s, m = self.scratch, t.model
         s.qpos[:] = t.data.qpos
         q = seed.copy()
-        for _ in range(iterations):
+        for iteration in range(iterations):
             s.qpos[self.qa] = q
             mj.mj_kinematics(m, s)
             mj.mj_comPos(m, s)
@@ -138,19 +169,37 @@ class Tabletop:
             # Restore a relaxed posture only in directions redundant for
             # this palm target. Do not solve the six wrist errors in isolation.
             bias = .06*(self.rest-q)
-            dq = bias + jac.T @ np.linalg.solve(jac@jac.T+.0003*np.eye(6), err-jac@bias)
+            # Add the distance gradient only when the clavicle approaches
+            # the neck. These two shapes are rigidly attached to their bones.
+            for g in ((self.neck, self.shoulder) if not iteration else (self.shoulder,)):
+                mj.mj_local2Global(s, s.geom_xpos[g], s.geom_xmat[g], m.geom_pos[g],
+                                   m.geom_quat[g], m.geom_bodyid[g], 0)
+            gap = mj.mj_geomDistance(m, s, self.neck, self.shoulder, .01, self.closest)
+            if gap < self.neck_clearance and abs(gap) > 1e-10:
+                a, b = self.closest[:3], self.closest[3:]
+                mj.mj_jac(m, s, self.point_jac, None, b, m.geom_bodyid[self.shoulder])
+                normal = (b-a)/gap
+                jac = np.vstack((jac, 4*normal @ self.point_jac[:, self.va]))
+                err = np.append(err, 4*(self.neck_clearance-gap))
+            n = len(err)
+            dq = bias + jac.T @ np.linalg.solve(jac@jac.T+self.damping[:n,:n], err-jac@bias)
             q = np.clip(q+np.clip(dq, -.19, .19), self.bounds[:, 0]+.035, self.bounds[:, 1]-.035)
         return q
 
     def advance(self, t):
         m, d = t.model, t.data
         now = d.time
-        reach = smooth(now, .25, 1.55)
-        descend = smooth(now, 1.65, 2.4)
-        lift = smooth(now, 3.15, 3.9)-smooth(now, 4.95, 5.65)
-        carry = smooth(now, 4, 4.85)
-        grip = smooth(now, 2.45, 3.05)-smooth(now, 5.7, 6.2)
-        goal = self.pick+[0, .105*carry, .095*(1-descend)+.085*lift+.09*smooth(now, 6.25, 7)]
+        reach = smooth(now, .45, 1.95)-smooth(now, 6.72, 7.9)
+        grip = smooth(now, 2.32, 3.06)-smooth(now, 5.65, 6.25)
+        # At lift-off, check for opposed contact before committing to travel.
+        # A failed grasp must not bring an empty fist down on a loose prop.
+        if now < 3.65 <= now+1/t.hz:
+            self.state.touch(m, d)
+            digits = self.state.contacts[1:].reshape(5, 3)
+            self.missed = not (digits[-1].any() and digits[:-1].any())
+        if self.missed:
+            reach = 1-smooth(now, 4.12, 5.55)
+            grip = 1-smooth(now, 3.65, 4.12)
         if self.drop:
             grip = 0
         if self.enabled and grip > 0:
@@ -159,17 +208,14 @@ class Tabletop:
             self.delta = np.clip(self.state.project.T @ action, -.09, .09)*grip
         else:
             self.delta.fill(0)
-        fingers = self.open+(self.closed-self.open)*grip+self.delta
-        fingers = np.clip(fingers, *self.limits[self.fingers].T)
-        d.ctrl[self.fingers] += (fingers-d.ctrl[self.fingers])*reach
+        d.ctrl[self.fingers] = (self.relaxed+(self.open-self.relaxed)*reach
+                                +(self.closed-self.open)*grip+self.delta)
         np.clip(d.ctrl, *self.limits.T, out=d.ctrl)
         self.state.last[:] = d.ctrl[self.fingers]
         # Re-solve on scratch kinematics at 240 Hz as the free torso moves.
         # Compensate gravity through motor commands, retaining effort limits.
         for _ in range(8):
-            seed = self.high if reach < 1 else self.target
-            q = self.ik(t, goal, seed, 3)
-            proposal = self.idle+reach*(q-self.idle)
+            proposal = self.ik(t, self.path(d.time), self.target, 3)
             motor = np.clip(proposal+d.qfrc_bias[self.va]/self.kp, *self.bounds.T)
             # If the combined request is unreachable, keep the last valid
             # posture. Never write the solution into the live joint state.
@@ -180,6 +226,12 @@ class Tabletop:
                 d.ctrl[self.arm] = self.target
             mj.mj_step(m, d, nstep=t.substeps//8)
         t.steering.idle[23:33] = self.target
+        # Shift the standing policy's gaze reference ahead of the transfer.
+        focus = smooth(d.time, 0, 1.15)-smooth(d.time, 6.5, 7.95)
+        follow = smooth(d.time, 3.25, 4.85)
+        if self.missed:
+            focus = 1-smooth(d.time, 4.12, 5.55)
+        t.steering.idle[16:23] = self.look+focus*(self.focus+follow*self.turn)
 
     def sample(self, t):
         """Call once per policy tick. Require an airborne carry and settled release."""
@@ -210,7 +262,7 @@ class Tabletop:
                     prop=np.r_[pos, prop.xquat].tolist(), gap=float(gap), peak=float(self.peak),
                     contacts=touches.tolist(), supported=h.supported, distance=float(distance),
                     correction=float(np.max(abs(self.delta))), carried=self.carried,
-                    placed=self.carried and self.stable >= t.hz//2, done=d.time >= 8-1e-6)
+                    missed=self.missed, placed=self.carried and self.stable >= t.hz//2, done=d.time >= 8-1e-6)
 
 
 def stream():

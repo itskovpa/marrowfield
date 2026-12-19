@@ -1,5 +1,6 @@
 import { Envelope, skinTransform } from '../geometry/binding.mjs';
-import { bridge, opening, soften, webbing } from '../geometry/junction.mjs';
+import { bridge, junctionFilter, opening, soften, webbing } from '../geometry/junction.mjs';
+import { columnDot } from '../geometry/frame.mjs';
 import { Surface } from '../geometry/surface.mjs';
 import { poseRig, reducedPose } from './pose.mjs';
 import { sculptHead } from './portrait.mjs';
@@ -222,6 +223,7 @@ function armSurface(mesh, rig, side, sign, previous, unit, shoulders) {
     if (down >= 10) palmRows.push(previous);
   }
   const fingers = [], blend = [];
+  let webVertices;
   for (const [index, digit] of ['thumb', 'index', 'middle', 'ring', 'little'].entries()) {
     const parts = arm.parts.filter(part => part.id.startsWith(`${digit}-`));
     const positions = parts.map(part => part.landmarks[1].point);
@@ -246,6 +248,7 @@ function armSurface(mesh, rig, side, sign, previous, unit, shoulders) {
         blend.push(vertex);
         return vertex;
       });
+      webVertices = blend.slice();
     } else {
       blend.push(...root);
       fingers.unshift({ root, base, knuckle: positions[0] });
@@ -268,7 +271,17 @@ function armSurface(mesh, rig, side, sign, previous, unit, shoulders) {
   });
   for (let vertex = webStart; vertex < mesh.owners.length; vertex++) blend.push(vertex);
   soften(mesh, blend, 3);
-  return foldElbow(folds, upper, lower, 0.46 * (1435 - elbow + length) * unit);
+  const elbowFold = foldElbow(folds, upper, lower, 0.46 * (1435 - elbow + length) * unit);
+  const thumb = side + ':thumb-0';
+  const thumbWeb = junctionFilter(mesh, webVertices);
+  return (positions, frames) => {
+    const changed = elbowFold(positions, frames);
+    // Spread opposition across the web without moving the knuckle or tip.
+    const strength = clamp(1 - columnDot(frames[hand], 0, frames[thumb], 0));
+    if (strength < 1e-5) return changed;
+    thumbWeb(positions, 6, 0.8 * strength);
+    return true;
+  };
 }
 
 function legSurface(mesh, { body, templates, parts }, side, sign, previous, unit) {

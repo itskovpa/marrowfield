@@ -31,6 +31,13 @@ p{font-size:13px;line-height:1.6;color:#adc1c9}#drop{width:100%;color:#ffc792}
 <div class="row"><button id="cube">Cube · 1</button><button id="cylinder">Cylinder · 2</button><button id="ball">Ball · 3</button></div>
 <div class="row"><button id="play">Pause · P</button><button id="reset">Restart · 0</button></div>
 <button id="drop">Open hand · G</button>
+<h2>View</h2>
+<div class="row"><button id="view">Full body · V</button><select id="layer" aria-label="Layer"><option value="skin">Skin</option><option value="bones">Bones</option></select></div>
+<label>Speed<select id="speed"><option value="1">Real time</option><option value=".5">Half speed</option><option value=".25">Quarter speed</option></select></label>
+<section id="thumbPanel">
+<h2>Right thumb · 5 axes</h2>
+<div id="thumb"></div>
+</section>
 <h2>Trial setup</h2>
 <label>Fingers<select id="policy"><option value="xl">Prior + GraspXL</option><option value="prior">Prior only</option></select></label>
 <label>Grip friction<select id="friction"><option value="normal">Normal · 1.1</option><option value="slick">Zero</option></select></label>
@@ -45,8 +52,5 @@ p{font-size:13px;line-height:1.6;color:#adc1c9}#drop{width:100%;color:#ffc792}
 <label>Turn<output id="turn"></output></label>
 <label>Flexion<output id="flex"></output></label>
 <label>Deviation<output id="deviation"></output></label>
-<h2>View</h2>
-<div class="row"><button id="view">Full body · V</button><select id="layer" aria-label="Layer"><option value="skin">Skin</option><option value="bones">Bones</option></select></div>
-<label>Speed<select id="speed"><option value="1">Real time</option><option value=".5">Half speed</option><option value=".25">Quarter speed</option></select></label>
 <p>SOMA balances the body. Arm motors follow a planned reach. GraspXL adjusts finger targets. MuJoCo resolves the contacts at 960 Hz.</p>
 </aside></body></html>

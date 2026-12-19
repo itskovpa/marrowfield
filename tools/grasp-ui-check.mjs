@@ -12,6 +12,10 @@ export async function checkGrasp(page, latest) {
   await shot('body');
   await press('v');
   await page.waitForTimeout(150);
+  const angles = await page.locator('#thumb output').allTextContents();
+  assert.equal(angles.length,5);
+  assert(parseFloat(angles[3]) > 0);
+  assert(angles.every((value,i) => Math.abs(parseFloat(value)-latest().angle[75+i]*180/Math.PI) < .1));
   await shot('held');
   await page.mouse.move(350,320);
   await page.mouse.down();
@@ -52,7 +56,7 @@ export async function checkGrasp(page, latest) {
   await page.selectOption('#friction','slick');
   await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) < .5);
   await wait(4.2);
-  assert(latest().supported && !latest().correction && latest().peak < .02);
+  assert(latest().supported && latest().missed && !latest().correction && latest().peak < .02);
   await press('0');
   await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) < .5);
   console.log('Grasp lab passed all shapes, pause, orbit view switch, drop, setup, restart and portrait layout');

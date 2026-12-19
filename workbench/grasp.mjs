@@ -1,3 +1,4 @@
+import { controls, radians } from '../examples/pose.mjs';
 import { buildBody } from '../src/anatomy/body.mjs';
 import { buildRig } from '../src/anatomy/rig.mjs';
 import { somaBinding, somaRig, somaFrame } from '../src/motion/soma.mjs';
@@ -8,6 +9,12 @@ import { boxGeometry } from '../src/render/obstacles.mjs';
 const el = id => document.getElementById(id);
 const { body, hz, bodies, rest, axes, table, origin } = JSON.parse(el('data').textContent);
 const rig = somaRig(buildRig(buildBody(body))), bind = somaBinding(rig, bodies, rest, axes);
+const thumb = controls.thumb.map(([name, label, low, high]) => {
+  const row = document.createElement('label'), output = document.createElement('output');
+  row.append(label, output);
+  el('thumb').append(row);
+  return { output, index: axes.indexOf('Right:'+name), range: '° / '+low+'…'+high+'°' };
+});
 const canvas = el('stage'), { camera, render } = walkingView(canvas, rig);
 Object.assign(camera, { guides: false, yaw: -.38, tilt: .38 });
 const [x, y, z, dx, dy, dz] = table;
@@ -55,7 +62,8 @@ el('play').onclick = () => frame?.done && !reset ? select(shape) : play(!playing
 el('drop').onclick = () => { drop = true; el('drop').disabled = true; };
 el('view').onclick = () => {
   close = !close;
-  Object.assign(camera, close ? { zoom: 1, yaw: -.38, tilt: .38 } : { zoom: 1.14, yaw: .68, tilt: .22 });
+  el('thumbPanel').hidden = !close;
+  Object.assign(camera, close ? { zoom: 1.16, yaw: -1.32, tilt: .25 } : { zoom: 1.14, yaw: .68, tilt: .22 });
   el('view').textContent = close ? 'Full body · V' : 'Hand view · V';
   el('viewLabel').textContent = close ? 'Hand view' : 'Full body';
   dirty = true;
@@ -90,6 +98,7 @@ function draw() {
   el('contacts').value = frame.contacts.filter(Boolean).length+' / 5 digits';
   for (const field of ['peak','gap','distance']) el(field).value = (1000*frame[field]).toFixed(1)+' mm';
   el('correction').value = (frame.correction*180/Math.PI).toFixed(1)+'°';
+  for (const { output, index, range } of thumb) output.value = (frame.angle[index]/radians).toFixed(1)+range;
   const [turn, flex, deviation] = frame.wrist;
   el('turn').value = turn.toFixed(1)+'° / 0…125°';
   el('flex').value = flex.toFixed(1)+'° / −45…50°';
@@ -97,7 +106,8 @@ function draw() {
   el('drop').disabled = drop || frame.done;
   const held = frame.contacts[4] && frame.contacts.slice(0,4).some(Boolean) && frame.gap > .01;
   el('status').textContent = frame.done ? frame.placed ? 'Placed on target' : 'Trial missed' :
-    frame.drop ? 'Hand opened' : held ? 'Held above table' : frame.carried ? 'Releasing' :
+    frame.drop ? 'Hand opened' : frame.missed ? 'Grip lost · withdrawing' :
+    held ? 'Held above table' : frame.carried ? 'Releasing' :
     frame.time > 3.9 ? 'Grip lost' : frame.contacts.some(Boolean) ? 'Contact' : 'Approach';
 }
 
