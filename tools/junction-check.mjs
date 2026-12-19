@@ -65,6 +65,14 @@ try {
   await wait('All arrived');
   assert.equal(await page.locator('#log button').count(), 2);
   assert((await read('log')).includes('left foot'));
+  await page.selectOption('#scene', 'overlap');
+  await key('f');
+  await wait('Overlap detected');
+  await page.selectOption('#policy', 'guard');
+  assert((await read('compare')).includes('Overlap detected'));
+  await key('f');
+  await wait('All arrived');
+  assert(parseFloat(await read('closest')) > 1.4);
   assert.deepEqual(errors, []);
   console.log('Offline junction, rewinding, camera, blind failure, convoy, viewport and ball exchange passed');
 } finally {

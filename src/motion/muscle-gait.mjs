@@ -15,10 +15,11 @@ export const strideProfiles = {
 
 // Start in quiet stance. The outside foot leads and the trailing foot
 // closes the gap before the next pair of steps. Positive is local +X.
-export function muscleSidestep(state, shift) {
+export function muscleSidestep(state, shift, warningS = Infinity) {
   if (!Number.isFinite(shift) || shift === 0 || Math.abs(shift) > 2) throw new RangeError('Invalid sidestep');
-  return steps(state, 'walk', 0, { ...strideProfiles.walk,
-    lift: .045, period: Math.abs(shift) > .6 ? .3 : .34, transfer: .07, roll: 0 }, shift);
+  const urgent = warningS < 2;
+  return steps(state, 'walk', 0, { ...strideProfiles.walk, prepareS: urgent ? .14 : .35,
+    lift: .045, period: urgent || Math.abs(shift) > .6 ? .3 : .34, transfer: .07, roll: 0 }, shift);
 }
 
 export function muscleGait(state, gait = 'walk', speed = strideProfiles[gait]?.speed, profile = strideProfiles[gait]) {
@@ -70,7 +71,7 @@ function steps(state, gait, speed, profile, shift) {
     // original line. Preview a quiet stance between the last two soles.
     if (task.lateral) stopX = centerX + task.lateral(forward(last), last);
   }
-  const time0 = shift ? .35 : .8;
+  const time0 = shift ? profile.prepareS : .8;
   function forward(n) {
     const stride = Math.max(0, n - (n > 1 ? .55 : .4));
     const adjusted = Math.min(stride, last - .98) + trim * unit((n - last + 2) / 2);

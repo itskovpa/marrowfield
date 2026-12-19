@@ -2,6 +2,7 @@ import { buildBody } from '../src/anatomy/body.mjs';
 import { buildRig } from '../src/anatomy/rig.mjs';
 import { trafficScene } from '../src/training/traffic-scenes.mjs';
 import { readTraffic } from '../src/training/traffic-search.mjs';
+import { guardedTraffic } from '../src/training/right-of-way.mjs';
 import { sharedReplay } from '../src/training/shared-replay.mjs';
 import { junctionView, routeColors } from '../src/render/junction.mjs';
 
@@ -21,7 +22,7 @@ const hints = {
   exchange: 'A moving foot can send the ball back. Both players use ordinary walking commands.',
   recovered: 'Seed 2412527122. Compare the default overlap with the generation 4 checkpoint from seed 7321.',
   loss: 'Seed 4250850658. Both rules finish. Check the closest gap against the 0.90 m target.',
-  overlap: 'Seed 3231199606. Both the default and generation 4 from seed 7321 failed here.',
+  overlap: 'Seed 3231199606. Finish with Default, then try Reserve detours. Compare when East brakes.',
 };
 const replays = { recovered: 2412527122, loss: 4250850658, overlap: 3231199606 };
 const previous = new Map();
@@ -59,7 +60,7 @@ function display() {
   el('closestFrame').disabled = !Number.isFinite(record.frames.at(-1).separation);
   if (done()) {
     const rule = !observe ? 'Blind' : el('policy').value === 'local' ?
-      'Seed ' + checkpoint.seed + ' · gen ' + checkpoint.generation : 'Default';
+      'Seed ' + checkpoint.seed + ' · gen ' + checkpoint.generation : el('policy').selectedOptions[0].textContent;
     const yielded = record.log.find(e => e.type === 'yield');
     previous.set(el('scene').value, [rule, record.hz + ' Hz', title, seconds(f.time), el('closest').textContent,
       yielded ? yielded.id + ' yielded first' : 'no yield'].join(' · '));
@@ -100,8 +101,10 @@ function start() {
     replays[kind] ? { kind: 'detour', seed: replays[kind] } : { kind });
   el('compare').hidden = !previous.has(kind);
   el('compare').lastElementChild.textContent = previous.get(kind) ?? '';
+  const rule = el('policy').value;
+  const traffic = rule === 'guard' ? guardedTraffic : rule === 'local' ? checkpoint.policy : undefined;
   record = sharedReplay(body, scene, { hz: Number(el('hz').value), seconds: kind === 'sealed' ? 15 : 30,
-    traffic: el('policy').value === 'local' ? checkpoint.policy : undefined, decide: observe ? undefined : () => null });
+    traffic, decide: observe ? undefined : () => null });
   el('people').replaceChildren(...record.cast.map(({ id }, i) => {
     const row = document.createElement('div');
     row.className = 'actor';
@@ -116,7 +119,8 @@ function start() {
   el('observe').firstChild.textContent = observe ? 'Observe ' : 'Blind ';
   el('policy').disabled = !observe;
   el('load').disabled = !observe;
-  el('notice').textContent = observe && el('policy').value === 'local' ?
+  el('notice').textContent = observe && rule === 'guard' ?
+    'Allow space for a peer to leave its lane and return. This can add waiting time.' : observe && rule === 'local' ?
     'Experimental rule loaded locally. Select Default to compare.' :
     'Trial, observation and physics changes restart the simulation.';
   yaw = convoy || kind === 'exchange' ? -1.15 : -.74;
@@ -200,7 +204,7 @@ el('file').onchange = async e => {
     return;
   }
   const policy = el('policy');
-  policy.options[1] = new Option('Experimental · generation ' + checkpoint.generation, 'local');
+  policy.options[2] = new Option('Experimental · generation ' + checkpoint.generation, 'local');
   policy.value = 'local';
   start();
 };

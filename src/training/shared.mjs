@@ -28,6 +28,7 @@ function observe(a, tick, time) {
   return Object.freeze({ tick, time, id: a.id, rank: a.rank, heldBy: a.heldBy, x: r.x, y: a.lane.y, z: r.z, fx, fz,
     vx: fz * u + fx * v, vz: fz * v - fx * u, speed: v,
     pace: strideProfiles[state.travel?.gait ?? a.lane.gait].speed, remaining: r.remaining, across: r.across,
+    plannedOffset: a.plannedOffset(),
     waiting: !!a.heldBy || (!state.travel && r.time > .6), stopped: r.status === 'stopped' });
 }
 

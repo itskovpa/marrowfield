@@ -6,6 +6,8 @@
 
 ## L002
 
+**Shared braking · 2026-12-19.** Timing a crossing from the current center alone can leave a walker stopped inside a returning peer's path. Reserving only the near edge still lost two earlier successes. Compare the time to clear the far edge with the peer's earliest entry, then check [both solver rates and prior skills](../tools/detour-guard.mjs). A forward hold also hid approaching traffic behind the follower. Keep the observer running and check [sideways clearance while held](../tools/sidestep.mjs) separately from forward progress and release.
+
 **Learning to yield · 2026-12-19.** Scoring arrival alone accepted an extra release and stop request in a three-person crossing. Require the complete action sequence in the fixed examples. A detouring peer brought an apparent intersection closer during braking. Accounting for half of the projected return beyond normal sway increased the closest center gap on that layout from 0.86 to 1.19 m. Keep trajectory reuse confined to identical decisions on deterministic fixtures. Guard [checkpoint replay, paired losses and independent versus reused outcomes](../tools/traffic-check.mjs) and evaluate with fresh worlds at both rates.
 
 **Crossing timing · 2026-12-19.** In 96 paired asymmetric approaches both rates completed every trip. With a 4 m walking approach and a 5.25 m run, changing the solver rate switched who yielded at all three angles and changed total time by up to 2.42 s. Keep per-agent events and evaluate each candidate at both rates. Guard [mixed travel, late gates and missed stops](../tools/shared.mjs). An obstacle that appears on a body must end the trial before the next motion command.

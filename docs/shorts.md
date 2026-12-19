@@ -162,6 +162,8 @@ Cut 41 follows [two walkers and one ball](shared.md#two-walkers-and-one-ball) at
 
 Cut 42 compares [the same crossing](shared.md#offline-3d-lab) with peer observation disabled and enabled. The first run ends on the overlap check. The second shows braking, waiting and resuming, then cuts forward to arrival. The clock reports simulation time. The distance is the smallest horizontal center separation so far. Run `node tools/shorts.mjs junction --preview` and omit the flag for `out/clips/42-junction.mp4`.
 
+Cut 43 replays [Detour C](shared.md#reserve-a-detour) twice. Default braking begins at 7.1 s and Reserve detours requests a stop at 5.5 s. The simulation timestamps show the cuts between approach, return and arrival. The overlap limit uses center distance and body probes. The gate is a clearance query. Run `node tools/shorts.mjs detour --preview` and omit the flag for `out/clips/43-detour.mp4`.
+
 ## Next milestone
 
 1. Save a reproducible baseline and note the revision, recipe, units and camera. Decide on a single change that can be seen in a short comparison.

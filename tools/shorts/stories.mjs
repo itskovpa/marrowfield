@@ -42,6 +42,7 @@ export function createStory({ recipe, before, story, still }) {
   if (story === 'pass') return passStory(recipe);
   if (story === 'exchange') return exchangeStory(recipe);
   if (story === 'junction') return junctionStory(recipe);
+  if (story === 'detour') return junctionStory(recipe, true);
   if (story === 'running' || story === 'traction') return runningStory(recipe, story === 'traction');
   if (story === 'gait') return gaitStory(recipe, before);
   if (story === 'contact') return gaitStory(recipe, before, true);

@@ -78,8 +78,15 @@ export function navigator(body, world, lane, policy) {
       release = false;
     }
   }
-  function decide() {
+  function decide(hold) {
     const traffic = observe && observe(world.traffic(), result);
+    if (hold) {
+      // Stop forward progress, but keep observing overtakers. A settled
+      // walker can clear their path sideways while the leader still waits.
+      // Running needs the full braking strides to stay upright.
+      wait(gait === 'run' ? undefined : 0);
+      path = null;
+    }
     if (state.travel?.braking) {
       const shift = state.travel.sideStepM;
       if (shift && state.travel.active && !sideClear(startX + shift - result.across)) state.travel.stop();
@@ -89,12 +96,13 @@ export function navigator(body, world, lane, policy) {
       const { shift } = traffic;
       if (sideClear(shift)) {
         path = null;
-        if (runner.sidestep(shift)) record('sidestep', Math.sign(shift));
+        if (runner.sidestep(shift, traffic.eta)) record('sidestep', Math.sign(shift));
         release = false;
         gait = 'walk';
         return;
       }
     }
+    if (hold) return;
     if (path) {
       const gap = result.progress < path.end ? obstruction(path.lateral, result.progress, path.end) : Infinity;
       if (gap < Infinity) {
@@ -170,12 +178,7 @@ export function navigator(body, world, lane, policy) {
       startX = result.across;
     }
     if (observeNow) {
-      if (hold) {
-        // The traffic horizon reserves room for a full running stop.
-        // Shortening the final running strides can pitch the torso over.
-        wait(gait === 'run' ? undefined : 0);
-        path = null;
-      } else decide();
+      decide(hold);
       next += .1;
     }
     if (path && state.travel && !path.bound) {
@@ -199,5 +202,11 @@ export function navigator(body, world, lane, policy) {
     }
     return result;
   }
-  return { state, result, actions, advance, command, measure };
+  // Only announce a committed lateral plan. Returning from a stop uses
+  // the measured offset and the original center line.
+  function plannedOffset() {
+    if (!path) return null;
+    return path.side ? path.side * offset : 0;
+  }
+  return { state, result, actions, advance, command, measure, plannedOffset };
 }

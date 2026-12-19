@@ -36,11 +36,11 @@ export function courseRunner(body, world, {
     state.travel.stop(remaining);
     pausing = true;
   }
-  function sidestep(shift) {
+  function sidestep(shift, warningS) {
     // Match the decision clock tolerance. A missed threshold would defer
     // this command for an entire 100 ms observation period.
     if (result.status !== 'moving' || state.travel || state.time + 1e-8 < .3) return false;
-    state.travel = muscleSidestep(state, shift);
+    state.travel = muscleSidestep(state, shift, warningS);
     pausing = true;
     return true;
   }

@@ -32,6 +32,7 @@ run('tools/train-crossing');
 run('tools/shared', ...(full ? ['--sweep'] : []));
 run('tools/convoy', ...(full ? ['--sweep'] : []));
 run('tools/shared-replay');
+run('tools/detour-guard', '71529', ...(full ? ['--sweep'] : []));
 run('tools/traffic-check', ...(full ? ['--benchmark'] : []));
 run('tools/exchange');
 run('tools/navigation');

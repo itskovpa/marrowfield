@@ -45,6 +45,16 @@ Finish **4**, switch physics rates and finish again. The last result on that rou
 
 The evaluation replays reconstruct three published test cases from their layout seeds. Detour A shows an overlap that the checkpoint avoids. In B it reduces the minimum gap from about 1.18 m to 0.83 m. In C both rules reach the overlap limit. Keep these examples out of training and use new cases for independent evaluation.
 
+### Reserve a detour
+
+Select **Detour C**, press **F** and check the event list. Select **Reserve detours** and press **F** again. The earlier rule requests braking at 7.1 s and both walkers briefly yield to one another. The optional rule requests braking at 5.5 s. The closest centers in the two runs are about 0.70 m and 1.45 m respectively. The earlier run stops at the overlap check.
+
+The new rule uses an explicit signal from the navigator. Each actor reports the signed lateral target of its committed detour, zero during a planned return, or `null` for ordinary travel. The [traffic controller](../src/training/right-of-way.mjs) projects the current, target and original lane positions onto both routes. A lower-priority walker compares the peer's earliest entry with the time needed to clear the far edge. The hold can begin before the other walker has moved aside. A stationary upstream peer releases the crossing. The body still has to brake and balance.
+
+Use `sharedTrial(body, scene, scene.routes, { traffic: guardedTraffic })` with `guardedTraffic` from the traffic controller to run it headlessly. This is a separate geometric rule. The original controller and learned checkpoint remain available for comparison. Actors need to share their intent for this to work. A pedestrian observed only through a host position supplies no planned detour.
+
+Run `node tools/detour-guard.mjs` for the three regression cases. Add `71529 --sweep` for the eight fixed skills and 48 separate detours at both rates. The default qualified on 22 of 48 detours and the optional rule qualified on all 48. The smallest measured gap with the new rule was 1.117 m. Across the 44 runs where both rules qualified, average completion time rose by 0.24 s. These results cover the seeded right-angle layouts, with no assurance for arbitrary crossing angles.
+
 ## One clock
 
 1. The host updates its obstacle queries at 30 Hz. At 10 Hz the [trial](../src/training/shared.mjs) freezes the same measured positions, velocities, route headings, remaining distances and previous holds for every participant. Every observation carries its integer tick.

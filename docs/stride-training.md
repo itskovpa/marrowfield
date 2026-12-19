@@ -108,6 +108,8 @@ For a direct trial, settle a `muscleBalance` state and set `state.travel = muscl
 
 Longer crossings up to 2 m use steps of at most 0.245 m at 0.30 s per step. A stop request reserves at least one step plus a transfer before closing the feet, up to the end of the sequence. Run `node tools/sidestep.mjs` to check lead foot, ground impulses, loss of grip, interrupted crossings, measured separation and a late warning at two solver rates. This maneuver begins from standing. An actor overtaking during travel or starting too close can still block a trip.
 
+A forward hold keeps the overtaking observer active. Once settled, the follower may step sideways if the host reports room. With less than 2 s of estimated warning, the controller requests 0.82 m lateral clearance, 0.14 s of preparation and a 0.30 s step period. The same contact solver still decides foot loading. The held test approaches from either side at 1.84 m/s, checks that the follower stays within 2 cm of its forward mark for four seconds, then checks the return and arrival. There is no sideways escape through a wall.
+
 ### What persists
 
 The [trainer](../tools/train-navigation.mjs) runs a bounded number of generations across up to five workers. Each generation samples a walking start and a running start. All candidates see the same seeded scenes. It compares the incumbent, three preset choices and two random variations, removing duplicates. Only offset and approach length are learned. Sensing, braking, route order and gait selection are programmed. The [fixture](../src/training/corridor.mjs) varies the available side, barrier dimensions, arrival time and destination.

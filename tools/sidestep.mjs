@@ -80,6 +80,35 @@ function pass(across, behind, observe, hz) {
   return result.status;
 }
 
+// The forward lane stays reserved by another agent. A faster traveler
+// approaches from behind during the hold and must clear the stationary
+// walker before the walker is released.
+function heldPass(hz, side) {
+  const actor = { id: 1, x: side * .46, y: 0, z: -2.9 };
+  const lane = { x: 0, y: 0, z: 0, distance: 4, brakeM: .94, hz };
+  const world = {
+    height: () => 0, traffic: () => [actor],
+    blocked: (x, y, z, radius) => Math.hypot(actor.x - x, actor.z - z) < radius + .35,
+  };
+  const agent = navigator(body, world, lane, trainedBypass);
+  const { result, state } = agent;
+  let minimum = Infinity;
+  for (let tick = 0; result.status === 'moving'; tick++) {
+    if (tick % (hz / 30) === 0) actor.z = -2.9 + tick / hz * 1.84;
+    const hold = tick < 4 * hz;
+    agent.command(hold);
+    state.step();
+    agent.measure();
+    if (hold) assert(Math.abs(result.progress) < .02);
+    minimum = Math.min(minimum, Math.hypot(actor.x - result.x, actor.z - result.z));
+  }
+  assert.equal(result.status, 'stopped');
+  assert(minimum > .7 && Math.hypot(result.remaining, result.across) < .08);
+  assert.deepEqual(agent.actions.map(a => a.type), ['wait', 'sidestep', 'return']);
+  assert.equal(agent.actions[1].side, -side);
+  assert(agent.actions[2].time >= 4 - 1e-8);
+}
+
 // A target across the lane must not steer the mass once traction goes.
 function loseGrip(side, hz) {
   const scene = changingGate('redirect', side);
@@ -102,6 +131,7 @@ function loseGrip(side, hz) {
 }
 
 for (const hz of [240, 480]) {
+  for (const side of [-1, 1]) heldPass(hz, side);
   for (const side of [1, -1]) loseGrip(side, hz);
   stepAside(.18, hz);
   stepAside(-.6, hz);

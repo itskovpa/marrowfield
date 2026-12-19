@@ -9,6 +9,7 @@ export function overtaking(lane, scale) {
     const { time, progress, across } = self;
     let first = Infinity;
     observation.shift = 0;
+    observation.eta = Infinity;
     observation.departing = Infinity;
     for (const actor of actors) {
       if (actor.id == null || Math.abs(actor.y - y) > 1.5 * scale) continue;
@@ -34,7 +35,10 @@ export function overtaking(lane, scale) {
       const eta = behind / speed;
       if (eta >= first || eta > 3) continue;
       first = eta;
-      const margin = .77 * scale - Math.abs(separation);
+      observation.eta = eta;
+      // With less than two seconds the second transfer may still be
+      // underway at closest approach. Leave room for weight shift.
+      const margin = (eta < 2 ? .82 : .77) * scale - Math.abs(separation);
       observation.shift = (separation >= 0 ? -1 : 1) * Math.min(.6, Math.max(.12, margin));
     }
     for (const [id, sample] of history) if (sample.time !== time) history.delete(id);

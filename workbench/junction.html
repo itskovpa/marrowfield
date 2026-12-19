@@ -96,7 +96,7 @@ aside{padding:8px 10px}h1{font-size:19px}#transport button{padding:5px 4px}#time
 <optgroup label="Evaluation replays">
 <option value="recovered">Detour A · default overlap</option>
 <option value="loss">Detour B · reduced clearance</option>
-<option value="overlap">Detour C · both overlap</option>
+<option value="overlap">Detour C · late braking</option>
 </optgroup>
 </select>
 <p id="hint"></p>
@@ -109,7 +109,7 @@ aside{padding:8px 10px}h1{font-size:19px}#transport button{padding:5px 4px}#time
 <div><label for="rate">Playback</label><select id="rate"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></div>
 </div>
 <label for="policy" style="margin-top:15px">Yielding rule</label>
-<select id="policy"><option value="default">Default</option></select>
+<select id="policy"><option value="default">Default</option><option value="guard">Reserve detours</option></select>
 <button id="load">Load local checkpoint…</button>
 <input type="file" id="file" hidden accept=".json">
 <p id="notice" role="status">Trial, observation and physics changes restart the simulation.</p>
