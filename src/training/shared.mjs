@@ -27,7 +27,7 @@ function observe(a, tick, time) {
   const [u, , v] = state.model.com.velocity;
   return Object.freeze({ tick, time, id: a.id, rank: a.rank, heldBy: a.heldBy, x: r.x, y: a.lane.y, z: r.z, fx, fz,
     vx: fz * u + fx * v, vz: fz * v - fx * u, speed: v,
-    pace: strideProfiles[state.travel?.gait ?? a.lane.gait].speed, remaining: r.remaining,
+    pace: strideProfiles[state.travel?.gait ?? a.lane.gait].speed, remaining: r.remaining, across: r.across,
     waiting: !!a.heldBy || (!state.travel && r.time > .6), stopped: r.status === 'stopped' });
 }
 
@@ -48,7 +48,9 @@ export function sharedTrial(body, scene, routes, {
 } = {}) {
   if (!Number.isSafeInteger(hz / 30) || hz < 240 || !Number.isFinite(seconds) || seconds <= 0 ||
       seconds > 30 || routes.length < 2 || typeof decide !== 'function' ||
-      ![traffic.margin, traffic.headway, traffic.lookahead].every(v => Number.isFinite(v) && v >= 0)) {
+      ![traffic.margin, traffic.headway, traffic.lookahead, traffic.following ?? .65,
+        traffic.paceWeight ?? 0, traffic.returnBuffer ?? 0].every(v => Number.isFinite(v) && v >= 0) ||
+      traffic.paceWeight > 1 || traffic.returnBuffer > 1) {
     throw new RangeError('Invalid shared trial');
   }
   const { world } = scene;

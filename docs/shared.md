@@ -1,5 +1,7 @@
 # Sharing a junction
 
+See [traffic training](traffic-training.md) for seeded policy search, resuming a checkpoint and independent evaluation at two solver rates.
+
 Run `node tools/shared.mjs` for two and three muscle-driven travelers. Add `--sweep` for 128 more trials across three crossing angles, walking and running, and two physics rates. The fixture runs in Node without rendering, a game engine or a map.
 
 ```js

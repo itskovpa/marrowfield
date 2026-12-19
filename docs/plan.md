@@ -52,7 +52,7 @@ These are gates, not calendar estimates. Do not call proxy geometry anatomically
 
 **Gate 5 balance experiments.** The [balance lab](balance.md) couples forward–vertical motion, foot friction, bilateral reaching, a moving floor and recovery steps. The [walking lab](walking.md) adds spatial mass and angular dynamics, lateral weight transfer, planted feet, steering and leg IK on level ground. Both labs compare the same push with and without a recovery step. The [gait comparison](walking.md#gait-comparison) checks phase, limb paths and torso roll on separate recordings. Check for sudden changes in hip and knee travel at each footfall.
 
-The [shared junction](shared.md) combines peer observations and changing obstacles. Check order independence, support through braking and restart, and explicit failures before using new traffic policies.
+The [shared junction](shared.md) combines peer observations and changing obstacles. [Traffic training](traffic-training.md) fits a common yielding rule and checks prior skills, safety and consistency at both rates. Keep the candidate separate from the shipped rule until evaluated on independent layouts.
 
 The [hierarchical controller](movement-control.md#hierarchical-controller) couples travel intent, obstacle anticipation, support, bounded posture correction and 15 segment targets. [Stress tests](walking.md#stress-test) cover impulses and internal movement during running flight. Compare ground transition loads, foot placement, trunk roll and recovery time with independent human perturbation trials before generalizing the tuned response.
 
