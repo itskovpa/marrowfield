@@ -8,7 +8,7 @@ import { navigator } from '../src/training/navigation.mjs';
 
 const body = buildBody(JSON.parse(await readFile('examples/lift.json')).body);
 
-function stepAside(shift, hz, grip = .85) {
+function stepAside(shift, hz, grip = .85, interrupt = Infinity) {
   const state = muscleBalance(body, hz), { model } = state;
   state.friction = grip;
   for (let i = 0; i < .3 * hz; i++) state.step();
@@ -16,7 +16,9 @@ function stepAside(shift, hz, grip = .85) {
   const weight = model.com.kg * state.gravity;
   let impulse = model.com.kg * model.com.velocity[0], slip = 0, leading = null;
   state.travel = muscleSidestep(state, shift);
-  for (let i = 0; i < 5 * hz; i++) {
+  const duration = Math.abs(shift) > .6 ? 8 : 5;
+  for (let i = 0; i < duration * hz; i++) {
+    if (i === Math.round(interrupt * hz)) state.travel.stop();
     state.step();
     let load = 0;
     for (const p of model.probes) {
@@ -38,9 +40,13 @@ function stepAside(shift, hz, grip = .85) {
     return;
   }
   assert.equal(leading, Math.sign(shift));
-  assert(Math.abs(travel - shift) < .003);
+  if (Number.isFinite(interrupt)) {
+    // Both warnings allow stopping after pair two. At 0.8 s the
+    // trailing foot is still finishing the first pair.
+    assert(Math.abs(travel - 2 * shift / 8) < .003);
+  } else assert(Math.abs(travel - shift) < .003);
   assert(Math.abs(model.com.position[2] - start[2]) < .01);
-  assert(!state.travel.active && slip < .004);
+  assert(!state.travel.active && slip < Math.max(.004, Math.abs(shift) * .005));
 }
 
 // An independently moving clearance proxy overtakes from behind. Its
@@ -76,6 +82,9 @@ function pass(across, behind, observe, hz) {
 for (const hz of [240, 480]) {
   stepAside(.18, hz);
   stepAside(-.6, hz);
+  stepAside(1.95, hz);
+  stepAside(-1.95, hz, .85, .8);
+  stepAside(1.95, hz, .85, 1);
   stepAside(.32, hz, 0);
   assert.equal(pass(.45, 3.6, true, hz), 'stopped');
   assert.equal(pass(.6, 2, true, hz), 'stopped');

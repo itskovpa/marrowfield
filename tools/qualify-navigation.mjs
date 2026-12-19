@@ -27,6 +27,7 @@ async function compare(host, scenes) {
 // Do not feed the evaluation layouts back into the candidate search.
 const gates = await compare(null, [
   { gate: 'switch', side: 1, gait: 'walk' },
+  { gate: 'redirect', side: -1, gait: 'run' },
   { gate: 'cross', side: -1, gait: 'run' },
   { gate: 'close', side: -1, gait: 'walk', hz: 480 },
   { gate: 'late', side: 1, gait: 'run' },

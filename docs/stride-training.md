@@ -88,9 +88,13 @@ The [planner](../src/training/navigation.mjs) samples clearance and floor height
 
 ### Interrupt a detour
 
-The planner checks the remaining curved path while walking. A new obstruction requests braking along the current path. The final pressure target lies between the last two foot placements. After settling, the agent measures its lateral position, tests a return to the center line and can plan another bypass on either side. A standing start allows a shorter approach because no foot is in swing. The average lateral shift on that approach is limited to 0.55 m per metre forward.
+Choose **Opening changes sides** in the navigation lab. The switch is scheduled for 5.25 s on foot or 9.05 s with a running start. The simulation samples it on the next 30 Hz host tick. The log shows when the barrier moves and when the controller responds. To try your own timing, choose **Switch the opening yourself** and press **G** once after the barrier appears. You can pause with **P** first. Replay with **0** for another attempt. The dashed line marks the center and the green stripe marks the goal.
 
-Run `node tools/replanning.mjs --full` for 40 trials covering both approaches, both sides and 240 and 480 Hz. The [changing gates](../src/training/gates.mjs) switch the open side, block a bypass, close temporarily, block the return path or stay sealed. The checks include accumulated floor impulses, continuity through restarts and holding a displaced position while waiting. A sealed route must time out safely.
+The planner checks the remaining curve while walking. A new obstruction requests braking along the current path. If it lies within twice the lane braking distance, shorten the remaining placements as far as the stride planner allows. The final pressure target lies between the last two foot placements. Once settled, measure the lateral position and test a return or a bypass on either side. A fresh approach allows an average lateral shift of up to 0.45 m per metre forward. If that still leaves too little room, check lateral clearance and the exit before taking paired steps across the lane. The planner checks that crossing again during travel.
+
+Run `node tools/replanning.mjs --full` for 52 trials at 240 and 480 Hz. The [changing gates](../src/training/gates.mjs) switch the open side early or late, block a bypass, close temporarily, block the return path or stay sealed. Four additional tests interrupt the sideways motion itself. The checks include floor impulses, continuity through restarts and holding a displaced position while waiting. A sealed route must time out safely.
+
+For the wider timing comparison, run `node tools/gate-sweep.mjs 240` and `node tools/gate-sweep.mjs 480`. Each writes 128 outcomes to `out/qa/gate-sweep-HZ.json`. The two sides, two approaches and two barrier changes each use 16 times a quarter second apart. In the 240 Hz comparison against `ff06199`, successful trips rose from 68 to 116 with no lost successes. At 480 Hz the revised controller finished the same 116. Four walking approaches were blocked after a late change. Eight running starts missed the 30 s deadline. These counts describe the synthetic corridor only.
 
 The body still faces forward on a level corridor. Changes inside the stopping distance can cause a block. Other actors and props receive no contact forces from the clearance queries.
 
@@ -100,7 +104,7 @@ The optional `world.traffic()` query returns the other actors with stable `id` a
 
 For a direct trial, settle a `muscleBalance` state and set `state.travel = muscleSidestep(state, .32)` from the [gait module](../src/motion/muscle-gait.mjs). Signed distances up to 0.6 m use paired steps, each covering up to 0.19 m sideways. The outside foot leads. A 0.34 s step period gives a brief overlap of support requests. The solver determines whether each foot actually carries weight.
 
-Run `node tools/sidestep.mjs` to check lead foot, ground impulses, loss of grip, measured separation and a late warning at two solver rates. This maneuver begins from standing. An actor overtaking during travel or starting too close can still block a trip.
+Longer crossings up to 2 m use steps of at most 0.245 m at 0.30 s per step. A stop request reserves at least one step plus a transfer before closing the feet, up to the end of the sequence. Run `node tools/sidestep.mjs` to check lead foot, ground impulses, loss of grip, interrupted crossings, measured separation and a late warning at two solver rates. This maneuver begins from standing. An actor overtaking during travel or starting too close can still block a trip.
 
 ### What persists
 
@@ -114,7 +118,7 @@ The reports in `out/training/corridor-311/generation-N.json` contain the full ca
 
 Run `node tools/qualify-navigation.mjs out/training/corridor-311/latest.json 20 1723`. The last two numbers specify the number of evaluation trips and a separate random seed. Optionally add a local host module as the last argument. Choose fresh seeds for final evaluation and keep them separate from parameter search.
 
-The [comparison](../tools/qualify-navigation.mjs) runs both policies on the same scenes. It first tests four public interruptions, including one at 480 Hz. Then it alternates walking and running approaches in the evaluation host. A missing start on both sides is reported separately. A mismatch in start availability invalidates the comparison. A candidate must clear the interruption checks, finish at least one host trip, preserve every reference success and introduce no new falls. Ties in completed trips require equal or lower aggregate cost on paired successes.
+The [comparison](../tools/qualify-navigation.mjs) runs both policies on the same scenes. It first tests five public interruptions, including one at 480 Hz. Then it alternates walking and running approaches in the evaluation host. A missing start on both sides is reported separately. A mismatch in start availability invalidates the comparison. A candidate must clear the interruption checks, finish at least one host trip, preserve every reference success and introduce no new falls. Ties in completed trips require equal or lower aggregate cost on paired successes.
 
 Results go to `out/training/qualification-HOST-SEED-gGENERATION.json`. Every batch updates the report. Check `complete` before using `eligible`. The command exits normally on a completed comparison, including a rejected candidate. Repeating the same host, evaluation seed and generation replaces the report. Neither the source preset nor the training checkpoint changes.
 

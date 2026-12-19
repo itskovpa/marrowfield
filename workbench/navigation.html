@@ -22,6 +22,9 @@ label{display:block;font-size:13px;margin:17px 0 6px}
 .row{display:flex;gap:6px}
 button,select{background:#203538;color:inherit;min-height:40px;padding:7px;border:1px solid #42595a;border-radius:7px;width:100%;font:inherit;cursor:pointer}
 button:hover,select:hover{border-color:#85e4cd}
+button:disabled{opacity:.55;cursor:default}
+#switch{margin-top:8px;color:#fdba80}
+#routeHint{display:block;margin-top:6px}
 button[aria-pressed=true],#pause{background:#85e4cd;color:#102624;border-color:#85e4cd;font-weight:600}
 kbd{font:12px monospace;opacity:.72}
 #actions{margin:22px 0 12px}
@@ -38,11 +41,22 @@ kbd{font:12px monospace;opacity:.72}
 </section>
 <aside>
 <h1>Navigation trials</h1>
-<p>Watch the feet change course as a barrier appears.</p>
+<p>Follow the feet as the opening changes sides.</p>
 <label>Approach</label>
 <div class="row"><button id="walk">Walk <kbd>W</kbd></button><button id="run">Run <kbd>R</kbd></button></div>
 <label for="scene">Route</label>
-<select id="scene"><option value="11">Detour A</option><option value="748">Detour B</option><option value="wait">Temporary closure</option><option value="sealed">Closed corridor</option><option value="empty">Clear corridor</option></select>
+<select id="scene">
+<option value="redirect">Opening changes sides</option>
+<option value="manual">Switch the opening yourself</option>
+<option value="close">Close during detour</option>
+<option value="cross">Block the bypass</option>
+<option value="late">Block the return</option>
+<option value="11">Detour A</option><option value="748">Detour B</option>
+<option value="wait">Temporary closure</option><option value="sealed">Closed corridor</option>
+<option value="empty">Clear corridor</option>
+</select>
+<button id="switch" hidden>Switch opening <kbd>G</kbd></button>
+<small id="routeHint"></small>
 <label for="policy">Controller</label>
 <select id="policy"><option value="trained">Trained</option><option value="initial">Before training</option></select>
 <small id="source"></small>

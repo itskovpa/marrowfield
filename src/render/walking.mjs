@@ -68,6 +68,15 @@ export function walkingView(canvas, rig, cycle) {
       path([project(column, 0, forward - 12), project(column, 0, forward + 12)], shade);
       path([project(across - 12, 0, row), project(across + 12, 0, row)], shade);
     }
+    if (state.lane) {
+      const { x, z, distance, halfWidth } = state.lane;
+      const mark = (side, p) => project(x + side, 0, z + p);
+      for (const edge of [-halfWidth, halfWidth]) {
+        path([mark(edge, -1), mark(edge, distance + 1)], '#b3d2c995', 2);
+      }
+      for (let p = 0; p < distance; p += .65) path([mark(0, p), mark(0, p + .28)], '#b3d2c97a', 2);
+      path([mark(-halfWidth, distance), mark(halfWidth, distance)], '#85e4cd', 4);
+    }
     if (camera.guides && !state.actionFrames) {
       for (const foot of state.trail) print(foot, foot.index, false);
       if (support.hull.length) {
@@ -84,7 +93,7 @@ export function walkingView(canvas, rig, cycle) {
       if (camera.guides && foot.planted) print(foot, index, true);
     }
     const frames = walkingFrames(rig, state, cycle);
-    if (state.actionFrames || state.fallen) {
+    if (state.actionFrames || state.fallen || state.lane) {
       const { body } = rig;
       const shadow = (frame, site, radius) => {
         const [x, y, z] = transform(frame, site);

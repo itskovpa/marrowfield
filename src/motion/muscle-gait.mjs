@@ -16,9 +16,9 @@ export const strideProfiles = {
 // Start in quiet stance. The outside foot leads and the trailing foot
 // closes the gap before the next pair of steps. Positive is local +X.
 export function muscleSidestep(state, shift) {
-  if (!Number.isFinite(shift) || shift === 0 || Math.abs(shift) > .6) throw new RangeError('Invalid sidestep');
+  if (!Number.isFinite(shift) || shift === 0 || Math.abs(shift) > 2) throw new RangeError('Invalid sidestep');
   return steps(state, 'walk', 0, { ...strideProfiles.walk,
-    lift: .045, period: .34, transfer: .07, roll: 0 }, shift);
+    lift: .045, period: Math.abs(shift) > .6 ? .3 : .34, transfer: .07, roll: 0 }, shift);
 }
 
 export function muscleGait(state, gait = 'walk', speed = strideProfiles[gait]?.speed, profile = strideProfiles[gait]) {
@@ -39,10 +39,19 @@ function steps(state, gait, speed, profile, shift) {
   const centerX = (base[0] + feet[1].p[0]) / 2;
   base[0] -= centerX;
   const task = { ...profile, feet, dt, gait, active: true, speed, plan, stop, braking: !!shift, sideStepM: shift };
-  const pairs = Math.ceil(Math.abs(shift) / .19);
+  const pairs = Math.ceil(Math.abs(shift) / (Math.abs(shift) > .6 ? .245 : .19));
   const support = n => shift > 0 ? 1 - n % 2 : n % 2;
   let elapsed = 0, last = shift ? 2 * pairs - 1 : Infinity, trim = 0, stopX = centerX + shift;
   function stop(remaining) {
+    if (shift) {
+      // Allow one full step and a load transfer for deceleration.
+      // Stopping late in a trailing swing can tip the trunk sideways.
+      const horizon = elapsed - time0 + task.period + task.transfer;
+      const pair = Math.max(1, Math.ceil(horizon / (2 * task.period)));
+      last = Math.min(last, 2 * pair - 1);
+      stopX = centerX + shift * (last + 1) / (2 * pairs);
+      return;
+    }
     if (task.braking) return;
     task.braking = true;
     last = Math.max(0, Math.ceil((elapsed - time0 - Math.min(0, task.transfer)) / task.period)) + 2;
@@ -65,7 +74,10 @@ function steps(state, gait, speed, profile, shift) {
   function location(i, n, k) {
     if (k === 1) return base[1];
     if (k === 2) return base[2] + forward(n);
-    if (shift) return centerX + shift * unit(Math.ceil(n / 2) / pairs) + (i ? -base[0] : base[0]);
+    if (shift) {
+      const pair = Math.min(Math.ceil(n / 2), (last + 1) / 2);
+      return centerX + shift * pair / pairs + (i ? -base[0] : base[0]);
+    }
     // Sample the same path for foot swing and the support preview.
     const offset = task.lateral ? task.lateral(forward(n)) : 0;
     return centerX + offset + (i ? -1 : 1) * (n > 0 && n < last ? task.width : base[0]);

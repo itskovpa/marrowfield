@@ -152,6 +152,8 @@ Cut 36 shows measured foot loads while walking, flight in slow motion, braking a
 
 Cut 37 compares the initial and selected detour dimensions on the same level corridor, seed 748. The display measures absolute lateral displacement and horizontal speed. The final shot plays at 1.65×. Run `node tools/shorts.mjs navigation --preview` and omit the flag for `out/clips/37-navigation.mp4`. The [navigation checks](../tools/navigation.mjs) exercise this course. The barrier is a clearance test with no prop impulse.
 
+Cut 38 compares the original walker from `dd00602` with the revised one when the opening switches sides at 5.25 s. Both use the same dimensions, recipe and first camera. The original trial ends at the clearance failure. The later shots follow braking, signed lateral displacement and passage through the new opening. Playback rates appear on screen. Run `node tools/gate-baseline.mjs` in a checkout with the pinned commit available, then `node tools/shorts.mjs replanning --preview`. Omit the preview flag to encode `out/clips/38-replanning.mp4`. The [interruption checks](../tools/replanning.mjs) run before rendering.
+
 ## Next milestone
 
 1. Save a reproducible baseline and note the revision, recipe, units and camera. Decide on a single change that can be seen in a short comparison.

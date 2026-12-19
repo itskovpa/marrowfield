@@ -6,6 +6,8 @@
 
 ## L002
 
+**Stopping sideways · 2026-12-19.** Upright braking could leave too little room for a forward turn. A compressed turn passed at 240 Hz but lost lateral control at 480 Hz. Check the crossing and exit, use paired lateral steps from rest and remeasure before moving forward. Ending the sequence during a trailing swing can tip the trunk. Allow time to transfer load and hold both foot targets at the same final pair. Guard the [timing sweep](../tools/gate-sweep.mjs) and [second interruption](../tools/replanning.mjs) at both rates.
+
 **Decision clock · 2026-12-19.** At 480 Hz, 144 increments fell just below 0.3 s. A strict readiness check delayed an otherwise valid sidestep until the next 10 Hz observation, changing a near pass into a block. Use the same time tolerance at the command boundary as at observation and guard both the start time and [passing outcome](../tools/sidestep.mjs) at 240 and 480 Hz.
 
 **Position and momentum · 2026-12-19.** Zero lateral momentum still allowed roughly 0.6 mm of displacement during a frictionless sidestep and fall at 240 Hz. Integrating pelvis velocity alone missed the finite rotation of each mass relative to the root. Integrate the center coordinate from the same external impulse balance, then recover the floating base from the new segment geometry. Guard [ballistic travel and geometry reconstruction](../tools/muscle-balance.mjs) and [loss of grip](../tools/sidestep.mjs).

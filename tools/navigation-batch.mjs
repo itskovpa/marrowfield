@@ -48,8 +48,8 @@ export async function runCandidates(adapter, scenes, policies) {
 if (!isMainThread) {
   const host = await navigationHost(workerData.adapter);
   const body = buildBody(JSON.parse(await readFile('examples/lift.json')).body);
-  parentPort.on('message', ({ seed, gait, policy, gate, side, hz }) => {
-    const scene = gate ? changingGate(gate, side, gait) : host.createScene(seed, gait);
+  parentPort.on('message', ({ seed, gait, policy, gate, side, hz, changeAt }) => {
+    const scene = gate ? changingGate(gate, side, gait, changeAt) : host.createScene(seed, gait);
     let result;
     try {
       result = scene ? navigateEpisode(body, scene, policy, hz) :

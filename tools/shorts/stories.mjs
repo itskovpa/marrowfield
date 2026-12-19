@@ -12,6 +12,7 @@ import { skinStory } from './skin.mjs';
 import { calibrationStory, tissueStory } from './tissue.mjs';
 import { muscleStory } from './muscles.mjs';
 import { balanceStory } from './balance.mjs';
+import { replanningStory } from './replanning.mjs';
 import { acrobaticsStory, feedbackStory, gaitStory, hierarchyStory, navigationStory, recoveryStory, runningStory, iceStory, stanceStory, strideStory, walkingStory } from './walking.mjs';
 import { anchorStory } from './anchors.mjs';
 import { kickStory } from './kick.mjs';
@@ -32,6 +33,7 @@ export function createStory({ recipe, before, story, still }) {
   if (story === 'stance') return stanceStory(recipe);
   if (story === 'stride') return strideStory(recipe);
   if (story === 'navigation') return navigationStory(recipe);
+  if (story === 'replanning') return replanningStory(recipe, before);
   if (story === 'running' || story === 'traction') return runningStory(recipe, story === 'traction');
   if (story === 'gait') return gaitStory(recipe, before);
   if (story === 'contact') return gaitStory(recipe, before, true);

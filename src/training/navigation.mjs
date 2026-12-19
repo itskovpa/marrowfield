@@ -23,9 +23,16 @@ export function navigator(body, world, lane, policy) {
     return !Number.isFinite(floor) || Math.abs(floor - y) > .005 ||
       world.blocked(u, y, v, .4 * body.scale, 1.8 * body.scale);
   }
-  function clear(lateral, start, end) {
-    for (let p = start; p < end; p += sampleM) if (blocked(p, lateral(p))) return false;
-    return !blocked(end, lateral(end));
+  function obstruction(lateral, start, end) {
+    for (let p = start; p < end; p += sampleM) if (blocked(p, lateral(p))) return p - start;
+    return blocked(end, lateral(end)) ? end - start : Infinity;
+  }
+  function sideClear(shift) {
+    const count = Math.ceil(Math.abs(shift) / sampleM);
+    for (let i = 1; i <= count; i++) {
+      if (blocked(result.progress, result.across + i * shift / count)) return false;
+    }
+    return true;
   }
   function smooth(t) {
     t = Math.max(0, Math.min(1, t));
@@ -37,34 +44,37 @@ export function navigator(body, world, lane, policy) {
     const change = side * offset - from;
     const nominal = Math.max(.25, span * Math.abs(change) / offset);
     const available = first - result.progress - .05;
-    const ramp = state.travel ? nominal : Math.max(.25, Math.abs(change) / .55, Math.min(nominal, available));
+    const ramp = state.travel ? nominal : Math.max(.25, Math.abs(change) / .45, Math.min(nominal, available));
+    // At the mouth of an opening a settled pair of feet may already
+    // be aligned. Keep that offset up to the far edge of the obstacle.
+    const aligned = !state.travel && Math.abs(change) < .035;
     const start = first - ramp, end = last + span;
-    if (start < result.progress + (state.travel ? .8 : .05) - 1e-8 || end > distance - .55) return;
+    if (end > distance - .55 || (!aligned && start < result.progress + (state.travel ? .8 : .05) - 1e-8)) return;
     function lateral(p) {
+      if (aligned) return from * smooth((end - p) / span);
       return p < first ? from + change * smooth((p - start) / ramp) :
         side * offset * smooth((end - p) / span);
     }
-    if (!clear(lateral, result.progress, end)) return;
+    if (obstruction(lateral, result.progress, end) < Infinity) return;
     return { lateral, end, side };
   }
-  function wait() {
+  function wait(remaining) {
     if (release) {
-      runner.pause();
+      runner.pause(remaining);
       record('wait');
       release = false;
     }
   }
   function decide() {
     const traffic = observe && observe(world.traffic(), result);
-    if (state.travel?.braking) return;
+    if (state.travel?.braking) {
+      const shift = state.travel.sideStepM;
+      if (shift && state.travel.active && !sideClear(startX + shift - result.across)) state.travel.stop();
+      return;
+    }
     if (traffic?.shift && !state.travel) {
       const { shift } = traffic;
-      let room = true;
-      const count = Math.ceil(Math.abs(shift) / sampleM);
-      for (let i = 1; i <= count; i++) {
-        if (blocked(result.progress, result.across + i * shift / count)) room = false;
-      }
-      if (room) {
+      if (sideClear(shift)) {
         path = null;
         if (runner.sidestep(shift)) record('sidestep', Math.sign(shift));
         release = false;
@@ -73,10 +83,12 @@ export function navigator(body, world, lane, policy) {
       }
     }
     if (path) {
-      if (result.progress < path.end && !clear(path.lateral, result.progress, path.end)) {
+      const gap = result.progress < path.end ? obstruction(path.lateral, result.progress, path.end) : Infinity;
+      if (gap < Infinity) {
         // Keep the existing swing trajectory while braking. The next
         // plan starts at the measured stop, including lateral drift.
-        wait();
+        // Within two braking distances, request the shortest legal stop.
+        wait(gap < 2 * lane.brakeM ? 0 : undefined);
         path = null;
       }
       return;
@@ -93,7 +105,7 @@ export function navigator(body, world, lane, policy) {
       const start = result.progress, ramp = Math.max(.6, Math.abs(from) / .55, Math.min(span, result.remaining - .6));
       const end = start + ramp;
       const lateral = p => from * (1 - smooth((p - start) / ramp));
-      if (end < distance - .55 && clear(lateral, start, end)) {
+      if (end < distance - .55 && obstruction(lateral, start, end) === Infinity) {
         path = { lateral, end };
         record('return');
         release = true;
@@ -121,7 +133,21 @@ export function navigator(body, world, lane, policy) {
     if (path) {
       record('bypass', path.side);
       release = true;
-    } else wait();
+    } else {
+      wait();
+      if (state.travel) return;
+      // Too close for a forward turn. Check the entire crossing and exit,
+      // then step only far enough to leave room for a gentle forward turn.
+      for (const side of from < 0 ? [-1, 1] : [1, -1]) {
+        const target = side * offset, shift = target - result.across;
+        if (Math.abs(shift) < .035 || !bypass(p - .1, end, side, target) || !sideClear(shift)) continue;
+        const room = p - result.progress - .25;
+        const turn = room > .25 ? Math.min(Math.max(0, Math.abs(shift) - .08), .42 * room) : 0;
+        const step = Math.sign(shift) * (Math.abs(shift) - turn);
+        if (Math.abs(step) <= 2 && runner.sidestep(step)) record('align', Math.sign(step));
+        break;
+      }
+    }
   }
   function advance(ticks = 1) {
     if (!Number.isSafeInteger(ticks) || ticks < 1) throw new RangeError('Invalid physics ticks');

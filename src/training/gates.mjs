@@ -1,9 +1,13 @@
 // Scheduled changes are private to the host. A navigator sees only
 // support and clearance at the present tick. Positive X is lane left.
-export function changingGate(kind = 'switch', side = 1, gait = 'walk') {
-  if (!['switch', 'cross', 'close', 'late', 'sealed'].includes(kind) ||
+export function changingGate(kind = 'switch', side = 1, gait = 'walk', changeAt) {
+  if (!['switch', 'redirect', 'cross', 'close', 'late', 'sealed'].includes(kind) ||
       ![1, -1].includes(side) || !['walk', 'run'].includes(gait)) throw new RangeError('Invalid gate');
   const lead = gait === 'run' ? 3 : 0;
+  const delay = lead ? 3.8 : 0;
+  const switches = kind === 'switch' || kind === 'redirect';
+  changeAt ??= (kind === 'switch' ? 3.3 : kind === 'redirect' ? 5.25 : 4.9) + delay;
+  if (!(changeAt >= 2.4) || typeof changeAt !== 'number') throw new RangeError('Invalid gate time');
   const lane = { x: 0, y: 0, z: 0, distance: 11 + lead, gait, brakeM: lead ? 1.16 : .94 };
   const boxes = [];
   function barrier(x, z, width, depth = .46) {
@@ -18,9 +22,9 @@ export function changingGate(kind = 'switch', side = 1, gait = 'walk') {
     boxes.length = 0;
     if (time < 2.4) return;
     // The running start needs time to brake and start walking.
-    const t = time - (lead ? 3.8 : 0);
-    if (kind === 'switch' && t >= 3.3) boxes.push(reverse);
-    else if (t >= 4.9 && (kind === 'sealed' || (kind === 'close' && t < 11))) boxes.push(wall);
+    const t = time - delay;
+    if (switches && time >= changeAt) boxes.push(reverse);
+    else if (time >= changeAt && (kind === 'sealed' || (kind === 'close' && t < 11))) boxes.push(wall);
     else boxes.push(first);
     if (kind === 'cross' && t >= 5.4 && t < 12) boxes.push(cross);
     if (kind === 'late' && t >= 7.9 && t < 12) boxes.push(late);
@@ -35,5 +39,10 @@ export function changingGate(kind = 'switch', side = 1, gait = 'walk') {
       return false;
     },
   };
-  return { lane, world, boxes, tick };
+  return { lane, world, boxes, tick, switchSide(time) {
+    if (!switches || !Number.isFinite(time) || time < 2.4 || time >= changeAt) return false;
+    changeAt = time;
+    tick(time);
+    return true;
+  } };
 }

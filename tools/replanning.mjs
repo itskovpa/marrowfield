@@ -40,9 +40,15 @@ function journey(kind, side, gait, hz) {
   } else {
     assert.equal(r.status, 'stopped');
     assert(Math.hypot(r.across, r.remaining) < .05);
-    if (kind === 'switch') {
+    if (kind === 'switch' || kind === 'redirect') {
       assert.equal(route.at(-1).side, -side);
       assert(peak * side < -.85);
+      if (kind === 'redirect') {
+        const align = a.actions.filter(cmd => cmd.type === 'align');
+        assert.equal(align.length, 1);
+        assert.equal(align[0].side, -side);
+        assert(align[0].progress > route[0].progress);
+      }
     }
     if (kind === 'late') assert(a.actions.some(cmd => cmd.type === 'return'));
     if (kind === 'close') assert(hold > 1);
@@ -50,7 +56,37 @@ function journey(kind, side, gait, hz) {
   return r;
 }
 
-const kinds = ['switch', 'cross', 'close', 'late', 'sealed'];
+// A manual switch forces an alignment. A second obstruction then
+// interrupts the lateral steps, leaving room to finish one more pair.
+function interruptedCrossing(side, hz) {
+  const scene = changingGate('switch', side, 'walk', Infinity);
+  const { blocked } = scene.world;
+  let closed = false, switched = false, quiet = 0;
+  scene.world.blocked = (x, y, z, r, h) => blocked(x, y, z, r, h) ||
+    (closed && Math.abs(side * x + .8) < r + .15 && Math.abs(z - 3.72) < r + .15);
+  const a = navigator(body, scene.world, { ...scene.lane, hz }, trainedBypass);
+  const r = a.result;
+  assert(!scene.switchSide(1));
+  while (r.status === 'moving') {
+    scene.tick(r.time);
+    if (!switched && r.time >= 5.25) {
+      switched = scene.switchSide(r.time);
+      assert(switched && !scene.switchSide(r.time));
+    }
+    closed = r.time >= 9.3 && r.time < 11.75;
+    a.advance(hz / 30);
+    if (closed) {
+      assert(r.across * side > .18);
+      if (!a.state.travel && Math.hypot(...a.state.model.com.velocity) < .02) quiet++;
+    }
+  }
+  assert(quiet >= 15);
+  assert.equal(a.actions.filter(cmd => cmd.type === 'align').length, 2);
+  assert.equal(r.status, 'stopped');
+  assert(Math.hypot(r.across, r.remaining) < .05);
+}
+
+const kinds = ['switch', 'cross', 'close', 'late', 'sealed', 'redirect'];
 let runs = 0;
 for (const [index, kind] of kinds.entries()) {
   const sides = full ? [1, -1] : [index % 2 ? -1 : 1];
@@ -66,4 +102,10 @@ for (const [index, kind] of kinds.entries()) {
   }
   console.log(kind, 'passed');
 }
-console.log(runs, 'replanning trials, external impulses and continuity passed');
+for (const side of full ? [1, -1] : [1]) {
+  for (const hz of full ? [240, 480] : [240]) {
+    interruptedCrossing(side, hz);
+    runs++;
+  }
+}
+console.log(runs, 'replanning trials, interrupted sidesteps, external impulses and continuity passed');

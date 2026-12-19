@@ -31,9 +31,9 @@ export function courseRunner(body, world, {
   const [x0, , z0] = model.com.position;
   const result = { x, y, z, across: 0, progress: 0, remaining: distance, status: 'moving', time: 0 };
   let quiet = 0, pausing = false;
-  function pause() {
+  function pause(remaining) {
     if (!state.travel?.active || state.travel.braking) return;
-    state.travel.stop();
+    state.travel.stop(remaining);
     pausing = true;
   }
   function sidestep(shift) {
@@ -68,13 +68,15 @@ export function courseRunner(body, world, {
     if (!Number.isSafeInteger(ticks) || ticks < 1) throw new RangeError('Invalid physics ticks');
     if (result.status !== 'moving') return result;
     for (let i = 0; i < ticks; i++) {
-      if (pausing && quiet > .65) {
+      // The trailing foot closes a lateral step in double support.
+      // Require the same measured quiet interval as a completed trip.
+      if (pausing && quiet > (state.travel.sideStepM ? .25 : .65)) {
         state.travel = null;
         quiet = 0;
         pausing = false;
       }
       if (release && !state.travel && state.time >= .5) state.travel = muscleGait(state, motion);
-      if (state.travel?.active && result.remaining <= brake) state.travel.stop(result.remaining);
+      if (state.travel?.active && !state.travel.braking && result.remaining <= brake) state.travel.stop(result.remaining);
       state.step();
       quiet = state.travel?.braking && !state.travel.active && Math.hypot(...model.com.velocity) < .02 ? quiet + dt : 0;
       result.status = sample();
