@@ -6,6 +6,8 @@
 
 ## L002
 
+**Crossing timing · 2026-12-19.** In 96 paired asymmetric approaches both rates completed every trip. With a 4 m walking approach and a 5.25 m run, changing the solver rate switched who yielded at all three angles and changed total time by up to 2.42 s. Keep per-agent events and evaluate each candidate at both rates. Guard [mixed travel, late gates and missed stops](../tools/shared.mjs). An obstacle that appears on a body must end the trial before the next motion command.
+
 **Shared contact · 2026-12-19.** Counting changes of player hid a shin impact after a foot strike. Keep per-probe contact intervals, solve a common prop once per tick and audit the impulse on each body separately. Total momentum can agree even if the wrong player receives a reaction. Guard [rotated exchanges and secondary impacts](../tools/exchange.mjs) alongside the simultaneous opposing loads in [isolated contact](../tools/sphere-contact.mjs).
 
 **Yield during travel · 2026-12-19.** Shortening a stop passed all 64 walking crossings and caused six falls in 64 running crossings. Reserve enough approach distance for full running strides under braking. Freeze peer observations before issuing any command. A waiting or arrived actor still has to balance. Guard [changing routes and traffic](../tools/shared.mjs) by reversing integration order and varying batch sizes at each rate. Check center displacement against measured velocity and floor impulse through the entire episode.

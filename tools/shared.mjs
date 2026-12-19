@@ -112,6 +112,30 @@ for (const hz of [240, 480]) {
   ice.actors[0].state.friction = 0;
   assert.equal(ice.advance(15 * hz).status, 'fell');
   assert(Math.abs(ice.actors[0].result.progress) < 1e-8);
+
+  const late = start(junction({ gate: 'sealed', changeAt: 5.5 }), { hz });
+  late.advance(5.5 * hz);
+  const location = late.actors[0].result.z;
+  assert.equal(late.advance().status, 'blocked');
+  assert.equal(late.result.tick, 5.5 * hz);
+  assert.equal(late.actors[0].result.z, location);
+  assert.equal(late.events.length, 0);
+
+  const floor = junction();
+  floor.world.height = () => -.12;
+  const unsupported = start(floor, { hz }).advance(hz);
+  assert.equal(unsupported.status, 'uneven');
+  assert.equal(unsupported.tick, 1);
+  const short = junction();
+  short.routes[0].brakeM = .05;
+  const overshoot = start(short, { hz }).advance(30 * hz);
+  assert.equal(overshoot.status, 'missed');
+  assert(overshoot.runners[0].remaining < -.08);
+
+  const mixed = start(junction({ north: 4, east: 5.25, crossGait: 'run' }), { hz });
+  complete(mixed);
+  assert.deepEqual(mixed.events.map(e => e.type), ['yield', 'clear']);
+  console.log('Mixed crossing,', mixed.events[0].id, 'yielded, finish', mixed.result.time.toFixed(3), 's');
   console.log(hz, 'Hz, three finished in', first.r.time.toFixed(3), 's, closest', first.r.separation.toFixed(3),
     'm, blind overlap at', hit.time.toFixed(3), 's');
 }

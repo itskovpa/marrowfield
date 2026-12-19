@@ -98,18 +98,25 @@ export function sharedTrial(body, scene, routes, {
   }
   function tick() {
     const sense = result.tick % (hz / 10) === 0;
-    if (result.tick % (hz / 30) === 0) scene.tick?.(result.time);
+    const host = result.tick % (hz / 30) === 0;
+    if (host) scene.tick?.(result.time);
     if (!result.tick) {
       checkPairs();
       for (const a of actors) {
-        const { x, y, z } = a.lane;
-        if (world.blocked(x, y, z, .35 * body.scale, 1.8 * body.scale)) fail('blocked', a);
         if (game) {
           const { position: p, radius } = game.field.prop;
           for (const { position: q, radius: r } of a.placement.probes) {
             if (Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < radius + r - 1e-9) fail('prop overlap', a);
           }
         }
+      }
+    }
+    // A gate may close on an occupied point between dynamics ticks.
+    // Report that host tick without issuing a command into the barrier.
+    if (host) {
+      for (const a of actors) {
+        const { x, y, z } = a.result;
+        if (world.blocked(x, y, z, .35 * body.scale, 1.8 * body.scale)) fail('blocked', a);
       }
       if (result.status !== 'moving') return;
     }

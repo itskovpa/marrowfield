@@ -39,4 +39,8 @@ In the default three-person test the eastbound walker begins braking about 2.91 
 
 The 128 extra trials use equal approach lengths from 3 to 6.75 m at 90°, plus alternate distances at 1 and 2.1 radians. The smallest measured center gaps were 1.17 m or more for walking and 1.66 m or more for running. These figures apply to the example body and tested layouts.
 
+The mixed-speed check uses `junction({ north: 4, east: 5.25, crossGait: 'run' })`. Both finish. At 240 Hz the walker yields to an occupied crossing. At 480 Hz the runner yields earlier. Completion differs by about 2.4 s. Compare who yields and when alongside the terminal outcome when tuning the policy.
+
+A gate closing over an occupied point ends the trial at the host tick, before any new command. A missing floor under a loaded foot fails at the support check. Starting to brake only 5 cm before the destination overshoots it and fails the arrival check.
+
 The controller uses fixed route headings and planned lateral detours. It cannot negotiate arbitrary head-on conflicts. Body overlap is a failed trial. There is no impulse exchange between people or collision response against the gate. The probes sample the articulated model and do not certify clearance of the rendered skin.
