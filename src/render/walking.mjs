@@ -3,6 +3,7 @@ import { walkingFrames } from '../anatomy/walking.mjs';
 import { anatomyLayers } from './layers.mjs';
 import { createRaster } from './raster.mjs';
 import { drawObstacle } from './obstacles.mjs';
+import { drawSphere } from './sphere.mjs';
 
 export const footColors = ['#84e1cb', '#ffb578'];
 
@@ -56,7 +57,7 @@ export function walkingView(canvas, rig, cycle) {
     centerX = width / 2;
     centerY = height / 2;
     view = compose(rotate([1, 0, 0], camera.tilt), rotate([0, 1, 0], camera.yaw));
-    const focus = Math.min(0.85, mass.y + 0.32) + .27 * lift + .14 * (state.running?.lift ?? 0);
+    const focus = camera.focusY ?? Math.min(0.85, mass.y + 0.32) + .27 * lift + .14 * (state.running?.lift ?? 0);
     const origin = transform(view, [mass.x, focus, mass.z]);
     for (let axis = 0; axis < 3; axis++) view[axis * 4 + 3] = -origin[axis];
     const across = Math.floor(mass.x), forward = Math.floor(mass.z);
@@ -93,14 +94,13 @@ export function walkingView(canvas, rig, cycle) {
       if (camera.guides && foot.planted) print(foot, index, true);
     }
     const frames = walkingFrames(rig, state, cycle);
-    if (state.actionFrames || state.fallen || state.lane) {
+    const prop = state.prop ?? state.contacts?.prop;
+    if (state.actionFrames || state.fallen || state.lane || prop) {
       const { body } = rig;
-      const shadow = (frame, site, radius) => {
-        const [x, y, z] = transform(frame, site);
-        if (y > 0.45) return;
+      const shadeAt = (x, z, radius, opacity) => {
         const [u, v] = project(x, 0, z);
         const size = radius * scale, gradient = context.createRadialGradient(u, v, 0, u, v, size);
-        gradient.addColorStop(0, 'rgba(0,6,6,' + 0.6 * (1 - y / 0.45) + ')');
+        gradient.addColorStop(0, 'rgba(0,6,6,' + opacity + ')');
         gradient.addColorStop(1, 'rgba(0,6,6,0)');
         context.save();
         context.translate(0, v);
@@ -110,6 +110,10 @@ export function walkingView(canvas, rig, cycle) {
         context.fillRect(u - size, v - size, 2 * size, 2 * size);
         context.restore();
       };
+      const shadow = (frame, site, radius) => {
+        const [x, y, z] = transform(frame, site);
+        if (y <= .45) shadeAt(x, z, radius, .6 * (1 - y / .45));
+      };
       for (const key of ['left:', 'right:']) {
         shadow(frames[key + 'foot'], body.ankle, 0.17);
         shadow(frames[key + 'foot'], [body.ankle[0], 0.02, 0.15], 0.13);
@@ -118,6 +122,11 @@ export function walkingView(canvas, rig, cycle) {
       }
       shadow(frames.pelvis, [0, body.hip[1], 0], 0.32);
       shadow(frames.chest, [0, body.shoulder[1] - 0.12, 0], 0.34);
+      if (prop) {
+        const [x, y, z] = prop.position;
+        const height = Math.max(0, y - prop.radius);
+        shadeAt(x, z, prop.radius * (1.45 + height), .76 / (1 + 4 * height));
+      }
       if (state.aerial?.support === 'Airborne') {
         const spot = project(mass.x, 0, mass.z);
         context.beginPath();
@@ -127,6 +136,7 @@ export function walkingView(canvas, rig, cycle) {
       }
     }
     raster.begin(pixels, rows);
+    if (prop) drawSphere(raster, view, scale * density, prop);
     for (const box of state.control?.field?.boxes ?? []) {
       if (Math.hypot(box.x - mass.x, box.z - mass.z) < 12) drawObstacle(raster, view, scale * density, box);
     }

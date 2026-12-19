@@ -154,6 +154,8 @@ Cut 37 compares the initial and selected detour dimensions on the same level cor
 
 Cut 38 compares the original walker from `dd00602` with the revised one when the opening switches sides at 5.25 s. Both use the same dimensions, recipe and first camera. The original trial ends at the clearance failure. The later shots follow braking, signed lateral displacement and passage through the new opening. Playback rates appear on screen. Run `node tools/gate-baseline.mjs` in a checkout with the pinned commit available, then `node tools/shorts.mjs replanning --preview`. Omit the preview flag to encode `out/clips/38-replanning.mp4`. The [interruption checks](../tools/replanning.mjs) run before rendering.
 
+Cut 39 shows [two-way sphere contact](prop-contact.md). Two identical walking commands encounter a 0.7 kg and a 12 kg sphere at the same spot. The close-ups play at one eighth speed. The final quarter-speed shot compares cumulative forward impulse on the heavy sphere with the change in summed segment momentum after subtracting the body's floor reaction. The sphere's ground friction also affects its speed. Run `node tools/shorts.mjs impact --preview` and omit the flag for `out/clips/39-impact.mp4`. The two contact test suites run before rendering.
+
 ## Next milestone
 
 1. Save a reproducible baseline and note the revision, recipe, units and camera. Decide on a single change that can be seen in a short comparison.

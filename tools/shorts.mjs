@@ -27,7 +27,7 @@ const names = { arm: '01-arm', elbow: '02-elbow', body: '03-body', passive: '04-
   walking: '24-walking', gait: '25-gait', contact: '26-contact', recovery: '27-recovery',
   jumps: '28-jumps', flips: '29-flips', running: '30-running', traction: '31-traction', ice: '32-ice',
   feedback: '33-feedback', hierarchy: '34-hierarchy', stance: '35-muscle-balance', stride: '36-muscle-gait',
-  navigation: '37-navigation', replanning: '38-replanning' };
+  navigation: '37-navigation', replanning: '38-replanning', impact: '39-impact' };
 if (story === 'kick' || story === 'target') recipe.workbench.take = story;
 if (story === 'handoff' || story === 'export') recipe.workbench.take = 'target';
 const fps = 30, seconds = 12;
@@ -49,6 +49,10 @@ if (story === 'snapshot' && path) {
   if (story === 'stance') execFileSync(process.execPath, ['tools/muscle-balance.mjs'], { stdio: 'inherit' });
   if (story === 'stride') execFileSync(process.execPath, ['tools/muscle-gait.mjs'], { stdio: 'inherit' });
   if (story === 'navigation') execFileSync(process.execPath, ['tools/navigation.mjs'], { stdio: 'inherit' });
+  if (story === 'impact') {
+    execFileSync(process.execPath, ['tools/sphere-contact.mjs'], { stdio: 'inherit' });
+    execFileSync(process.execPath, ['tools/prop-contact.mjs'], { stdio: 'inherit' });
+  }
   if (story === 'replanning') {
     execFileSync(process.execPath, ['tools/replanning.mjs'], { stdio: 'inherit' });
     before = JSON.parse(await readFile('out/qa/redirect-dd00602.json', 'utf8'));

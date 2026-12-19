@@ -29,6 +29,8 @@ This example puts the sphere in the path of a normal stride. The walker has no b
 
 One actor owns this field and advances it exactly once per tick. The field stores the most recent `fromBody` and `fromFloor` impulses **on the sphere** in N·s. The body receives the negative of `fromBody`. Its separate floor reactions are in `actor.model.probes[i].impulse`. For per-link readings use `field.contacts` and check for positive `normalImpulse` before counting a hit. Candidate contacts include inactive rows. Each row has a probe, surface point, normal, signed gap in metres, and world impulse. These arrays are reused. Copy the readings you keep. Calling `actor.reset()` restores the prop's initial conditions. Setting `actor.contacts = null` detaches the field.
 
+For display, [walkingView](../src/render/walking.mjs) reads the sphere directly from `state.contacts.prop` on a [stance](../src/motion/stance.mjs) actor. A custom display state can supply `prop` alongside the solved segment frames. The [seams](../src/render/sphere.mjs) follow the integrated rotation. See [cut 39](../tools/shorts/impact.mjs) for an example that measures both sides of the exchange.
+
 ## How a hit transfers momentum
 
 1. The [articulated solver](../src/physics/articulated.mjs) advances unconstrained velocities from the muscle, gravity and damping terms. The [contact field](../src/physics/sphere-contact.mjs) advances the sphere's free velocity under the same gravity.
