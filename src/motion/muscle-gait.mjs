@@ -23,6 +23,9 @@ export function muscleSidestep(state, shift) {
 
 export function muscleGait(state, gait = 'walk', speed = strideProfiles[gait]?.speed, profile = strideProfiles[gait]) {
   if (!['walk', 'run'].includes(gait) || !(speed > 0 && Number.isFinite(speed))) throw new RangeError('Invalid stride');
+  if (profile.landings != null && (!Number.isSafeInteger(profile.landings) || profile.landings < 3)) {
+    throw new RangeError('Invalid number of landings');
+  }
   return steps(state, gait, speed, profile, 0);
 }
 
@@ -40,8 +43,10 @@ function steps(state, gait, speed, profile, shift) {
   base[0] -= centerX;
   const task = { ...profile, feet, dt, gait, active: true, speed, plan, stop, braking: !!shift, sideStepM: shift };
   const pairs = Math.ceil(Math.abs(shift) / (Math.abs(shift) > .6 ? .245 : .19));
-  const support = n => shift > 0 ? 1 - n % 2 : n % 2;
-  let elapsed = 0, last = shift ? 2 * pairs - 1 : Infinity, trim = 0, stopX = centerX + shift;
+  const mirrored = shift > 0 || (!shift && profile.firstSwing === 'left');
+  const support = n => mirrored ? 1 - n % 2 : n % 2;
+  let elapsed = 0, last = shift ? 2 * pairs - 1 : (profile.landings ?? Infinity) - 1;
+  let trim = 0, stopX = centerX + shift;
   function stop(remaining) {
     if (shift) {
       // Allow one full step and a load transfer for deceleration.
@@ -54,7 +59,7 @@ function steps(state, gait, speed, profile, shift) {
     }
     if (task.braking) return;
     task.braking = true;
-    last = Math.max(0, Math.ceil((elapsed - time0 - Math.min(0, task.transfer)) / task.period)) + 2;
+    last = Math.min(last, Math.max(0, Math.ceil((elapsed - time0 - Math.min(0, task.transfer)) / task.period)) + 2);
     if (Number.isFinite(remaining)) {
       // Distribute a bounded correction over future landings. An already
       // swinging foot keeps its original target even if braking comes late.
@@ -71,6 +76,7 @@ function steps(state, gait, speed, profile, shift) {
     const adjusted = Math.min(stride, last - .98) + trim * unit((n - last + 2) / 2);
     return adjusted * task.period * task.speed;
   }
+  if (profile.landings && task.lateral) stopX = centerX + task.lateral(forward(last));
   function location(i, n, k) {
     if (k === 1) return base[1];
     if (k === 2) return base[2] + forward(n);
@@ -137,6 +143,9 @@ function steps(state, gait, speed, profile, shift) {
         foot.p[1] += lift * Math.sin(Math.PI * u) ** 2;
         foot.v[1] = Math.PI * lift * Math.sin(2 * Math.PI * u) / S;
         foot.a[1] = 2 * Math.PI ** 2 * lift * Math.cos(2 * Math.PI * u) / S ** 2;
+        // Optional changes to the task-space request still go through
+        // the support solve, muscle recruitment and contact constraints.
+        task.shapeSwing?.(foot, i, step, u, S);
       }
     }
     const effort = unit((last * T - t) / (1.5 * T));
@@ -147,7 +156,8 @@ function steps(state, gait, speed, profile, shift) {
     for (let i = 0; i < 2; i++) {
       targets[elbows[i]] -= flex;
       targets[arms[i]] += .14 * flex;
-      targets[arms[i]] += (i ? -1 : 1) * Math.cos(Math.PI * (t + .08) / T) * task.arms * task.speed * unit(t / T) * effort;
+      const direction = (i ? -1 : 1) * (mirrored && !shift ? -1 : 1);
+      targets[arms[i]] += direction * Math.cos(Math.PI * (t + .08) / T) * task.arms * task.speed * unit(t / T) * effort;
     }
     task.gravity = state.gravity;
     task.y = home + (task.height - home) * blend(unit((t + time0) / .65));

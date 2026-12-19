@@ -26,6 +26,7 @@ run('tools/hierarchy');
 run('tools/muscle-balance');
 run('tools/sphere-contact');
 run('tools/prop-contact', ...(full ? ['--sweep'] : []));
+run('tools/passing', ...(full ? ['--sweep'] : []));
 run('tools/muscle-gait');
 run('tools/train-crossing');
 run('tools/navigation');
