@@ -6,7 +6,7 @@ A physics-first toolkit for procedural characters and interactive 3D worlds. The
 
 ## Try 3D walking and balance
 
-The [ProtoMotions motor lab](docs/soma.md) connects a pretrained 52-axis human controller to Marrowfield's rig. After the optional setup, run `node tools/soma-live.mjs` to apply a chest push with **T** or release the motors with **U**. The separate `out/soma.html` replay includes ten motions and two matched disturbance trials.
+The [ProtoMotions motor lab](docs/soma.md) connects a pretrained 52-axis human controller to Marrowfield's rig. After the optional setup, run `node tools/soma-live.mjs`. Hold **WASD** to walk, **Q/E** to turn and press **F** to compare joint positions. Apply a chest push with **T** or release the motors with **U**. The separate `out/soma.html` replay includes ten motions and two matched disturbance trials.
 
 Run `node tools/workbench.mjs` and open `out/junction.html` for the [shared motion lab](docs/shared.md#offline-3d-lab). Press **F** to finish the crossing and **C** to inspect the closest approach. Press **B** to repeat without peer observation. Try **7** for a pair walking around a barrier, **8** for a route with too little room and **9** for a ball exchange.
 

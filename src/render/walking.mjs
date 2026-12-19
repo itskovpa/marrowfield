@@ -213,5 +213,5 @@ export function walkingView(canvas, rig, cycle) {
     }
     if (support.points.length) dot(project(support.pressure.x, 0, support.pressure.z), 4, '#ffe08d');
   }
-  return { camera, render };
+  return { camera, render, project };
 }

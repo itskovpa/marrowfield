@@ -102,6 +102,8 @@
 
 ## L006
 
+**Owner direction and experiment · 2026-12-19 · free movement and rig fit.** Let players steer the tracker continuously. Generate future poses on a separate skeleton and check the solved trajectory, wrist swing relative to each foot, stops and reversals with [seeded controls](../tools/soma-steering-check.py). Mirrored arm axes need opposite signs. Display the [joint gaps](../src/motion/soma-fit.mjs) in the same world frame as the player without independently centering the two rigs. Keep this measurement separate from policy tracking error.
+
 **Owner direction and experiment · 2026-12-19 · motor control.** The game prototype can use privileged rigid body state and future pose targets. Keep the learned joint controller separate from planning, sensors and the optional muscle solver. The [SOMA adapter](../docs/soma.md) runs the released policy on its own physical body. Measure controller tracking and visible skeleton transfer separately. A good tracking score hid an arm bind error because the local origin is the elbow. [Check](../tools/soma-check.mjs) shoulder, elbow, wrist and leg attachments and run a matched push and motor release before accepting a new binding.
 
 **Owner direction · 2026-12-12 · toolkit.** Public datasets and repositories should shorten the path to a measurable result without replacing first-principles code. Prefer optional offline measurements and independent benchmarks. A code license is not an asset license. Guard: review the [exact release and intended use](../docs/references.md), reproduce the result with a small check, and regenerate both demos without the external files or a network. Reconsider a dependency only for a demonstrated bottleneck, with costs and provenance accounted for.
@@ -119,6 +121,8 @@
 **Experiment · 2026-12-12 · regional reattachment.** The [humeral fit](../docs/references.md#humerus-landmark-profile) moved a nearest-triangle origin onto the trochlea. The anchor was numerically attached but on the wrong structure. Old slack lengths also disabled one fiber. Preserve the allowed triangle region through shape changes, recompute rest lengths from a stated reference posture and test opposing torques and the quiet window. `node tools/humerus.mjs` also checks combined shoulder motions: separate pitch and abduction sweeps missed five crossings. Recheck active motion with `node tools/tissue.mjs --landmarks --sweep`.
 
 ## L008
+
+Replaced by [L013](#l013).
 
 **Owner direction · 2026-12-12 · project.** Preserve development progress in short annotated videos for later social editing. Before changing an observable behavior, keep its reproducible input or local snapshot. At a visible milestone, render one clear comparison or demonstration using the actual project. Guard: verify any claims, inspect the [vertical cut](../docs/shorts.md) at phone size without sound, then decode the final video and audio. Keep generated footage outside Git. Preparing a clip is not permission to post it. Revisit the format when editorial feedback changes it.
 
@@ -155,3 +159,7 @@
 ## L012
 
 **Owner direction · 2026-12-18 · simulation tools.** Keep the live model visible while changing controls. Scroll the inspector independently, including on narrow screens. Give motion controls discoverable hotkeys. Check the stage bounds after scrolling to the last setting in portrait and landscape. Verify the same actions from keys and buttons on a live run.
+
+## L013
+
+**Owner direction · 2026-12-19 · project.** Supersedes [L008](#l008). Stop producing progress videos. Verify visible changes directly in the lab and with repeatable tests. Keep earlier material available. Resume video production only on explicit request.

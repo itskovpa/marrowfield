@@ -25,6 +25,19 @@ p{font-size:13px;color:#b1c8c3}
 #scrub{margin:15px 0}
 #scrub:disabled{display:none}
 h2 + select{margin-bottom:8px}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:6px 0}
+#pad button{touch-action:none;user-select:none;padding:6px 0;font-weight:600}
+#pad button[aria-pressed=true]{background:#86e6cf;color:#132224}
+#manual[hidden]{display:none}
+#manual p{margin:4px 0 10px}
+#legend{position:absolute;top:17px;right:14px;display:flex;gap:12px;background:#0b171bcc;padding:5px 9px;border-radius:6px;font-size:13px;pointer-events:none}
+#legend[hidden]{display:none}
+.nvidia{color:#ffad51}.ours{color:#68f1dc}
+#fitStats{padding:9px 10px;border:1px solid #354442;border-radius:6px;margin-top:8px}
+#fitStats label{margin:3px 0;font-size:14px}
+#fitStats select{margin-top:7px}
+#fitStats p{margin:6px 0 0}
+#event{pointer-events:none}
 @media(max-width:740px){body{grid-template:46px minmax(0,49dvh) minmax(0,1fr)/100%}header{font-size:13px;padding:0 12px}aside{border-top:1px solid #354442;padding:0 16px}footer{font-size:11px}}
 </style>
 <script type="importmap">MODULES_JSON</script>
@@ -33,14 +46,31 @@ h2 + select{margin-bottom:8px}
 </head><body>
 <header><strong>Marrowfield &nbsp; / &nbsp; Motor lab</strong><b id="engine">ProtoMotions</b></header>
 <main><canvas id="stage" aria-label="Animated Marrowfield character"></canvas><div id="event"></div>
+<div id="legend"><span class="nvidia">● NVIDIA</span><span class="ours">● Marrowfield</span></div>
 <footer><span>Drag to orbit · Scroll to zoom</span><span id="time"></span></footer></main>
 <aside>
 <h2>Motion · ← →</h2>
 <select id="clip" aria-label="Motion"></select>
+<div id="manual" hidden>
+<div id="pad" aria-label="Hold to steer">
+<button data-key="q">Q ↶</button><button data-key="w">W ↑</button><button data-key="e">E ↷</button>
+<button data-key="a">A ←</button><button data-key="s">S ↓</button><button data-key="d">D →</button>
+</div>
+<p>Hold WASD to walk or sidestep. Q and E turn. Release to stop.</p>
+<label>Pelvis speed <output id="pace"></output></label>
+</div>
 <input type="range" id="scrub" min="0" value="0" aria-label="Frame">
 <div class="row"><button id="play">Pause · P</button><button id="reset">Restart · 0</button></div>
 <label>Rate<select id="speed" style="width:63%"><option value="1">Normal</option><option value=".5">Half speed</option><option value=".25">Quarter speed</option></select></label>
 <label>Layer<select id="layer" style="width:63%"><option value="skin">Skin</option><option value="bones">Skeleton</option><option value="muscles">Muscles</option></select></label>
+<h2>Rig fit · F</h2>
+<select id="fit" aria-label="Rig comparison"><option value="both">Both rigs</option><option value="soma">NVIDIA SOMA</option><option value="rig">Marrowfield</option><option value="off">Hide overlay</option></select>
+<div id="fitStats">
+<label>Mean joint gap <output id="mean"></output></label>
+<select id="landmark" aria-label="Joint landmark"><option>Largest gap</option></select>
+<label><span id="joint"></span><output id="gap"></output></label>
+<p>World-space gap at 12 limb and 6 spine, neck and head pivots. The white ring marks the selected pair.</p>
+</div>
 <h2>Disturbances</h2>
 <div class="row"><button id="push">Push · T</button><button id="off">Release · U</button></div>
 <p id="hint"></p>

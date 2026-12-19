@@ -1,6 +1,6 @@
 # Progress clips
 
-Capture a visible change while the earlier state is still reproducible. Make the point understandable on mute. Render the actual project assets, not a reconstruction of what a future system might do. Keep previews, video and baseline geometry in ignored `out/`. No command here posts anything.
+Archived workflow. [L013](../learning/decisions.md#l013) ended routine progress videos. Use these instructions only if a new video is explicitly requested.
 
 ## Cuts
 
@@ -172,7 +172,7 @@ Cut 45 compares the running profile in `0fd90d3` with the revised heel lift. Bot
 
 Cut 46 compares the compact matched run in `abb574f` with the longer stride at 1.65 m/s. Watch the loaded ankle spacing, heel roll at one-eighth speed, peak vertical force since 3 s and full-speed flight. Both bodies advance at 240 Hz. Run `node tools/shorts.mjs landing --preview` and omit the flag for `out/clips/46-landing.mp4`.
 
-## Next milestone
+## On request
 
 1. Save a reproducible baseline and note the revision, recipe, units and camera. Decide on a single change that can be seen in a short comparison.
 2. Use the [studio](../tools/shorts/studio.mjs) for views, labels and captions. Keep episode-specific timing and checks in [stories](../tools/shorts/stories.mjs), and encoding in the [runner](../tools/shorts.mjs). Give new cuts new filenames. Match before and after poses. Check numerical captions against the same scene before rendering.

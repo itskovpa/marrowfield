@@ -4,10 +4,14 @@ import { buildBody } from '../src/anatomy/body.mjs';
 import { buildRig } from '../src/anatomy/rig.mjs';
 import { transform } from '../src/geometry/frame.mjs';
 import { somaBinding } from '../src/motion/soma.mjs';
+import { somaFit } from '../src/motion/soma-fit.mjs';
 
 const { bodies, axes, trials, hz } = JSON.parse(await readFile('out/soma.json', 'utf8'));
 const rig = buildRig(buildBody(JSON.parse(await readFile('examples/lift.json')).body));
 const bind = somaBinding(rig, bodies);
+const fit = somaFit(rig.body, bodies);
+assert.equal(fit.joints.length, 18);
+assert.throws(() => somaFit(rig.body, bodies.slice(1, -3)), /landmark/);
 const { shoulder, elbow, forearmM, hip, knee, ankle } = rig.body;
 const wrist = [0, -forearmM, 0], zero = [0, 0, 0];
 const socket = shoulder.map((x, i) => x - elbow[i]);
@@ -28,7 +32,14 @@ for (const [i, trial] of trials.entries()) {
       assert.equal(sample[key].length, axes.length);
       assert(sample[key].every(Number.isFinite));
     }
-    const { segmentFrames: f } = bind(sample);
+    const mappedState = bind(sample), { segmentFrames: f } = mappedState;
+    const { joints, mean, worst } = fit.measure(sample, mappedState);
+    const gaps = joints.map(j => distance(j.soma, j.rig));
+    assert(Math.abs(mean * gaps.length - gaps.reduce((a,b) => a+b)) < 1e-8);
+    assert.equal(gaps[worst], Math.max(...gaps));
+    const [sx,sy,sz] = sample.pose[bodies.indexOf('LeftHand')];
+    aligned(joints[2].soma, [sy, sz, sx]);
+    aligned(joints[2].rig, transform(f['left:hand'], wrist));
     if (!tick) for (const part of rig.parts) assert(f[part.frame], part.frame);
     for (const side of ['left:', 'right:']) {
       const point = (name, site) => transform(f[side + name], site);

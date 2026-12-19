@@ -10,6 +10,10 @@ import xml.etree.ElementTree as ET
 import mujoco as mj
 import numpy as np
 import torch
+if __package__:
+    from .soma_steering import Steering
+else:
+    from soma_steering import Steering
 
 ROOT = Path(__file__).resolve().parents[1]
 UPSTREAM = ROOT / "out/ProtoMotions"
@@ -99,6 +103,8 @@ class Tracker:
         cfg = json.loads((BUNDLE / "resolved_configs.json").read_text())["configs"]
         robot, env = cfg["robot"], cfg["env"]
         self.model = make_model(robot)
+        m = self.model
+        self.contacts = m.opt.cone, m.opt.impratio, m.geom_solref[:, 0].copy()
         if self.model.nu != 52 or self.model.nbody != 54:
             raise ValueError("Expected 52 motors and 53 bodies plus world")
         self.hz = robot["control_hz"]
@@ -125,6 +131,17 @@ class Tracker:
         self.semantic = [i for i in range(1, self.model.nbody) if not self.model.body(i).name.endswith("_link")]
 
     def reset(self, clip):
+        manual = clip == "manual"
+        self.steering = None
+        m = self.model
+        m.opt.cone, m.opt.impratio, m.geom_solref[:, 0] = self.contacts
+        if manual:
+            # Use a firmer, less compliant friction constraint for side steps.
+            m.opt.cone = mj.mjtCone.mjCONE_ELLIPTIC
+            m.opt.impratio = 10
+            m.geom_solref[:, 0] = .009
+            # Only use the initial relaxed upper body as a bind pose.
+            clip = 1
         if not np.isclose(self.pack["motion_dt"][clip], 1 / self.hz):
             raise ValueError("Unexpected sample rate")
         self.frame = i = int(self.pack["length_starts"][clip])
@@ -138,17 +155,27 @@ class Tracker:
         mj.mj_forward(self.model, d)
         if np.max(abs(p[i] - d.xpos[1:])) > 1e-4:
             raise ValueError("Body order or bind pose mismatch")
+        if manual:
+            self.steering = Steering(self)
+            d.qpos[:] = self.steering.scratch.qpos
+            d.qvel[:] = 0
+            d.ctrl[:] = d.qpos[7:]
+            mj.mj_forward(self.model, d)
 
     @torch.inference_mode()
-    def step(self, force=(0, 0, 0), drive=True):
-        if self.frame >= self.end:
+    def step(self, force=(0, 0, 0), drive=True, command=(0, 0, 0)):
+        if not self.steering and self.frame >= self.end:
             raise StopIteration
         d, m = self.data, self.model
         for i, row in enumerate(self.vel):
             mj.mj_objectVelocity(m, d, mj.mjtObj.mjOBJ_XBODY, i + 1, row, 0)
         state = d.xpos[1:], d.xmat[1:].reshape(-1, 3, 3), self.vel[:, 3:], self.vel[:, :3]
-        indices = np.minimum(self.frame + self.future, self.end)
-        current, targets = observations(self.chest, state, (x[indices] for x in self.ref))
+        if self.steering:
+            future = self.steering.preview(command)
+        else:
+            indices = np.minimum(self.frame + self.future, self.end)
+            future = (x[indices] for x in self.ref)
+        current, targets = observations(self.chest, state, future)
         # FSQ with nine levels, forty scalar codes and deterministic mean actions.
         codes = torch.round(torch.tanh(self.encode(targets)) * (4.5 * .9999))
         actions = self.decode(torch.cat((current, codes)))
@@ -167,16 +194,19 @@ class Tracker:
         self.frame += 1
 
     def error(self):
-        return np.linalg.norm(self.data.xpos[1:] - self.ref[0][self.frame], axis=1).mean()
+        target = self.steering.current if self.steering else self.ref[0][self.frame]
+        return np.linalg.norm(self.data.xpos[1:] - target, axis=1).mean()
 
 
     def sample(self):
-        d, m = self.data, self.model
+        d = self.data
         # Send only semantic bodies. Joint feedback stays in SOMA axis order.
         pose = np.column_stack((d.xpos, d.xquat))[self.semantic]
         return dict(pose=pose.round(6).tolist(), error=round(float(self.error()), 6),
                     angle=d.qpos[7:].round(5).tolist(), target=d.ctrl.round(5).tolist(),
-                    torque=self.effort.round(3).tolist(), time=round(d.time, 6))
+                    torque=self.effort.round(3).tolist(), time=round(d.time, 6),
+                    speed=round(float(np.linalg.norm(d.qvel[:2])), 3),
+                    heading=float(self.steering.location[2]) if self.steering else None)
 
     def describe(self):
         m = self.model
@@ -212,8 +242,8 @@ def stream(tracker):
             force = np.array(message.get("force", [0, 0, 0]), dtype=float)
             if force.shape != (3,) or not np.isfinite(force).all():
                 raise ValueError("Expected finite world force in N")
-            tracker.step(force, message.get("drive", True))
-        print(json.dumps(dict(**tracker.sample(), done=tracker.frame == tracker.end),
+            tracker.step(force, message.get("drive", True), message.get("command", (0, 0, 0)))
+        print(json.dumps(dict(**tracker.sample(), done=not tracker.steering and tracker.frame == tracker.end),
                          allow_nan=False, separators=(",", ":")), flush=True)
 
 
