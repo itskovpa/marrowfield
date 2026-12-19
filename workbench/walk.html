@@ -40,9 +40,9 @@ BALANCE_STYLES
     body:not(.stance) .muscle-only, body.stance .gait-only { display: none; }
     #driveMode { display: flex; gap: 6px; }
     #driveMode button { flex: 1; padding-inline: 3px; }
-    #tensions { display: grid; gap: 6px; font-size: 13px; font-variant-numeric: tabular-nums; }
-    #tensions div { display: flex; justify-content: space-between; gap: 4px; }
-    #tensions output { color: var(--mint); }
+    #tensions, #stepDetail:not([hidden]) { display: grid; gap: 6px; font-size: 13px; font-variant-numeric: tabular-nums; }
+    #tensions div, #stepDetail div { display: flex; justify-content: space-between; gap: 4px; }
+    #tensions output, #stepDetail output { color: var(--mint); }
     #tensions meter { width: 100%; height: 10px; }
     #tensions meter::-webkit-meter-optimum-value { background: var(--mint); }
     .inspector { scroll-padding-top: 45px; }
@@ -122,6 +122,11 @@ BALANCE_STYLES
       <label>Walk target <output id="muscleWalkValue"></output><input id="muscleWalk" type="range" min=".25" max="1.25" step=".05" value=".8"></label>
       <label>Run target <output id="muscleRunValue"></output><input id="muscleRun" type="range" min="1.2" max="2.2" step=".05" value="1.65"></label>
       <output id="strideStats"></output>
+      <div id="stepDetail" hidden>
+        <div>Last step <output id="stepTravel"></output></div>
+        <div>Peak knee bend <output id="stepKnee"></output></div>
+        <div>Airborne <output id="stepAir"></output></div>
+      </div>
       <p>Changes take effect after braking. Start with 0.8 m/s for walking or 1.65 m/s for running. Other speeds can lead to slips or falls.</p>
     </section>
     <section data-group="motion" class="muscle-only">

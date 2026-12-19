@@ -390,7 +390,13 @@ function showMuscles() {
   element('brake').disabled = !muscle.request;
   element('strideWalk').setAttribute('aria-pressed', muscle.request?.gait === 'walk');
   element('strideRun').setAttribute('aria-pressed', muscle.request?.gait === 'run');
-  const { cadence, speed } = metrics.values;
+  const { cadence, speed, flight, knee, length } = metrics.values;
+  element('stepDetail').hidden = !cadence;
+  if (cadence) {
+    element('stepTravel').textContent = Math.round(length * 100) + ' cm';
+    element('stepKnee').textContent = degrees(knee) + '°';
+    element('stepAir').textContent = Math.round(flight * 1000) + ' ms';
+  }
   element('strideStats').textContent = cadence ? speed.toFixed(2) + ' m/s · ' + Math.round(cadence) + ' steps/min' : 'Waiting for steps';
   element('grip').hidden = !!muscle.friction;
   element('grip').textContent = 'No grip. Horizontal pushes can cause a slide.';

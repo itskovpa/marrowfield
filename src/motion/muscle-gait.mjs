@@ -24,9 +24,15 @@ export function referenceProfile(gait, speed, reference, routed = false) {
   if (gait === 'run') {
     const jog = unit((1.5 - speed) / .15), fast = unit((speed - 1.65) / .15);
     const adjust = Math.max(jog, fast);
-    return { ...base, reference, period: .275 + .015 * jog, roll: .2, lift: .093,
-      yawCompensation: .55 - .13 * jog, yawStiffness: 55, yawDamping: 18 - 6 * jog, phase: .35, armDelay: .39 * (1 - adjust),
-      twist: .75 - .1 * adjust, swing: .72 + .08 * adjust, wait: .08 + .015 * adjust, height: .86 };
+    // Keep the high-clearance swing near the reference pace. At slower
+    // and faster speeds reserve more effort for balance and propulsion.
+    const recovery = blend(unit(1 - Math.abs(speed - base.speed) / .115));
+    return { ...base, reference, period: .275 + .015 * jog + .002 * recovery, roll: .2, lift: .093,
+      yawCompensation: .55 - .13 * jog - .03 * recovery, yawStiffness: 55, yawDamping: 18 - 6 * jog,
+      phase: .35, armDelay: .39 * (1 - adjust) + .08 * recovery,
+      twist: .75 - .1 * adjust, swing: .72 + .08 * adjust + .06 * recovery, wait: .08 + .015 * adjust,
+      height: .86, lead: base.lead + (.022 - base.lead) * recovery, leanBias: .015 * recovery,
+      heelLift: .035 * recovery, heelPitch: .08 * recovery, balanceGain: recovery ** 2 };
   }
   if (routed) return { ...base, reference, yawCompensation: .25, yawStiffness: 60, yawDamping: 8, phase: .06 };
   const period = bounded(.58 - .36 * (speed - .8), .42, .65);
@@ -34,6 +40,26 @@ export function referenceProfile(gait, speed, reference, routed = false) {
   return { ...base, reference, period, yawCompensation: .9 - .65 * fast, yawStiffness: 140 - 80 * fast, yawDamping: 21 - 13 * fast,
     phase: .06, swing: 1 - .5 * unit((speed - .86) / .32), width: .052, amp: .017, lead: period / 2 - .01,
     roll: .67 - .46 * fast, rollDuration: .51 + .28 * fast, lift: .13 - .06 * fast, transfer: .08 };
+}
+
+// Recruit the heel lift over several steps. Multiplying the arch by
+// 2u delays toe rotation while preserving zero speed at both ends.
+function recoverHeel(task, foot, step, last, u, duration) {
+  const ramp = unit(Math.min((step - 2) / 3, (last - step - 1) / 2));
+  const w = Math.PI / duration, angle = Math.PI * u;
+  const arch = Math.sin(angle) ** 2, rate = w * Math.sin(2 * angle);
+  const accel = 2 * w * w * Math.cos(2 * angle);
+  const lift = ramp * task.heelLift, roll = 2 * ramp * task.heelPitch;
+  foot.p[1] += lift * arch;
+  foot.v[1] += lift * rate;
+  foot.a[1] += lift * accel;
+  foot.pitch += roll * u * arch;
+  foot.omega += roll * (u * rate + arch / duration);
+  foot.alpha += roll * (u * accel + 2 * rate / duration);
+  // The previous tick's lateral capture error is a position feedback
+  // signal in metres. Only the swing foot can seek a wider landing.
+  foot.p[0] += unit((last - step - 1) / 2) * u * u * (3 - 2 * u) *
+    bounded(task.balanceGain * (task.ex ?? 0), -.09, .09);
 }
 
 // Start in quiet stance. The outside foot leads and the trailing foot
@@ -68,7 +94,10 @@ function steps(state, gait, speed, profile, shift) {
   const task = { ...profile, feet, dt, gait, active: true, speed, plan, stop, forward, braking: !!shift, sideStepM: shift };
   if (profile.reference !== undefined) task.tracking = strideReference(model, task, profile.reference);
   const pairs = Math.ceil(Math.abs(shift) / (Math.abs(shift) > .6 ? .245 : .19));
-  const mirrored = shift > 0 || (!shift && profile.firstSwing === 'left');
+  // When the pelvis remains turned after braking, lead with the hip
+  // that is farther forward. Keep the usual lead near neutral yaw.
+  const leftFirst = profile.heelLift && model.rotation[2] < -.025;
+  const mirrored = shift > 0 || (!shift && (profile.firstSwing ? profile.firstSwing === 'left' : !!leftFirst));
   const support = n => mirrored ? 1 - n % 2 : n % 2;
   let elapsed = 0, last = shift ? 2 * pairs - 1 : (profile.landings ?? Infinity) - 1;
   let trim = 0, stopX = centerX + shift;
@@ -84,7 +113,9 @@ function steps(state, gait, speed, profile, shift) {
     }
     if (task.braking) return;
     task.braking = true;
-    last = Math.min(last, Math.max(0, Math.ceil((elapsed - time0 - Math.min(0, task.transfer)) / task.period)) + 2);
+    // Allow an extra weight transfer to lower the heel before stopping.
+    const remainingSteps = task.heelLift ? 3 : 2;
+    last = Math.min(last, Math.max(0, Math.ceil((elapsed - time0 - Math.min(0, task.transfer)) / task.period)) + remainingSteps);
     if (Number.isFinite(remaining)) {
       // Distribute a bounded correction over future landings. An already
       // swinging foot keeps its original target even if braking comes late.
@@ -157,6 +188,12 @@ function steps(state, gait, speed, profile, shift) {
         foot.a[k] = delta * accel;
       }
       foot.pitch = foot.omega = foot.alpha = 0;
+      // The supporting sole may have slipped during braking. Ease the
+      // final foot request towards its measured longitudinal position.
+      if (task.heelLift && step === last) {
+        const error = model.feet[1 - i].site.position[2] - location(1 - i, last, 2);
+        foot.p[2] += blend(unit((u - .25) / .55)) * bounded(error, -.06, .06);
+      }
       if (u > 0 && u < 1) {
         const roll = task.roll;
         const w = Math.PI / (S * (task.rollDuration ?? .79));
@@ -168,6 +205,7 @@ function steps(state, gait, speed, profile, shift) {
         foot.p[1] += lift * Math.sin(Math.PI * u) ** 2;
         foot.v[1] = Math.PI * lift * Math.sin(2 * Math.PI * u) / S;
         foot.a[1] = 2 * Math.PI ** 2 * lift * Math.cos(2 * Math.PI * u) / S ** 2;
+        if (task.heelLift) recoverHeel(task, foot, step, last, u, S);
         // Optional changes to the task-space request still go through
         // the support solve, muscle recruitment and contact constraints.
         task.shapeSwing?.(foot, i, step, u, S);

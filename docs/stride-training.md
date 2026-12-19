@@ -12,17 +12,25 @@ Run `node tools/stride-reference.mjs` to compare both muscle gaits with the earl
 
 | Metric | Walk 0.8 m/s, original → matched | Run 1.65 m/s, original → matched |
 | --- | ---: | ---: |
-| Step duration (ms) | 214 → 99 | 118 → 108 |
-| Wrist separation (mm) | 85 → 15 | 261 → 185 |
-| Ankle separation (mm) | 75 → 49 | 81 → 85 |
-| Chest pitch (°) | 1.62 → 0.71 | 10.38 → 1.71 |
-| Head yaw (°) | 5.46 → 0.90 | 6.33 → 1.83 |
-| Head pitch (°) | 10.98 → 0.75 | 0.60 → 0.85 |
-| Knee pitch difference (°) | 18.47 → 15.36 | 41.03 → 37.77 |
+| Step duration (ms) | 214 → 99 | 118 → 106 |
+| Wrist separation (mm) | 85 → 15 | 261 → 165 |
+| Ankle separation (mm) | 75 → 49 | 81 → 82 |
+| Chest pitch (°) | 1.62 → 0.71 | 10.38 → 0.95 |
+| Head yaw (°) | 5.46 → 0.90 | 6.33 → 1.48 |
+| Head pitch (°) | 10.98 → 0.75 | 0.60 → 0.34 |
+| Knee pitch difference (°) | 18.47 → 15.36 | 41.03 → 33.61 |
 
 These are comparisons with the earlier lab. Human fidelity remains unvalidated. Running still has short steps, limited knee flexion and substantial wrist error. The test also checks 480 Hz, forward momentum, flight, upright braking, loss of traction and release of muscle drive.
 
 For headless use, set `actor.reference` before travel. Use the local cycle returned by `walkCycle`, `null` for procedural tracking or `undefined` for the training baseline. The navigation and junction labs use separate timing for short routes and braking. Choose **Training baseline** to reproduce the training checks. Sidesteps, the two-touch ball benchmark and the passing lab retain their calibrated muscle tasks.
+
+### Heel lift and braking
+
+The free run increases swing clearance by up to 35 mm at 1.65 m/s. The correction fades to zero by ±0.115 m/s from that pace. Foot rotation peaks later than lift, and the lateral position request follows measured balance error within 90 mm. Braking allows one extra weight transfer and progressively reduces the lift. The final foot aims alongside the measured support foot to account for slip. A new command preserves the 0.85 s settling interval. The next run can lead with either foot according to residual pelvic yaw.
+
+Against the first matched run in `0fd90d3`, peak knee bend increased from 73.2° to 81.4° at 240 Hz. Trunk yaw error increased from 5.60° to 5.96°. Both rates had at least 15 ms of flight on all 21 complete steps measured. When cached, CMU 02_03 provides a separate pace check. In frames 0–160 the performer moved at 2.58 m/s along +Z and reached 111.6° of projected left knee bend. The speed and projection differ from the lab trial.
+
+The peak vertical load averaged over 1/48 s was 1.98 body weights at 240 Hz and 1.86 at 480 Hz. A single tick reached 2.98 and 5.05 body weights respectively, up from 2.27 and 2.63. Rigid contact concentrates the impulse into fewer milliseconds at higher rates. Treat individual peaks as solver diagnostics. Foot compliance and measured force-plate comparisons remain open.
 
 ## What changes during learning
 

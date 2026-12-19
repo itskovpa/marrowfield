@@ -6,8 +6,10 @@ import { walkingFrames } from '../src/anatomy/walking.mjs';
 import { transform } from '../src/geometry/frame.mjs';
 import { locomotion } from '../src/motion/locomotion.mjs';
 import { stance } from '../src/motion/stance.mjs';
+import { stepMetrics } from '../src/motion/step-metrics.mjs';
 import { strideProfiles } from '../src/motion/muscle-gait.mjs';
 import { walkCycle } from './walk-cycle.mjs';
+import { capture } from './captures.mjs';
 
 const dimensions = JSON.parse(await readFile('examples/lift.json')).body;
 const body = buildBody(dimensions), rig = buildRig(body);
@@ -70,16 +72,42 @@ function sample(gait, hz, type) {
     s.travelTo(gait);
   }
   const rows = [];
-  let start, impulse = 0, flight = 0;
+  const metrics = stepMetrics();
+  let start, impulse = 0, flight = 0, peak = 0, loadedSteps = 0, flyingSteps = 0;
+  // Integrate over the same 1/48 s window at both physics rates.
+  const window = new Float64Array(hz / 48);
+  let load = 0, impact = 0, singleTick = 0, previousStep;
   for (let tick = 0; tick < hz * 9; tick++) {
     s.step();
     assert(!s.fallen && !s.bracing);
     if (!ref) {
-      for (const p of s.model.probes) impulse += p.impulse[2];
+      metrics.sample(s);
+      let normal = 0;
+      for (const p of s.model.probes) {
+        impulse += p.impulse[2];
+        normal += p.impulse[1];
+      }
+      const index = tick % window.length;
+      load += normal - window[index];
+      window[index] = normal;
       assert(Math.abs(s.momentum.linear[2] - impulse) < 1e-7);
     }
     if (tick < hz * 3) continue;
     if (s.flight) flight++;
+    if (!ref) {
+      const weight = s.model.com.kg * s.gravity;
+      impact = Math.max(impact, load * 48 / weight);
+      singleTick = Math.max(singleTick, window[tick % window.length] * hz / weight);
+      previousStep ??= s.steps;
+      if (s.steps !== previousStep) {
+        previousStep = s.steps;
+        const { length, speed, cadence, knee, flight } = metrics.values;
+        assert(Math.abs(length * cadence / 60 - speed) < 1e-8);
+        peak = Math.max(peak, knee);
+        if (flight >= .015) flyingSteps++;
+        loadedSteps++;
+      }
+    }
     start ??= s.mass.z;
     if (tick % (hz / 120)) continue;
     rows.push(measure(ref ? walkingFrames(rig, s, cycle) : s.segmentFrames));
@@ -87,6 +115,15 @@ function sample(gait, hz, type) {
   if (!ref) {
     assert(Math.abs((s.mass.z - start) / 6 - speed) < .035);
     assert(gait === 'walk' ? !flight : flight > .25 * hz);
+    if (gait === 'run' && type === 'tracking') {
+      console.log(hz, 'Hz, peak knee bend', (180 * peak / Math.PI).toFixed(1), 'degrees,',
+        flyingSteps, 'of', loadedSteps, 'steps with flight, peak 1/48 s and single tick loads',
+        impact.toFixed(2), singleTick.toFixed(2), 'body weights');
+      assert(peak > 1.35 && loadedSteps >= 18 && flyingSteps >= .8 * loadedSteps && impact < 2.6);
+      // Discrete impact peaks depend on dt. Keep separate regression
+      // bounds alongside the common window, in body weights.
+      assert(singleTick < (hz === 240 ? 3.3 : 5.5));
+    }
     s.travelTo(null);
     for (let i = 0; i < 4 * hz; i++) s.step();
     assert(!s.bracing && !s.travel.active && Math.abs(s.mass.vz) < .01);
@@ -112,6 +149,23 @@ function interrupt(gait, hz, test) {
   assert(s.fallen && s.mass.y < .5, [gait, hz, test].join(' '));
 }
 
+// The recorded runner moves at a different speed. Report the reference
+// separately so a difference in pace cannot pass or fail the solver.
+const recorded = await capture('02_03').catch(e => {
+  if (e.code !== 'ENOENT') throw e;
+});
+if (recorded) {
+  let peak = 0;
+  for (let i = 0; i <= 160; i++) {
+    const { lfemur, ltibia } = recorded.pose(i);
+    const pitch = bone => Math.atan2(bone.end[2] - bone.start[2], bone.start[1] - bone.end[1]);
+    peak = Math.max(peak, pitch(lfemur) - pitch(ltibia));
+  }
+  const speed = (recorded.rootAt(160)[2] - recorded.rootAt(0)[2]) * 120 / 160;
+  console.log('CMU 02_03 first 161 frames,', speed.toFixed(2), 'm/s along +Z, peak left knee bend',
+    (180 * peak / Math.PI).toFixed(1), 'degrees in the sagittal plane');
+}
+
 for (const gait of ['walk', 'run']) {
   const ref = sample(gait, 240, 'locomotion');
   for (const hz of [240, 480]) {
@@ -122,9 +176,43 @@ for (const gait of ['walk', 'run']) {
     for (const key of ['stepMs', 'wrist', 'trunk', 'lean', 'head', 'elbow', 'knee']) {
       assert(after[key] < before[key], [gait, hz, key].join(' '));
     }
-    assert(after.wrist < (gait === 'walk' ? 25 : 205));
+    assert(after.wrist < (gait === 'walk' ? 25 : 180));
+    if (gait === 'run') assert(after.knee < 35 && after.lean < 1.5);
     assert(after.ankle < (gait === 'walk' ? 55 : 90) && after.nod < 1);
     for (const test of ['ice', 'release', 'relax']) interrupt(gait, hz, test);
   }
 }
-console.log('Reference tracking, braking, loss of traction and loss of muscle drive passed');
+// Stop on opposite legs, including late in the swing after a lateral push.
+for (const hz of [240, 480]) {
+  for (const [speed, stop, push] of [[1.55, 7.5, 0], [1.65, 5.08, 0], [1.65, 5.36, 0],
+    [1.65, 7.8, -3], [1.65, 7.8, 3], [1.7, 7.5, 0]]) {
+    const s = stance(rig, hz);
+    s.reference = null;
+    s.travelTo('run', speed);
+    for (let i = 0; i < Math.round(stop * hz); i++) {
+      if (push && i === 3 * hz) s.push('chest', push, 0);
+      s.step();
+    }
+    assert(s.travel.active && !s.bracing);
+    s.travelTo(null);
+    for (let i = 0; i < 3.5 * hz; i++) s.step();
+    assert(!s.bracing && !s.travel.active && Math.hypot(s.mass.vx, s.mass.vz) < .02,
+      [hz, speed, stop, push].join(' '));
+  }
+  for (const gait of ['walk', 'run']) {
+    const s = stance(rig, hz);
+    s.reference = cycle;
+    s.travelTo(gait);
+    for (let i = 0; i < Math.round(3.8 * hz); i++) s.step();
+    s.travelTo(null);
+    for (let i = 0; i < 4 * hz && s.travel.active; i++) s.step();
+    assert(!s.bracing && !s.travel.active && Math.abs(s.feet[0].z - s.feet[1].z) < .015);
+    const steps = s.steps;
+    s.travelTo('run');
+    s.step();
+    assert.equal(s.mode, 'Preparing');
+    for (let i = 0; i < 8 * hz; i++) s.step();
+    assert(!s.bracing && s.travel.active && s.steps - steps >= 18);
+  }
+}
+console.log('Reference tracking, braking, lateral pushes, loss of traction and loss of muscle drive passed');

@@ -28,7 +28,8 @@ const names = { arm: '01-arm', elbow: '02-elbow', body: '03-body', passive: '04-
   jumps: '28-jumps', flips: '29-flips', running: '30-running', traction: '31-traction', ice: '32-ice',
   feedback: '33-feedback', hierarchy: '34-hierarchy', stance: '35-muscle-balance', stride: '36-muscle-gait',
   navigation: '37-navigation', replanning: '38-replanning', impact: '39-impact', pass: '40-pass',
-  exchange: '41-exchange', junction: '42-junction', detour: '43-detour', reference: '44-reference' };
+  exchange: '41-exchange', junction: '42-junction', detour: '43-detour', reference: '44-reference',
+  heel: '45-heel' };
 if (story === 'kick' || story === 'target') recipe.workbench.take = story;
 if (story === 'handoff' || story === 'export') recipe.workbench.take = 'target';
 const fps = 30, seconds = 12;
@@ -50,7 +51,7 @@ if (story === 'snapshot' && path) {
   if (story === 'stance') execFileSync(process.execPath, ['tools/muscle-balance.mjs'], { stdio: 'inherit' });
   if (story === 'stride') execFileSync(process.execPath, ['tools/muscle-gait.mjs'], { stdio: 'inherit' });
   if (story === 'navigation') execFileSync(process.execPath, ['tools/navigation.mjs'], { stdio: 'inherit' });
-  if (story === 'reference') {
+  if (story === 'reference' || story === 'heel') {
     recipe.cycle = await walkCycle(recipe.body);
     if (!preview) execFileSync(process.execPath, ['tools/stride-reference.mjs'], { stdio: 'inherit' });
   }

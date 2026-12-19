@@ -17,7 +17,7 @@ export function strideReference(model, task, cycle) {
       channels.push({ joint, delay, scale, value: pose => read(pose)[j], mean: 0, c: 0, s: 0, c2: 0, s2: 0 });
     }
   }
-  track('chest', p => [p.lean, p.sway + p.roll, (p.twist + p.yaw) * (task.twist ?? 1)]);
+  track('chest', p => [p.lean + (task.leanBias ?? 0), p.sway + p.roll, (p.twist + p.yaw) * (task.twist ?? 1)]);
   track('head', p => [p.nod, p.tilt, p.look * (task.twist ?? 1)]);
   for (const side of ['left', 'right']) {
     track(side + ':humerus', p => [p[side].raise, -p[side].reach, p[side].yaw]);

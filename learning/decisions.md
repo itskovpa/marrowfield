@@ -6,6 +6,8 @@
 
 ## L002
 
+**Running restarts · 2026-12-19.** A stable run can still fail when braking on the opposite leg or starting from a staggered stance. Taper extra heel lift before stopping, let the last foot account for support slip and preserve settling time when a command arrives just after braking. Test a new run from the actual stopped posture. The [stride checks](../tools/stride-reference.mjs) exercise immediate restarts, pushes and late stops. Keep single-tick load peaks beside the fixed-duration impulse comparison. The latter alone hid a higher landing spike at 480 Hz.
+
 **Matching an earlier gait · 2026-12-19.** When the owner asks for the earlier look with muscle drive, measure solved segment motion against that reference at equal speed. Align by actual ankle crossings and score step time separately. An arm target alters the pelvis through reaction torque, so compensate relative chest yaw inside the coupled solve. The revised walk improved wrist timing but changed the ball return at 480 Hz. Keep calibrated interaction tasks separate and [check the match, lost friction and interrupted muscle drive](../tools/stride-reference.mjs) at both rates.
 
 **Shared braking · 2026-12-19.** Timing a crossing from the current center alone can leave a walker stopped inside a returning peer's path. Reserving only the near edge still lost two earlier successes. Compare the time to clear the far edge with the peer's earliest entry, then check [both solver rates and prior skills](../tools/detour-guard.mjs). A forward hold also hid approaching traffic behind the follower. Keep the observer running and check [sideways clearance while held](../tools/sidestep.mjs) separately from forward progress and release.

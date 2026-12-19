@@ -11,6 +11,7 @@ export function stance(rig, hz) {
   const { body } = rig, state = muscleBalance(body, hz);
   const { model, dt, target, step, reset } = state;
   const neutral = target.slice(), mass = {}, feet = [{}, {}];
+  const knees = ['left:shin', 'right:shin'].map(name => model.byName[name].joints[0].index);
   const momentum = treeMomentum(model);
   const soles = model.probes.filter(p => p.side != null).map(p => ({ p, side: p.side }));
   const points = [], hull = [], pressure = {};
@@ -23,7 +24,9 @@ export function stance(rig, hz) {
     next = gait ? { gait, speed } : null;
     if (next) state.crouch = false;
     if (state.travel?.active) state.travel.stop();
-    ready = Math.max(.3, state.time + bend / .4);
+    // A command just after braking must respect the same settling time
+    // as one queued during the last swing.
+    ready = Math.max(ready, state.time + bend / .4);
   }
   function sample() {
     const { rotation: r, com } = model;
@@ -39,6 +42,7 @@ export function stance(rig, hz) {
     for (let i = 0; i < feet.length; i++) {
       const frame = state.segmentFrames[model.feet[i].name], foot = feet[i];
       [foot.x, foot.y, foot.z] = transform(frame, body.ankle);
+      foot.knee = model.q[knees[i]];
       foot.yaw = Math.atan2(frame[2], frame[10]);
       foot.planted = false;
     }
@@ -159,6 +163,7 @@ export function stance(rig, hz) {
   }
   function restart() {
     reset();
+    ready = .3;
     state.goal = control.last = movement = sequence = null;
     next = loaded = null;
     state.steps = 0;

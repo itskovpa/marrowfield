@@ -166,6 +166,8 @@ Cut 43 replays [Detour C](shared.md#reserve-a-detour) twice. Default braking beg
 
 Cut 44 compares the original and revised muscle walk at the same target speed. The next shots show the revised gait, a half-speed run and a fall after drive release. Foot load sums the simulated sole forces. Run `node tools/shorts.mjs reference --preview` and omit the flag for `out/clips/44-reference.mp4`.
 
+Cut 45 compares the running profile in `0fd90d3` with the revised heel lift. Both use a 1.65 m/s command and 240 Hz physics. The knee labels show peaks over the last completed step. Quarter-speed playback shows simulated left hamstring group tension. The last shots show airborne time and braking. Run `node tools/shorts.mjs heel --preview` and omit the flag for `out/clips/45-heel.mp4`.
+
 ## Next milestone
 
 1. Save a reproducible baseline and note the revision, recipe, units and camera. Decide on a single change that can be seen in a short comparison.
