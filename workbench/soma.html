@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marrowfield · Motor lab</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;background:#101b1e;color:#eef6eb;font:15px/1.45 'Segoe UI',sans-serif;display:grid;grid-template:52px minmax(0,1fr)/minmax(0,1fr) 320px}
+header,footer,.row,label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{grid-column:1/-1;border-bottom:1px solid #354442;padding:0 20px}
+header b,output,#engine{color:#8ce4cb;font-variant-numeric:tabular-nums}
+main{position:relative;min-height:0;background:radial-gradient(ellipse,#25403e,#0d181b 85%)}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+aside{padding:10px 18px;overflow:auto;min-height:0;border-left:1px solid #354442}
+h2{font-size:12px;color:#a6c1ba;letter-spacing:.13em;text-transform:uppercase;margin:16px 0 10px}
+button,select{font:inherit;color:inherit;padding:9px 10px;border:1px solid #456460;border-radius:6px;background:#1a3031;cursor:pointer;min-width:0}
+button:hover,select:hover{border-color:#8ce4cb}
+button:disabled,input:disabled{opacity:.55;cursor:default}
+select,input{width:100%;accent-color:#82dcc3}
+label{margin-top:10px;margin-bottom:5px}
+.row>*{flex:1}
+#play{background:#87dfc6;color:#122724;font-weight:600}
+#event{position:absolute;top:17px;left:20px;color:#ffbf82;font-weight:600}
+footer{position:absolute;bottom:14px;left:20px;right:20px;color:#bed3cc;font-size:13px;pointer-events:none}
+p{font-size:13px;color:#b1c8c3}
+#scrub{margin:15px 0}
+#scrub:disabled{display:none}
+h2 + select{margin-bottom:8px}
+@media(max-width:740px){body{grid-template:46px minmax(0,49dvh) minmax(0,1fr)/100%}header{font-size:13px;padding:0 12px}aside{border-top:1px solid #354442;padding:0 16px}footer{font-size:11px}}
+</style>
+<script type="importmap">MODULES_JSON</script>
+<script type="application/json" id="data">SOMA_JSON</script>
+<script type="module">import 'workbench/soma.mjs';</script>
+</head><body>
+<header><strong>Marrowfield &nbsp; / &nbsp; Motor lab</strong><b id="engine">ProtoMotions</b></header>
+<main><canvas id="stage" aria-label="Animated Marrowfield character"></canvas><div id="event"></div>
+<footer><span>Drag to orbit · Scroll to zoom</span><span id="time"></span></footer></main>
+<aside>
+<h2>Motion · ← →</h2>
+<select id="clip" aria-label="Motion"></select>
+<input type="range" id="scrub" min="0" value="0" aria-label="Frame">
+<div class="row"><button id="play">Pause · P</button><button id="reset">Restart · 0</button></div>
+<label>Rate<select id="speed" style="width:63%"><option value="1">Normal</option><option value=".5">Half speed</option><option value=".25">Quarter speed</option></select></label>
+<label>Layer<select id="layer" style="width:63%"><option value="skin">Skin</option><option value="bones">Skeleton</option><option value="muscles">Muscles</option></select></label>
+<h2>Disturbances</h2>
+<div class="row"><button id="push">Push · T</button><button id="off">Release · U</button></div>
+<p id="hint"></p>
+<h2>Joint feedback</h2>
+<select id="axis" aria-label="SOMA motor"></select>
+<label>Target angle <output id="target"></output></label>
+<label>Actual angle <output id="angle"></output></label>
+<label>Motor torque <output id="torque"></output></label>
+<label>Tracking error <output id="error"></output></label>
+<p>Mean position error over 53 simulated bodies, including hinge carriers. Angles and torque belong to the SOMA skeleton. Fingers are posed.</p>
+<p>ProtoMotions · Anatomical SOMA FSQ<br>BONES-SEED · MuJoCo · 30 Hz control</p>
+</aside></body></html>

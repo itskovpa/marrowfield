@@ -20,6 +20,7 @@ import { junctionStory } from './junction.mjs';
 import { referenceStory } from './reference.mjs';
 import { heelStory } from './heel.mjs';
 import { landingStory } from './landing.mjs';
+import { somaStory } from './soma.mjs';
 import { acrobaticsStory, feedbackStory, gaitStory, hierarchyStory, navigationStory, recoveryStory, runningStory, iceStory, stanceStory, strideStory, walkingStory } from './walking.mjs';
 import { anchorStory } from './anchors.mjs';
 import { kickStory } from './kick.mjs';
@@ -33,6 +34,7 @@ const colors = { radius: orange, ulna: green, humerus: bone };
 const pose = (arm, bend, turn) => poseArm(arm, 'left', bend * radians, turn * radians);
 
 export function createStory({ recipe, before, story, still }) {
+  if (story === 'soma') return somaStory(recipe, before);
   if (story === 'walking') return walkingStory(recipe);
   if (story === 'ice') return iceStory(recipe);
   if (story === 'feedback') return feedbackStory(recipe);

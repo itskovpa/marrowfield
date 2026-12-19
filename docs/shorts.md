@@ -4,6 +4,8 @@ Capture a visible change while the earlier state is still reproducible. Make the
 
 ## Cuts
 
+Cut 47 uses the [ProtoMotions motor lab](soma.md) export. Run `node tools/shorts.mjs soma --preview` and omit the flag for `out/clips/47-soma.mp4`. The two walks at the end start identically. One receives a 15 N·s push and the other loses motor power. Keep the clip local pending review of the upstream motion terms.
+
 | File in `out/clips/` | What it shows | What it does not claim |
 | --- | --- | --- |
 | `01-arm.mp4` | Three long bones, eight carpals, five metacarpals and fourteen phalanges assemble. Bend and turn use separate axes. | The assembly is an exploded view. Fingers are not independently actuated. |
