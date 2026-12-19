@@ -40,12 +40,17 @@ export function muscleGait(state, gait = 'walk', speed = strideProfiles[gait]?.s
     }
   }
   const time0 = .8;
-  function location(i, n, k) {
-    if (k === 1) return base[1];
-    if (k === 0) return centerX + (i ? -1 : 1) * (n > 0 && n < last ? task.width : base[0]);
+  function forward(n) {
     const stride = Math.max(0, n - (n > 1 ? .55 : .4));
     const adjusted = Math.min(stride, last - .98) + trim * unit((n - last + 2) / 2);
-    return base[2] + adjusted * task.period * task.speed;
+    return adjusted * task.period * task.speed;
+  }
+  function location(i, n, k) {
+    if (k === 1) return base[1];
+    if (k === 2) return base[2] + forward(n);
+    // Sample the same path for foot swing and the support preview.
+    const offset = task.lateral ? task.lateral(forward(n)) : 0;
+    return centerX + offset + (i ? -1 : 1) * (n > 0 && n < last ? task.width : base[0]);
   }
   function pressure(t, k) {
     t -= Math.min(0, task.transfer);

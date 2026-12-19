@@ -69,4 +69,35 @@ The simultaneous start failed both training layouts. A 0.3 m threshold failed on
 
 Use `clearLane(body, world, lane)` to screen starts against a host snapshot, then `crossingTrial(body, world, lanes, gapM)` with the same fixed-step loop as a single runner. Report blocked layouts separately. Choosing another starting location tests placement. Mid-stride rerouting requires steering and braking decisions during travel.
 
-Next, vary routes, speeds and traffic, evaluate on withheld maps and introduce two-way contacts. Keep a fixed evaluation set for previously learned skills and promote a checkpoint only after checking for regressions.
+## Train a detour
+
+Run these commands from the root with Node. The two training commands exercise checkpoint resume.
+
+```sh
+node tools/train-navigation.mjs 1 311
+node tools/train-navigation.mjs 1 311
+node tools/navigation.mjs
+node tools/workbench.mjs
+```
+
+Open `out/navigation.html`. Use **W** or **R** for the approach, **P** to pause, **V** for the overhead camera and **0** to replay. Compare **Before training** and **Trained** on Detour B. The initial setting cannot find a wide enough path. The selected setting moves planned supports 0.94 m sideways over 2.4 m of forward travel. **Load checkpoint** reads the two dimensions from a local navigation JSON file and runs them on the selected course. No host files are required for playback.
+
+The [planner](../src/training/navigation.mjs) samples clearance and floor height every 10 cm ahead at 10 Hz. It tries both sides, sends a smooth lateral profile to the foot planner and returns to the original line. A runner brakes to quiet stance before approaching on foot. When neither side is open, it keeps balancing and checking for clearance. The [course](../src/training/course.mjs) checks the actual body center and loaded sole supports every physics tick. No clearance query moves the character. The lab tests a level corridor, one obstacle at a time, with unchanged facing. The chosen detour is committed until the body returns to its lane. A new obstruction during the maneuver can terminate the episode. Props and actors do not receive forces.
+
+### What persists
+
+The [trainer](../tools/train-navigation.mjs) runs a bounded number of generations across up to five workers. Each generation samples a walking start and a running start. All candidates see the same seeded scenes. It compares the incumbent, three preset choices and two random variations, removing duplicates. Only offset and approach length are learned. Sensing, braking, route order and gait selection are programmed. The [fixture](../src/training/corridor.mjs) varies the available side, barrier dimensions, arrival time and destination.
+
+A pass requires a quiet stop within 8 cm of the goal before the 30 s trial expires. Rank by passes, then minimize time, sampled load-weighted slip, squared activation and endpoint error. Reject candidates that lose any current baseline pass. Replay the first and most recent successful layout for each gait plus one recent unsuccessful trip. Unavailable starts are recorded separately. This bounded sample can miss regressions, so keep the independent checks.
+
+The reports in `out/training/corridor-311/generation-N.json` contain the full candidates, actions and outcomes. `latest.json` holds the selected parameters, random state and replay seeds. Repeat the command with the same seed to add generations. Use another seed to start a separate run. Run only one writer per host and seed. Training stops after the requested generations. Adopting a preset for the lab is a separate, reviewed change.
+
+### Connect an offline game host
+
+Pass a trusted local module as the third argument, for example `node tools/train-navigation.mjs 2 311 ./my-host.mjs`. The module runs in each Node worker and exports a lowercase alphanumeric or hyphenated `id` and a synchronous `createScene(seed, gait)`. Give each host version a distinct ID for separate checkpoints. Return `null` for an unavailable start. Otherwise return these fields.
+
+- `lane` supplies the start, yaw, distance, gait and braking distance as in the single-runner example. Use metres and radians.
+- `world` implements the same support and obstruction queries. Check live actors in addition to static geometry.
+- `tick(time)` advances a fresh deterministic game instance by one 30 Hz frame before advancing the agent. The argument is elapsed simulation time in seconds.
+
+The navigation trainer runs independent episodes. Use the crossing experiment for several agents making decisions on the same tick. A shared, two-way physics simulation and unrestricted map navigation remain future work.

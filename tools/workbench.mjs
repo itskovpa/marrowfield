@@ -3,6 +3,7 @@ import { importMap } from './modules.mjs';
 import { reachTiming } from './reach-timing.mjs';
 import { walkCycle } from './walk-cycle.mjs';
 import { floorClips } from './floor-clips.mjs';
+import { initialBypass, trainedBypass } from '../src/training/corridor.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = path => readFile(new URL(path, root), 'utf8');
@@ -12,6 +13,11 @@ const template = (await read('workbench/index.html'))
   .replace('WORKBENCH_MODULES', JSON.stringify({ imports }));
 await mkdir(new URL('out/', root), { recursive: true });
 const { body } = JSON.parse(await read('examples/lift.json'));
+const navigation = (await read('workbench/navigation.html'))
+  .replace('WORKBENCH_MODULES', JSON.stringify(await importMap('workbench/navigation.mjs')))
+  .replace('NAV_INPUT', JSON.stringify({ body, trained: trainedBypass, initial: initialBypass }));
+await writeFile(new URL('out/navigation.html', root), navigation);
+console.log('out/navigation.html');
 const cycle = await walkCycle(body);
 const clips = await floorClips(body);
 const walk = (await read('workbench/walk.html'))

@@ -150,6 +150,8 @@ Cut 35 compares quadriceps tension during a knee bend, a 15 N·s forward chest p
 
 Cut 36 shows measured foot loads while walking, flight in slow motion, braking and removing friction mid-run. Run `node tools/shorts.mjs stride --preview` and omit the flag for `out/clips/36-muscle-gait.mp4`. The [gait checks](../tools/muscle-gait.mjs) test the default profiles at two rates. The speed shown in the last two shots is the magnitude of the forward component of center-of-mass velocity.
 
+Cut 37 compares the initial and selected detour dimensions on the same level corridor, seed 748. The display measures absolute lateral displacement and horizontal speed. The final shot plays at 1.65×. Run `node tools/shorts.mjs navigation --preview` and omit the flag for `out/clips/37-navigation.mp4`. The [navigation checks](../tools/navigation.mjs) exercise this course. The barrier is a clearance test with no prop impulse.
+
 ## Next milestone
 
 1. Save a reproducible baseline and note the revision, recipe, units and camera. Decide on a single change that can be seen in a short comparison.

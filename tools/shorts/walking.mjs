@@ -7,6 +7,37 @@ import { recoveryController } from '../../src/motion/recovery.mjs';
 import { stance } from '../../src/motion/stance.mjs';
 import { walkingView } from '../../src/render/walking.mjs';
 import { createStudio, mint, amber } from './studio.mjs';
+import { navigationView } from '../../src/render/navigation.mjs';
+import { initialBypass, trainedBypass } from '../../src/training/corridor.mjs';
+
+export function navigationStory(recipe) {
+  const rig = buildRig(buildBody(recipe.body)), studio = createStudio();
+  const stage = new OffscreenCanvas(1080, 1000), view = navigationView(stage, rig);
+  const cuts = [
+    ['Path blocked', 'The first walker stops.', 'Its route is too narrow.'],
+    ['A wider route', 'Same barrier, new foot targets.', 'The walker shifts sideways.'],
+    ['Around the edge', 'The muscles drive each step.', 'The floor supplies the grip.'],
+    ['Back on track', 'The walker returns to the line', 'and brakes at the goal.'],
+  ];
+  let previous = -1;
+  return time => {
+    const index = Math.floor(time / 3), phase = time % 3;
+    if (previous < 0 || time < previous || (previous < 3 && index)) {
+      view.reset(748, 'walk', 'detour', index ? trainedBypass : initialBypass);
+    }
+    previous = time;
+    Object.assign(view.camera, { yaw: [2.4, 2.92, 3.8, 2.05][index],
+      tilt: [.52, .66, 1, .32][index], zoom: [.51, .67, .72, .9][index] });
+    const s = view.draw([3.8, 4.8, 7.8, 12.5][index] + phase * [1, 1, 1.1, 1.65][index], 1080, 1000);
+    studio.begin();
+    studio.context.drawImage(stage, 0, 90, 1080, 910, 0, 446, 1080, 910);
+    studio.text(index ? 'Trained' : 'Before training', 86, 416, 40, index ? mint : amber);
+    const value = index === 3 ? s.speed.toFixed(2) + ' m/s' : 'Offset  ' + Math.abs(s.offset).toFixed(2) + ' m';
+    studio.text(value, 940, 416, 40, mint, 600, 'right');
+    const [title, ...lines] = cuts[index];
+    return studio.finish(time, '37', title, lines, index ? mint : amber);
+  };
+}
 
 export function strideStory(recipe) {
   const rig = buildRig(buildBody(recipe.body)), studio = createStudio();

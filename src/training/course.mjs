@@ -30,7 +30,12 @@ export function courseRunner(body, world, {
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const [x0, , z0] = model.com.position;
   const result = { x, y, z, progress: 0, remaining: distance, status: 'moving', time: 0 };
-  let quiet = 0;
+  let quiet = 0, pausing = false;
+  function pause() {
+    if (!state.travel?.active || state.travel.braking) return;
+    state.travel.stop();
+    pausing = true;
+  }
   function sample() {
     const [across, , forward] = model.com.position;
     result.x = x + (across - x0) * c + (forward - z0) * s;
@@ -46,16 +51,21 @@ export function courseRunner(body, world, {
       const floor = world.height(x + a * c + b * s, y, z + b * c - a * s);
       if (!Number.isFinite(floor) || Math.abs(floor - y) > .005) return 'uneven';
     }
-    if (quiet > .25) return 'stopped';
+    if (quiet > .25 && !pausing) return 'stopped';
     if (state.time >= 30) return 'timeout';
     return 'moving';
   }
-  function advance(ticks = 1, release = true) {
+  function advance(ticks = 1, release = true, motion = gait, brake = brakeM) {
     if (!Number.isSafeInteger(ticks) || ticks < 1) throw new RangeError('Invalid physics ticks');
     if (result.status !== 'moving') return result;
     for (let i = 0; i < ticks; i++) {
-      if (release && !state.travel && state.time >= .5) state.travel = muscleGait(state, gait);
-      if (state.travel?.active && result.remaining <= brakeM) state.travel.stop(result.remaining);
+      if (pausing && quiet > .65) {
+        state.travel = null;
+        quiet = 0;
+        pausing = false;
+      }
+      if (release && !state.travel && state.time >= .5) state.travel = muscleGait(state, motion);
+      if (state.travel?.active && result.remaining <= brake) state.travel.stop(result.remaining);
       state.step();
       quiet = state.travel?.braking && !state.travel.active && Math.hypot(...model.com.velocity) < .02 ? quiet + dt : 0;
       result.status = sample();
@@ -63,5 +73,5 @@ export function courseRunner(body, world, {
     }
     return result;
   }
-  return { state, result, advance };
+  return { state, result, advance, pause };
 }

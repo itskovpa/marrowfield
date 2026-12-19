@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marrowfield · Navigation</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#f6f0df;background:#0e191b;font:15px/1.45 system-ui,sans-serif;display:grid;grid-template-rows:auto 1fr;height:100dvh}
+header,section,aside{padding:18px 24px}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #354747}
+header strong{letter-spacing:.04em}
+a,output{color:#8ae3cc}
+main{min-height:0;display:grid;grid-template-columns:1fr minmax(290px,322px)}
+section{position:relative;background:radial-gradient(ellipse at center,#254541,#101d20);min-height:0;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+section div{position:absolute;left:22px;right:22px;display:flex;align-items:center;justify-content:space-between;font-variant-numeric:tabular-nums;pointer-events:none}
+#top{top:18px}#bottom{bottom:18px}#mode{font-size:22px;font-weight:650;text-transform:capitalize}
+aside{min-height:0;overflow:auto;background:#162528;border-left:1px solid #354747}
+h1{font-size:24px;letter-spacing:-.03em;margin:0 0 6px}
+p,small,label{color:#afc5c3}p{margin:0 0 18px}
+label{display:block;font-size:13px;margin:17px 0 6px}
+.row{display:flex;gap:6px}
+button,select{background:#203538;color:inherit;min-height:40px;padding:7px;border:1px solid #42595a;border-radius:7px;width:100%;font:inherit;cursor:pointer}
+button:hover,select:hover{border-color:#85e4cd}
+button[aria-pressed=true],#pause{background:#85e4cd;color:#102624;border-color:#85e4cd;font-weight:600}
+kbd{font:12px monospace;opacity:.72}
+#actions{margin:22px 0 12px}
+#log{padding:0;list-style:none;font-size:14px;color:#fdba80;font-variant-numeric:tabular-nums}
+@media(max-width:720px){header{padding:10px 14px}main{grid-template-columns:1fr;grid-template-rows:52% 48%}aside{padding:12px 18px;border-top:1px solid #354747}h1{font-size:20px}p{margin:0}label{margin-top:9px}#top{top:6px}#bottom{bottom:6px}section div{left:10px;right:10px;font-size:13px}#mode{font-size:16px}}
+</style>
+<script type="importmap">WORKBENCH_MODULES</script>
+<header><strong>Marrowfield</strong><a href="walk.html">Walking lab ↗</a></header>
+<main>
+<section>
+<canvas id="stage" aria-label="Simulated body navigating a level corridor"></canvas>
+<div id="top"><output id="mode"></output><span id="time"></span></div>
+<div id="bottom"><span id="speed"></span><span id="offset"></span><span id="distance"></span></div>
+</section>
+<aside>
+<h1>Navigation trials</h1>
+<p>Watch the feet change course as a barrier appears.</p>
+<label>Approach</label>
+<div class="row"><button id="walk">Walk <kbd>W</kbd></button><button id="run">Run <kbd>R</kbd></button></div>
+<label for="scene">Route</label>
+<select id="scene"><option value="11">Detour A</option><option value="748">Detour B</option><option value="wait">Temporary closure</option><option value="sealed">Closed corridor</option><option value="empty">Clear corridor</option></select>
+<label for="policy">Controller</label>
+<select id="policy"><option value="trained">Trained</option><option value="initial">Before training</option></select>
+<small id="source"></small>
+<div class="row" id="actions"><button id="pause">Pause <kbd>P</kbd></button><button id="reset">Replay <kbd>0</kbd></button></div>
+<small>Changing the route or controller restarts the trial.</small>
+<div class="row" style="margin-top:10px"><button id="camera">Switch view <kbd>V</kbd></button></div>
+<ul id="log" aria-live="polite"></ul>
+<button id="load">Load checkpoint…</button>
+<input type="file" id="file" accept=".json" hidden>
+<small id="notice" role="status"></small>
+</aside>
+</main>
+<script type="application/json" id="input">NAV_INPUT</script>
+<script type="module">import 'workbench/navigation.mjs'</script>
+</html>
