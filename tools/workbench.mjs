@@ -13,6 +13,11 @@ const template = (await read('workbench/index.html'))
   .replace('WORKBENCH_MODULES', JSON.stringify({ imports }));
 await mkdir(new URL('out/', root), { recursive: true });
 const { body } = JSON.parse(await read('examples/lift.json'));
+const pass = (await read('workbench/pass.html'))
+  .replace('WORKBENCH_MODULES', JSON.stringify(await importMap('workbench/pass.mjs')))
+  .replace('PASS_INPUT', JSON.stringify(body));
+await writeFile(new URL('out/pass.html', root), pass);
+console.log('out/pass.html');
 const navigation = (await read('workbench/navigation.html'))
   .replace('WORKBENCH_MODULES', JSON.stringify(await importMap('workbench/navigation.mjs')))
   .replace('NAV_INPUT', JSON.stringify({ body, trained: trainedBypass, initial: initialBypass }));

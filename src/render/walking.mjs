@@ -59,6 +59,21 @@ export function walkingView(canvas, rig, cycle) {
     view = compose(rotate([1, 0, 0], camera.tilt), rotate([0, 1, 0], camera.yaw));
     const focus = camera.focusY ?? Math.min(0.85, mass.y + 0.32) + .27 * lift + .14 * (state.running?.lift ?? 0);
     const origin = transform(view, [mass.x, focus, mass.z]);
+    // Fit optional world-space sites and their bounding radii in the
+    // orthographic view. Keep the ordinary follow camera unchanged.
+    if (state.fit?.length) {
+      let left = Infinity, bottom = Infinity, right = -Infinity, top = -Infinity;
+      for (const [point, radius] of state.fit) {
+        const [u, v] = transform(view, point);
+        left = Math.min(left, u - radius);
+        right = Math.max(right, u + radius);
+        bottom = Math.min(bottom, v - radius);
+        top = Math.max(top, v + radius);
+      }
+      scale = camera.zoom * Math.min(width / (right - left), height / (top - bottom));
+      origin[0] = (left + right) / 2;
+      origin[1] = (bottom + top) / 2;
+    }
     for (let axis = 0; axis < 3; axis++) view[axis * 4 + 3] = -origin[axis];
     const across = Math.floor(mass.x), forward = Math.floor(mass.z);
     const shade = context.createLinearGradient(0, height * 0.12, 0, height * 0.95);
@@ -69,6 +84,7 @@ export function walkingView(canvas, rig, cycle) {
       path([project(column, 0, forward - 12), project(column, 0, forward + 12)], shade);
       path([project(across - 12, 0, row), project(across + 12, 0, row)], shade);
     }
+    state.drawGround?.(context, project, scale);
     if (state.lane) {
       const { x, z, distance, halfWidth } = state.lane;
       const mark = (side, p) => project(x + side, 0, z + p);

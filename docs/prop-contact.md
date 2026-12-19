@@ -33,6 +33,41 @@ One actor owns this field and advances it exactly once per tick. The field store
 
 For display, [walkingView](../src/render/walking.mjs) reads the sphere directly from `state.contacts.prop` on a [stance](../src/motion/stance.mjs) actor. A custom display state can supply `prop` alongside the solved segment frames. The [seams](../src/render/sphere.mjs) follow the integrated rotation. See [cut 39](../tools/shorts/impact.mjs) for an example that measures both sides of the exchange.
 
+## Passing lab
+
+Run `node tools/workbench.mjs` and open `out/pass.html` locally. Compare **2** (straight walk) with **1** (aimed pass) at the same target. The mint dashed line points to the target. Orange traces the ball's actual path projected onto the floor. Forward impulse accumulates only the body's contribution along +Z. The center error appears when the ball first crosses the line.
+
+| Input | Effect |
+| --- | --- |
+| A / S / D, target slider | Aim left, center or right from the walker's perspective. Change the target until the striking foot lifts. A change after that starts a fresh attempt. |
+| F / B | Toggle an icy floor for both bodies or remove friction between the body and ball. The settings persist across attempts. |
+| P / R / N | Pause or resume, restart with the current settings, or pause and step 1/30 s. |
+| V / 0 | Cycle oblique, overhead and side views, or restore defaults. |
+| Mass, starting side, physics rate | Start a new attempt. Changing playback speed leaves the physics rate alone. |
+
+Use the [headless trial](../src/training/passing.mjs) with the same body recipe as above.
+
+```js
+import { passingTrial } from './src/training/passing.mjs';
+const trial = passingTrial(body, { hz: 240, kg: .7, x: .14, aim: -.6 });
+trial.advance(420);
+trial.retarget(0);
+console.log(trial.advance(1200));
+```
+
+The [motion policy](../src/motion/foot-pass.mjs) starts in quiet stance. The nearer foot strikes on the fourth of six swings. A sideways adjustment divided between the approach and swing places the toe behind the ball relative to the requested direction. The swing correction has zero position, speed and acceleration at both ends. Balance and leg tasks feed the existing muscle controller. Only contact, inertia and gravity advance the ball. A straight walk keeps the cadence, striking side and stop, with the lateral corrections disabled.
+
+The stationary ball starts at Z = 1.30 m. The 56 cm stripe is a scoring mark 1.40 m farther ahead. Interpolate the ball center across the plane and allow 16 cm of center error for its 12 cm radius. A pass also needs first contact from the requested foot, no protective bracing and a completed stop below 0.02 m/s for 0.25 s. A fall counts as failure even when the ball crosses inside. Each trial ends within 5.75 s.
+
+Run `node tools/passing.mjs` to check impulses, grip, mirroring, targeting and a detached contact field. The optional `--sweep` uses seed 5173 with 96 layouts at each rate, both starting sides, offsets of 7.5–18.5 cm, masses of 0.45–12 kg and target offsets within ±60 cm.
+
+| Rate | Straight passes | Aimed passes | Straight mean absolute error | Aimed mean absolute error |
+| --- | ---: | ---: | ---: | ---: |
+| 240 Hz | 29/96 | 96/96 | 40.60 cm | 2.17 cm |
+| 480 Hz | 30/96 | 96/96 | 39.44 cm | 1.98 cm |
+
+These are stationary starts with the reference body, a flat dry floor and fixed targets. The approach speed and striking distance are calibrated for this setup. A late change can exceed the remaining swing range. There is no moving-ball interception or human motion validation in this trial.
+
 ## How a hit transfers momentum
 
 1. The [articulated solver](../src/physics/articulated.mjs) advances unconstrained velocities from the muscle, gravity and damping terms. The [contact field](../src/physics/sphere-contact.mjs) advances the sphere's free velocity under the same gravity.

@@ -156,6 +156,8 @@ Cut 38 compares the original walker from `dd00602` with the revised one when the
 
 Cut 39 shows [two-way sphere contact](prop-contact.md). Two identical walking commands encounter a 0.7 kg and a 12 kg sphere at the same spot. The close-ups play at one eighth speed. The final quarter-speed shot compares cumulative forward impulse on the heavy sphere with the change in summed segment momentum after subtracting the body's floor reaction. The sphere's ground friction also affects its speed. Run `node tools/shorts.mjs impact --preview` and omit the flag for `out/clips/39-impact.mp4`. The two contact test suites run before rendering.
 
+Cut 40 compares the same target with an ordinary straight approach and an [aimed pass](prop-contact.md#passing-lab). The close-up runs at 0.2×. The other shots run at 0.8×. The dashed line shows the intended direction, orange follows the measured ball center on the ground, and the number after crossing is the absolute offset from the middle of the stripe. The final shot uses a 12 kg ball. Run `node tools/shorts.mjs pass --preview` and omit the flag for `out/clips/40-pass.mp4`.
+
 ## Next milestone
 
 1. Save a reproducible baseline and note the revision, recipe, units and camera. Decide on a single change that can be seen in a short comparison.
