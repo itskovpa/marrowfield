@@ -161,11 +161,18 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--ship", type=Path, default=LOCAL if LOCAL.exists() else None)
     parser.add_argument("--detour", action="store_true")
+    parser.add_argument("--carry", choices=("bar", "case"))
     parser.add_argument("--policy", type=Path)
     parser.add_argument("--record", type=Path)
     args = parser.parse_args()
     torch.set_num_threads(2)
-    trial = Exchange(args.ship, args.detour)
+    if args.carry:
+        if args.policy or args.detour:
+            parser.error("Use --detour and --policy with the tabletop push only")
+        from soma_carry import Carry
+        trial = Carry(args.ship, .055 if args.carry == "case" else .04, args.carry == "case")
+    else:
+        trial = Exchange(args.ship, args.detour)
     options = {}
     if args.policy:
         options = json.loads(args.policy.read_text())["parameters"]
@@ -179,7 +186,12 @@ def main():
             trial.step()
             frames.append(trial.sample())
         args.record.write_text(json.dumps(dict(**trial.describe(), frames=frames), allow_nan=False))
-        print(trial.result, trial.data.time, trial.impulse, trial.min_height)
+        if args.carry:
+            poses = np.array([frame["posture"] for frame in frames])
+            print(trial.result, trial.data.time, "min pelvis", poses[:,:,0].min(),
+                  "peak trunk/head tilt", poses[:,:,1:3].max(axis=(0,1)))
+        else:
+            print(trial.result, trial.data.time, trial.impulse, trial.min_height)
         return
     print(json.dumps(trial.describe()), flush=True)
     for line in sys.stdin:
@@ -188,6 +200,8 @@ def main():
             trial.reset(request["hold"], **options)
         else:
             trial.hold = request["hold"]
+            if args.carry:
+                trial.drop |= request.get("drop", False)
             trial.step()
         print(json.dumps(trial.sample(), allow_nan=False, separators=(",", ":")), flush=True)
 

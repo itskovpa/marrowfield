@@ -16,6 +16,10 @@ button,select{background:#20363f;color:inherit;border:1px solid #425961;padding:
 button:hover,select:hover{border-color:#90dac5}button[aria-pressed=true],#play{background:#92e5cc;color:#10242a;border-color:transparent}
 button:disabled{opacity:.55}time{font-variant-numeric:tabular-nums}label{color:#b4cad2;font-size:13px}
 input{accent-color:#92e5cc;width:min(36vw,460px)}
+#angles{border-collapse:collapse;font:13px ui-monospace,monospace;text-align:right}
+#angles td,#angles th{padding:1px 6px}#angles th{font-weight:500;color:#bbe5e0}
+#angles[hidden]{display:none}
+@media(max-width:680px){#angles{font-size:10px}#angles td,#angles th{padding:1px 2px}header{flex-wrap:wrap}#angles{order:3}footer{flex-wrap:wrap}}
 @media(max-width:680px){nav{gap:6px;padding:8px}button,select{font-size:12px;padding:8px}header,footer{left:10px;right:10px;gap:6px;font-size:11px}strong{font-size:15px}small{font-size:9px}#status{padding:5px}}
 </style>
 <script type="importmap">MODULES_JSON</script>
@@ -23,11 +27,15 @@ input{accent-color:#92e5cc;width:min(36vw,460px)}
 <script type="module">import 'workbench/exchange.mjs';</script>
 </head><body>
 <main><canvas id="stage" aria-label="Two articulated walkers and a free parcel on deck"></canvas>
-<header><div><small id="source"></small><strong>Deck exchange</strong></div><span id="status">Starting</span></header>
+<header><div><small id="source"></small><strong id="title">Deck exchange</strong></div>
+<table id="angles" hidden><thead><tr><th></th><th>Trunk</th><th>Head</th><th>Offset</th><th>Hips</th></tr></thead><tbody>
+<tr><th>A</th><td></td><td></td><td></td><td></td></tr><tr><th>B</th><td></td><td></td><td></td><td></td></tr>
+</tbody></table><span id="status">Starting</span></header>
 <footer><span id="impulses"></span><span id="travel"></span><time id="time"></time></footer></main>
 <nav>
 <button id="play">Pause · P</button><button id="restart">Restart · 0</button>
 <button id="hold">Withhold ready · H</button><input id="scrub" aria-label="Replay frame" type="range" min="0" value="0" hidden>
+<button id="drop" hidden>Open hands · G</button><button id="align" hidden>Posture · T</button>
 <button id="view">Table · V</button>
 <label>Layer<select id="layer"><option value="skin">Skin</option><option value="bones">Bones</option></select></label>
 <label>Speed<select id="speed"><option value=".25">¼×</option><option value=".5">½×</option><option selected value="1">1×</option></select></label>

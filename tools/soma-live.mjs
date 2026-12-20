@@ -11,7 +11,8 @@ const { chromium } = require(require.resolve('playwright-core', { paths: [resolv
 const python = process.env.PM_PYTHON ?? (process.platform === 'win32' ?
   'out/pm-env/Scripts/python.exe' : 'out/pm-env/bin/python');
 const grasp = process.argv.includes('--grasp');
-const exchange = process.argv.includes('--exchange');
+const carry = process.argv.includes('--carry');
+const exchange = carry || process.argv.includes('--exchange');
 if (exchange && (grasp || process.argv.includes('--record'))) {
   throw new Error('Use --exchange alone for live play. Record with tools/soma_exchange.py.');
 }
@@ -45,8 +46,19 @@ try {
     await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) > .1);
     await page.keyboard.press('h');
     await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) > 3.4);
-    assert(latest.hold && latest.impulse.every(n => n === 0));
-    await page.keyboard.press('p');
+    assert(latest.hold && (carry ? !latest.shared : latest.impulse.every(n => n === 0)));
+    if (carry) {
+      await page.keyboard.press('t');
+      assert.equal(await page.getAttribute('#align','aria-pressed'), 'true');
+      assert(await page.locator('#angles').isVisible());
+      await page.waitForFunction(() => document.querySelector('#status').textContent === 'Waiting',
+        null, { timeout: 90000 });
+      assert(latest.force[0] > .2 && !latest.shared);
+      await page.keyboard.press('g');
+      await page.waitForFunction(() => document.querySelector('#status').textContent === 'Dropped');
+      assert(latest.prop[2] < .15);
+    }
+    if (!carry) await page.keyboard.press('p');
     await page.keyboard.press('v');
     await page.setViewportSize({ width: 390, height: 800 });
     assert((await page.locator('#stage').boundingBox()).height > 400);
@@ -55,10 +67,10 @@ try {
     await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) < .5);
     await page.waitForFunction(() => document.querySelector('#play').textContent.includes('Retry'),
       null, { timeout: 120000 });
-    assert.equal(latest.status, 'Exchange complete');
-    assert(latest.impulse.every(n => n > 0));
+    assert.equal(latest.status, carry ? 'Delivered' : 'Exchange complete');
+    assert(carry ? latest.transferred && latest.force[3] > 0 : latest.impulse.every(n => n > 0));
     if (errors.length) throw errors[0];
-    console.log('Live deck, withheld signal, pause, close-up, portrait, restart and two contacts passed');
+    console.log('Live deck, withheld signal, close-up, portrait, restart and two contacts passed');
   } else if (check && grasp) {
     const { checkGrasp } = await import('./grasp-ui-check.mjs');
     await checkGrasp(page, () => latest);

@@ -168,6 +168,8 @@ Replaced by [L013](#l013).
 
 ## L014
 
+**Owner direction and experiment · 2026-12-20 · load transfer.** Track posture independently of staying upright. A standing receiver leaned forward while waiting, and a successful delivery hid a second impact when the hand dropped through the load. Compare trunk lean, head tilt and head offset over the whole task with the same controller corrections disabled. Unload the grip only after opposed contact and measured support, then keep checking through withdrawal. A smooth palm trajectory outran sidesteps and drove wrist deviation beyond its combined limit. Match the reach speed to the stepping reference and [check the wrist through each substep](../tools/carry-check.py).
+
 **Experiment · 2026-12-20 · paired movement.** Reaching while too close to the table caught the hand on the edge and tipped the receiver over. A successful parcel displacement also hid a large squat on withdrawal. Require stable arrival for both actors, check minimum pelvis height and verify each hand's impulse independently. [Remove hand contact, bypass the detour and withhold the readiness signal](../tools/exchange-check.py) in separate trials. When changing collision filters for a test, update the cached body masks and verify that the table still supports the prop.
 
 **Owner direction and experiment · 2026-12-19 · physical rig.** A rotation-only transfer left centimetre-scale gaps at the wrists and elbows. Calibrate the artwork to the physics skeleton once. Check distal bone positions against solved pivots, including a deliberately wrong segment length to prove the check can fail. The [SOMA replay](../tools/soma-check.mjs) keeps this separate from motion tracking error.

@@ -15,6 +15,27 @@ From the repository root, run `node tools/soma-live.mjs` or double-click `tools/
 - Drag to orbit and scroll to zoom. Change the layer, playback rate or inspected motor while watching the character. Rate affects wall time only. The inspector shows the selected axis's signed limits, actual angle and last substep's motor effort. During release the target and tracking readouts switch off. The actual angle stays live. Opposite limbs can use opposite signs.
 - For a self-contained offline replay open `out/soma.html`. The time slider scrubs solved samples. **T** and **U** select precomputed walks with interventions at 1.5 s. Arbitrary live pushes require the Python process.
 
+## Pick up, carry and hand over
+
+After [setup](#reproduce-the-setup), run `node tools/soma-live.mjs --carry bar` for the 40 g bar or `node tools/soma-live.mjs --carry case` for the 55 g case. Both use the [deck loader](#two-person-deck-exchange) and work on the standalone floor. The two shapes have matching 52 mm grips. Each visible piece uses its own box geom on a single free body.
+
+**T** shows vertical guides and the solved pelvis, neck and head in wide view. **V** follows the object up close. **H** makes the receiver wait before taking the load. Press it again to continue. **G** opens the hands. Try it during either carry. **P** pauses and **0** restarts. Drag to orbit and scroll to zoom.
+
+Trunk lean measures the line from hips to neck against gravity. Head tilt measures the skull's up axis against vertical. Offset is the perpendicular distance from the head joint to the extended trunk line. It includes the rig's neutral geometry. The posture controller biases resting shoulders, then redistributes pitch between lower neck and head based on measured offset. The overlay compares the projected lines while the numbers are measured in 3D. These are engineering checks for this rig.
+
+The pretrained tracker drives side steps and balance. A timed reach controller solves arm targets at 120 Hz, with a timed finger closure and contact checks. Each hand's signed vertical force is measured from the contact wrenches at 960 Hz and averaged over a 30 Hz control interval. Negative force means pushing down. The sender waits for three intervals with opposed contact on both grips and at least a quarter of the weight supported by the receiver. The second carry requires independent support after the sender clears the object. Delivery requires a settled load on the destination and both hands clear. The high-friction grips use modeled rolling and torsional resistance. This is a fixed route between two stands with known grip locations. It does not train a general grasp policy or estimate object poses from vision.
+
+From the local SOMA Python environment, run the regression checks or make a local scrub-enabled replay.
+
+```sh
+python tools/carry-check.py
+node tools/soma-live.mjs --carry bar --check
+python tools/soma_exchange.py --carry case --record out/carry.json
+node tools/soma.mjs --carry
+```
+
+Open `out/carry.html` for the recorded trial. Use `python tools/carry-check.py --ship` to check the local deck file. Checks compare corrected and uncorrected posture, verify both walks and wrist motion, withhold readiness, disable receiver closure, remove grip friction and force an early release.
+
 ## Two-person deck exchange
 
 After [setup](#reproduce-the-setup), run `node tools/soma-live.mjs --exchange`. Add `--detour` for the longer approach around freight. **H** withholds or releases readiness before a push, **P** pauses, **V** switches to table height detail and **0** restarts. Drag to orbit and scroll to zoom. The readouts show cumulative normal contact impulse per right hand in N·s and the parcel's signed position relative to the table center in cm.

@@ -71,11 +71,6 @@ class Tabletop(Reach):
         self.turn = np.radians([3, 0, 0, 1, 4, 0, 0])
         mj.mj_forward(m, d)
         self.relaxed = d.ctrl[self.fingers].copy()
-        self.open = np.array([1.05, .455, .56, -.07, -.12, 0, .22, .35, .15, 0, .22, .35, .15,
-                              .035, 0, .22, .35, .15, .06, 0, .22, .35, .15])
-        # Excess finger torque forces the thumb MCP backwards against its stop.
-        self.closed = np.array([.96, .435, .56, .21, .28, 0, .435, .65, .325, 0, .435, .65, .325,
-                                .045, 0, .47, .645, .335, .09, 0, .535, .675, .35])
 
         # Settle the free body for one simulated second before the trial.
         # Keep the resulting velocities, contact state and motor feedback.

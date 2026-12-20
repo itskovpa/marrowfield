@@ -31,6 +31,15 @@ def admissible(q):
 
 
 class Reach:
+    # Right-hand motor targets in radians for a 52 mm opposed grip.
+    open = np.array([1.05, .455, .56, -.07, -.12, 0, .22, .35, .15, 0, .22, .35, .15,
+                     .035, 0, .22, .35, .15, .06, 0, .22, .35, .15])
+    closed = np.array([.96, .435, .56, .21, .28, 0, .435, .65, .325, 0, .435, .65, .325,
+                       .045, 0, .47, .645, .335, .09, 0, .535, .675, .35])
+
+    def grip_center(self):
+        return self.palm @ [.046, -.098, .009] + [0, 0, -.024]
+
     neck_clearance = .0035
     arm = slice(16, 26)
     fingers = slice(75, 98)
