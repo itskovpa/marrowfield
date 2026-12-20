@@ -15,6 +15,33 @@ From the repository root, run `node tools/soma-live.mjs` or double-click `tools/
 - Drag to orbit and scroll to zoom. Change the layer, playback rate or inspected motor while watching the character. Rate affects wall time only. The inspector shows the selected axis's signed limits, actual angle and last substep's motor effort. During release the target and tracking readouts switch off. The actual angle stays live. Opposite limbs can use opposite signs.
 - For a self-contained offline replay open `out/soma.html`. The time slider scrubs solved samples. **T** and **U** select precomputed walks with interventions at 1.5 s. Arbitrary live pushes require the Python process.
 
+## Supply and breaker practice
+
+After [setup](#reproduce-the-setup), put local, metre-scale GLBs in `out/qa` or pass `--props DIRECTORY`. All trials require `power_box_01.glb` plus the selected prop. The [deck](#two-person-deck-exchange) is optional. These assets and replays stay local.
+
+| Item | Local file | Default mass | Second check |
+| --- | --- | ---: | ---: |
+| cap | lab_cap_05.glb | 18 g | 50 g over 1.44 m |
+| vial | lab_bottle_02.glb | 35 g | 75 g over 1.20 m |
+| bottle | lab_bottle_01.glb | 45 g | 95 g over 1.44 m |
+| beaker | lab_beaker_small.glb | 65 g | 100 g over 1.44 m |
+
+```sh
+node tools/soma-live.mjs --duty beaker --kg 0.1 --metres 1.44
+python tools/soma_exchange.py --duty bottle --record out/duty.json
+node tools/soma.mjs --duty
+python tools/duty-check.py
+python tools/duty-check.py --random 3 --seed 41 --report out/practice.json
+```
+
+In the live lab, **H** raises the second actor's hand to interrupt the reset. **G** opens the grip. **B** follows the breaker and **V** follows the cargo. **T** overlays posture in wide view. **P** pauses and **0** retries. The recording opens as `out/duty.html` with scrubbing and the same cameras.
+
+Actor A picks up the specified item, side-steps to the second stand and sets it down. An opposed thumb and finger grip must be observed in each carrying interval. The stand has to take the load before the hand clears it. The item must settle upright within 60 mm of the target for half a second. Actor B must physically depress a spring-loaded pad for three uninterrupted seconds. The pad is an authored control on the local panel. The duration follows the game rule. Power and supply are separate simulation outcomes. Neither writes to a running game.
+
+The [controller](../tools/soma_duties.py) uses the pretrained walking tracker and planned reaches with known object poses. It selects a grip height and finger closure per shape. Distance defaults to 0.96 m. Stop timing rounds to the nearest quarter second while the wrist target retains the requested distance. The four shapes have no added handles or attachment constraints. The renderer uses the original triangles with solid colors. Contact uses convex hulls of the source vertices, sectioned at the bottle necks and panel door. Small recesses and hollow interiors can still be filled. Finger capsules approximate the skin. Mass, uniform density and friction are practice assumptions.
+
+The [practice runner](../tools/duty-check.py) checks joint and wrist limits at each physics step, measured support, lifted clearance and posture. It interrupts the reset, opens the hand, removes grip friction and reproduces an early slip above the correct stand. Random runs vary mass and distance with a repeatable seed. These are evaluation episodes. They do not update network weights or train navigation through rooms.
+
 ## Pick up, carry and hand over
 
 After [setup](#reproduce-the-setup), run `node tools/soma-live.mjs --carry bar` for the 40 g bar or `node tools/soma-live.mjs --carry case` for the 55 g case. Both use the [deck loader](#two-person-deck-exchange) and work on the standalone floor. The two shapes have matching 52 mm grips. Each visible piece uses its own box geom on a single free body.

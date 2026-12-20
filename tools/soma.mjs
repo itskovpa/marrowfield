@@ -11,7 +11,7 @@ export async function somaPage(data, entry = 'soma') {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const exchange = ['--exchange','--carry'].includes(process.argv[2]);
+  const exchange = ['--exchange','--carry','--duty'].includes(process.argv[2]);
   const name = exchange ? process.argv[2].slice(2) : 'soma';
   const data = JSON.parse(await readFile(`out/${name}.json`, 'utf8'));
   await writeFile(`out/${name}.html`, await somaPage(data, exchange ? 'exchange' : name));

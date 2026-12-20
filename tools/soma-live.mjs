@@ -12,7 +12,8 @@ const python = process.env.PM_PYTHON ?? (process.platform === 'win32' ?
   'out/pm-env/Scripts/python.exe' : 'out/pm-env/bin/python');
 const grasp = process.argv.includes('--grasp');
 const carry = process.argv.includes('--carry');
-const exchange = carry || process.argv.includes('--exchange');
+const duty = process.argv.includes('--duty');
+const exchange = duty || carry || process.argv.includes('--exchange');
 if (exchange && (grasp || process.argv.includes('--record'))) {
   throw new Error('Use --exchange alone for live play. Record with tools/soma_exchange.py.');
 }
@@ -46,7 +47,13 @@ try {
     await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) > .1);
     await page.keyboard.press('h');
     await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) > 3.4);
-    assert(latest.hold && (carry ? !latest.shared : latest.impulse.every(n => n === 0)));
+    assert(latest.hold && (duty ? !latest.powered : carry ? !latest.shared : latest.impulse.every(n => n === 0)));
+    if (duty) {
+      await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) > 5);
+      assert.equal(latest.progress, 0);
+      await page.keyboard.press('b');
+      assert.equal(await page.getAttribute('#panel','aria-pressed'), 'true');
+    }
     if (carry) {
       await page.keyboard.press('t');
       assert.equal(await page.getAttribute('#align','aria-pressed'), 'true');
@@ -67,8 +74,9 @@ try {
     await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) < .5);
     await page.waitForFunction(() => document.querySelector('#play').textContent.includes('Retry'),
       null, { timeout: 120000 });
-    assert.equal(latest.status, carry ? 'Delivered' : 'Exchange complete');
-    assert(carry ? latest.transferred && latest.force[3] > 0 : latest.impulse.every(n => n > 0));
+    assert.equal(latest.status, duty ? 'Station ready' : carry ? 'Delivered' : 'Exchange complete');
+    assert(duty ? latest.stocked && latest.powered :
+      carry ? latest.transferred && latest.force[3] > 0 : latest.impulse.every(n => n > 0));
     if (errors.length) throw errors[0];
     console.log('Live deck, withheld signal, close-up, portrait, restart and two contacts passed');
   } else if (check && grasp) {

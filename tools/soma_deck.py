@@ -29,7 +29,7 @@ def box_faces(triangles):
     return (hi+lo)/2, (hi-lo)/2
 
 
-def ship_boxes(path):
+def baked_glb(path):
     raw = Path(path).read_bytes()
     if raw[:8] != b"glTF\x02\0\0\0" or raw[16:20] != b"JSON":
         raise ValueError("Expected GLB 2")
@@ -44,12 +44,22 @@ def ship_boxes(path):
         view = gltf["bufferViews"][a["bufferView"]]
         dtype = {5123: "<u2", 5125: "<u4", 5126: "<f4"}[a["componentType"]]
         width = 3 if kind == "VEC3" else 1
-        if (a["type"] != kind or view["buffer"] or "sparse" in a or "byteStride" in view
+        if (a["type"] != kind or view["buffer"] or "sparse" in a
                 or (dtype == "<f4") != (width == 3)):
-            raise ValueError("Expected packed positions and indices")
+            raise ValueError("Expected positions or indices")
         offset = view.get("byteOffset", 0)+a.get("byteOffset", 0)
-        return np.frombuffer(raw, dtype, a["count"]*width, end+8+offset)
+        size = np.dtype(dtype).itemsize
+        stride = view.get("byteStride", width*size)
+        if (stride < width*size or stride % size or a.get("byteOffset", 0)
+                + (a["count"]-1)*stride+width*size > view["byteLength"]):
+            raise ValueError("Invalid accessor stride or length")
+        return np.ndarray((a["count"],width), dtype, raw, end+8+offset, (stride,size)).ravel()
 
+    return gltf, read
+
+
+def ship_boxes(path):
+    gltf, read = baked_glb(path)
     for node in gltf["nodes"]:
         if node["name"] not in ("Ship_FloorDeck", "Ship_Container", "Ship_Crate"):
             continue

@@ -6,11 +6,28 @@ import { boxGeometry } from '../src/render/obstacles.mjs';
 import { compose } from '../src/geometry/frame.mjs';
 
 const el = id => document.getElementById(id);
-const { body, hz, bodies, rest, axes, boxes, frames, imported, detour, carry, mass, case: isCase } = JSON.parse(el('data').textContent);
+const { body, hz, bodies, rest, axes, boxes, frames, imported, detour, carry, mass, duty, distance,
+  case: isCase } = JSON.parse(el('data').textContent);
 const rig = somaRig(buildRig(buildBody(body))), bind = somaBinding(rig, bodies, rest, axes);
 const canvas = el('stage'), { camera, render } = walkingView(canvas, rig);
-const objects = boxes.map(({ name, half: [x,y,z], pose, moving }) => {
-  const mesh = boxGeometry({ width: 2*y, height: 2*z, depth: 2*x });
+function triangles(vertices, faces) {
+  const mesh = { positions: [], normals: [], indices: [] };
+  for (const [a,b,c] of faces) {
+    const p = vertices[a], q = vertices[b], r = vertices[c];
+    const [u,v,w] = q.map((n,i) => n-p[i]), [x,y,z] = r.map((n,i) => n-p[i]);
+    const normal = [w*x-u*z,u*y-v*x,v*z-w*y];
+    const length = Math.hypot(...normal);
+    if (!length) continue;
+    for (const [x,y,z] of [p,q,r]) {
+      mesh.positions.push(y,z,x);
+      mesh.normals.push(...normal.map(n => n/length));
+      mesh.indices.push(mesh.indices.length);
+    }
+  }
+  return mesh;
+}
+const objects = boxes.map(({ name, half: [x,y,z], pose, moving, color: tint, vertices, faces }) => {
+  const mesh = vertices ? triangles(vertices,faces) : boxGeometry({ width: 2*y, height: 2*z, depth: 2*x });
   const container = name.startsWith('Container');
   if (container) {
     for (let i=0; i<mesh.colors.length; i+=3) {
@@ -20,10 +37,11 @@ const objects = boxes.map(({ name, half: [x,y,z], pose, moving }) => {
   const color = name === 'cargo' || moving ? (name === 'beam' ? [240,116,43] : [255,192,60]) :
     ['table','start','finish'].includes(name) ? [111,155,167] :
     name.startsWith('leg') ? [62,93,106] : [46,73,83];
-  return { name, mesh, container, color, x: pose[1], z: pose[0], frame: somaFrame(pose),
+  return { name, mesh, container, color: tint ?? color, x: pose[1], z: pose[0], frame: somaFrame(pose),
     local: moving ? somaFrame(pose) : null };
 });
 const cargo = objects.find(o => o.name === 'cargo');
+const button = objects.find(o => o.name === 'reset');
 const floor = boxes.find(o => o.name === 'deck' || o.name === 'Floor_OpenDeck');
 // Project the actual deck top below the cast shadows. Painted stripes have no thickness.
 function deck(ctx, project) {
@@ -40,33 +58,50 @@ function deck(ctx, project) {
 }
 const scrub = el('scrub');
 const handView = carry ? 'Hands · V' : 'Table · V';
+const holdLabel = duty ? 'Withhold reset · H' : 'Withhold ready · H';
 if (carry) {
   el('title').textContent = 'Carry relay · '+Math.round(mass*1000)+' g '+(isCase ? 'case' : 'bar');
   el('angles').hidden = el('align').hidden = false;
   el('drop').hidden = !!frames;
   el('view').textContent = handView;
+  if (duty) {
+    el('panel').hidden = false;
+    el('hold').textContent = holdLabel;
+    el('title').textContent = 'Lab supply · '+Math.round(mass*1000)+' g '+duty;
+  }
 }
 el('source').textContent = (imported ? 'Upper deck' : 'Test floor') + (frames ? ' / Replay' : ' / Live');
 el('hold').hidden = !!frames;
 scrub.hidden = !frames;
 if (frames) scrub.max = frames.length-1;
 
-let playing = true, dirty = true, reset = true, hold = false, close = false;
+let playing = true, dirty = true, reset = true, hold = false, close = false, panel = false;
 let last = performance.now(), pending = 0, version = 0, frame, drop = false, guides = false;
 function play(on) {
   playing = on;
   el('play').textContent = on ? 'Pause · P' : frame?.done ? 'Retry · P' : 'Play · P';
 }
 function cameraHome() {
-  Object.assign(camera, { guides: false, zoom: 1, yaw: carry ? (close ? 2.04 : 1.49) : 1.77,
+  Object.assign(camera, { guides: false, zoom: 1, yaw: panel ? 2.4 : carry ? (close ? 2.04 : duty ? 1.66 : 1.49) : 1.77,
     tilt: carry ? (close ? .91 : .38) : close ? .58 : detour ? .67 : .32 });
+  if (duty && close) Object.assign(camera, {yaw:.55, tilt:.21});
   dirty = true;
 }
 cameraHome();
 el('view').onclick = () => {
+  panel = false;
+  el('panel').setAttribute('aria-pressed', false);
   close = !close;
   cameraHome();
   el('view').textContent = close ? 'Wide · V' : handView;
+};
+el('panel').onclick = () => {
+  close = false;
+  panel = !panel;
+  el('panel').setAttribute('aria-pressed', panel);
+  el('view').textContent = handView;
+  cameraHome();
+  if (panel) camera.tilt = .78;
 };
 el('restart').onclick = () => {
   version++;
@@ -74,7 +109,7 @@ el('restart').onclick = () => {
   if (carry) {
     hold = false;
     el('hold').setAttribute('aria-pressed', false);
-    el('hold').textContent = 'Withhold ready · H';
+    el('hold').textContent = holdLabel;
   }
   reset = true;
   pending = 0;
@@ -84,7 +119,7 @@ el('play').onclick = () => frame?.done ? el('restart').click() : play(!playing);
 el('hold').onclick = () => {
   hold = !hold;
   el('hold').setAttribute('aria-pressed', hold);
-  el('hold').textContent = hold ? 'Signal ready · H' : 'Withhold ready · H';
+  el('hold').textContent = hold ? (duty ? 'Allow reset · H' : 'Signal ready · H') : holdLabel;
 };
 el('layer').onchange = () => { camera.mode = el('layer').value; dirty = true; };
 el('drop').onclick = () => { drop = true; el('drop').disabled = true; };
@@ -101,7 +136,7 @@ scrub.oninput = () => {
 };
 window.onkeydown = e => {
   if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
-  const id = { p:'play', v:'view', h:'hold', g:'drop', t:'align', 0:'restart' }[e.key.toLowerCase()];
+  const id = { p:'play', v:'view', b:'panel', h:'hold', g:'drop', t:'align', 0:'restart' }[e.key.toLowerCase()];
   if (id && !el(id).hidden) { e.preventDefault(); el(id).click(); }
 };
 canvas.onpointerdown = e => canvas.setPointerCapture(e.pointerId);
@@ -166,6 +201,14 @@ function draw() {
     state.fit = close ? [[[y,z,x],.34]] : actors.flatMap(({ mass: {x,z} }) =>
       [[[x,.05,z],.41],[[x,1.8,z],.52]]);
     if (!close) state.fit.push([[y,z,x],.24]);
+    if (duty) {
+      button.frame = somaFrame([...frame.switch,1,0,0,0]);
+      button.color = frame.powered ? [87,244,171] : [255,98,54];
+      const [u,v,w] = frame.switch;
+      if (panel) state.fit = [[[v,w,u],.32]];
+      else if (close) state.fit = [[[y,z+.035,x],.205]];
+      else state.fit.push([[v,w,u],.32]);
+    }
   }
   if (detour && !close) {
     const weight = Math.max(0, Math.min(1, (actors[1].mass.z-.65)/.8));
@@ -173,9 +216,10 @@ function draw() {
   }
   render(state, canvas.clientWidth, canvas.clientHeight, Math.min(devicePixelRatio,1.25));
   el('time').textContent = frame.time.toFixed(2)+' s';
-  el('status').textContent = frame.status;
+  el('status').textContent = duty && panel ? (frame.powered ? 'Power restored' :
+    frame.progress ? 'Holding reset' : 'Breaker offline') : frame.status;
   if (carry) {
-    if (guides && !close) posture(canvas.getContext('2d'), project);
+    if (guides && !close && !panel) posture(canvas.getContext('2d'), project);
     frame.posture.forEach(([height,lean,tilt,offset],i) => {
       const cells = el('angles').rows[i+1].cells;
       cells[1].textContent = lean.toFixed(1)+'°';
@@ -185,6 +229,12 @@ function draw() {
     });
     el('travel').textContent = 'Height '+(frame.prop[2]*100).toFixed(1)+' cm';
     el('impulses').textContent = 'Lift  A '+frame.force[0].toFixed(2)+' N  /  B '+frame.force[1].toFixed(2)+' N';
+    if (duty) {
+      el('impulses').textContent = frame.powered ? 'B · Power restored' :
+        'B · Reset '+(frame.progress*3).toFixed(2)+' / 3 s';
+      el('travel').textContent = frame.stocked ? 'A · Stocked' :
+        'A · '+distance.toFixed(2)+' m route · '+frame.force[0].toFixed(2)+' N lift';
+    }
     el('drop').disabled = drop || frame.done;
     el('hold').disabled = frame.done || !frame.canHold;
     dirty = false;

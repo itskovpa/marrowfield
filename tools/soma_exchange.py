@@ -161,14 +161,26 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--ship", type=Path, default=LOCAL if LOCAL.exists() else None)
     parser.add_argument("--detour", action="store_true")
-    parser.add_argument("--carry", choices=("bar", "case"))
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--carry", choices=("bar", "case"))
+    mode.add_argument("--duty", choices=("bottle", "vial", "beaker", "cap"))
+    parser.add_argument("--kg", type=float)
+    parser.add_argument("--metres", type=float)
+    parser.add_argument("--props", type=Path)
     parser.add_argument("--policy", type=Path)
     parser.add_argument("--record", type=Path)
     args = parser.parse_args()
     torch.set_num_threads(2)
-    if args.carry:
-        if args.policy or args.detour:
-            parser.error("Use --detour and --policy with the tabletop push only")
+    if not args.duty and any(v is not None for v in (args.kg,args.metres,args.props)):
+        parser.error("Use --kg, --metres and --props with --duty")
+    handling = args.carry or args.duty
+    if handling and (args.policy or args.detour):
+        parser.error("Use --detour and --policy with the tabletop push only")
+    if args.duty:
+        from soma_duties import Duties, LOCAL_PROPS
+        trial = Duties(args.ship, args.duty, args.kg, args.props or LOCAL_PROPS,
+                       .96 if args.metres is None else args.metres)
+    elif args.carry:
         from soma_carry import Carry
         trial = Carry(args.ship, .055 if args.carry == "case" else .04, args.carry == "case")
     else:
@@ -186,7 +198,7 @@ def main():
             trial.step()
             frames.append(trial.sample())
         args.record.write_text(json.dumps(dict(**trial.describe(), frames=frames), allow_nan=False))
-        if args.carry:
+        if handling:
             poses = np.array([frame["posture"] for frame in frames])
             print(trial.result, trial.data.time, "min pelvis", poses[:,:,0].min(),
                   "peak trunk/head tilt", poses[:,:,1:3].max(axis=(0,1)))
@@ -200,7 +212,7 @@ def main():
             trial.reset(request["hold"], **options)
         else:
             trial.hold = request["hold"]
-            if args.carry:
+            if handling:
                 trial.drop |= request.get("drop", False)
             trial.step()
         print(json.dumps(trial.sample(), allow_nan=False, separators=(",", ":")), flush=True)

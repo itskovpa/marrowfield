@@ -100,23 +100,30 @@ class Loads:
 
 class Carry:
     def __init__(self, path, mass=.04, case=False, correction=True):
-        self.pair = Pair(build_station(path, mass, case))
+        self.configure(path, mass, build_station(path, mass, case), ("gripA", "gripB", "beam"))
+        self.case = case
+        self.correction = correction
+
+    def configure(self, path, mass, fixtures, names):
+        self.pair = Pair(fixtures)
         m = self.model = self.pair.model
         for a in self.pair.people:
             a.reach.orient(180*a.index+YAW)
-        self.ids = [m.geom(n).id for n in ("gripA", "gripB", "beam")]
+        self.ids = [m.geom(n).id for n in names]
         m.geom_friction[self.ids] = [1.35, .012, .014]
         m.geom_solref[self.ids,0] = .004
         self.mass = mass
         self.weight = mass*abs(m.opt.gravity[2])
         self.loads = Loads(m, self.ids)
         self.source = bool(path)
-        self.case = case
-        self.correction = correction
+        self.case = False
+        self.correction = True
+        self.starts = [(0, -.9), (.79+OFFSET[0], -.9+TRAVEL-.57+OFFSET[1])]
+        self.targets = [PICK, PICK+OFFSET+[0,TRAVEL,0]]
 
     def reset(self, hold=False):
         p = self.pair
-        p.reset([(0, -.9), (.79+OFFSET[0], -.9+TRAVEL-.57+OFFSET[1])])
+        p.reset(self.starts)
         self.data = d = p.data
         self.frame = 0
         self.hold, self.drop = hold, False
@@ -129,7 +136,7 @@ class Carry:
         self.offset = []
         for a in p.people:
             r = a.reach
-            grip = PICK + a.index*(OFFSET+[0,TRAVEL,0])
+            grip = self.targets[a.index]
             self.offset.append(grip-r.grip_center())
             a.neutral[16:23] = np.radians([-4,0,2,0,-5,0,9])
             if self.correction:
@@ -167,6 +174,9 @@ class Carry:
     def blend(self, a, t):
         return smooth(t,6.,7.6)-smooth(t,19.65,21.) if a.index else 1-smooth(t,12.6,14.1)
 
+    def forward(self, a, t):
+        return -.4 if a.index and 18.8 <= t < 19.8 else 0.
+
     def step(self):
         if self.result:
             return
@@ -180,8 +190,7 @@ class Carry:
             idle[16:23] = a.neutral[16:23]
             weight = self.blend(a,t)
             idle[23:33] = weight*a.seed+(1-weight)*a.neutral[23:33]
-            back = -.4 if a.index and 18.8 <= t < 19.8 else 0.
-            tracker.command_motors([back,v,0.])
+            tracker.command_motors([self.forward(a,t),v,0.])
             u = d.ctrl[a.u]
             u[:52] = tracker.data.ctrl[:52]
             if self.correction:
@@ -221,16 +230,18 @@ class Carry:
             a.sense(d)
         self.advance(t)
 
+    def upright(self):
+        self.stance = np.array([posture(a) for a in self.pair.people])
+        return (np.min(self.stance[:,0]) > .87 and np.max(self.stance[:,1]) < 16
+                and np.max(self.stance[:,2]) < 30 and np.max(self.stance[:,3]) < .105)
+
     def advance(self, t):
         d = self.data
         first, second, start, end = self.loads.force/self.weight
         both = self.loads.grasp == [3,3] and second > .25 and first > -.4
         self.shared = self.shared+1 if both else 0
-        self.stance = np.array([posture(a) for a in self.pair.people])
-        safe = (np.min(self.stance[:,0]) > .87 and np.max(self.stance[:,1]) < 16
-                and np.max(self.stance[:,2]) < 30 and np.max(self.stance[:,3]) < .105)
         paused = False
-        if not safe:
+        if not self.upright():
             self.result = "Posture limit"
         elif self.dropped or d.body("cargo").xpos[2] < .93:
             self.status = "Falling"
@@ -281,7 +292,7 @@ class Carry:
         boxes = []
         for i in range(self.model.ngeom):
             g = self.model.geom(i)
-            if not g.bodyid[0] or i in self.ids:
+            if (not g.bodyid[0] or i in self.ids) and g.type[0] == mj.mjtGeom.mjGEOM_BOX:
                 boxes.append(dict(name=g.name, half=g.size.tolist(), pose=np.r_[g.pos,g.quat].tolist(),
                                   moving=i in self.ids))
         return dict(**self.pair.people[0].t.describe(), boxes=boxes, imported=self.source,
