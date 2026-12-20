@@ -11,7 +11,9 @@ export async function somaPage(data, entry = 'soma') {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const data = JSON.parse(await readFile('out/soma.json', 'utf8'));
-  await writeFile('out/soma.html', await somaPage(data));
-  console.log('out/soma.html', data.trials.length, 'simulated trials');
+  const exchange = process.argv[2] === '--exchange';
+  const name = exchange ? 'exchange' : 'soma';
+  const data = JSON.parse(await readFile(`out/${name}.json`, 'utf8'));
+  await writeFile(`out/${name}.html`, await somaPage(data, name));
+  console.log(`out/${name}.html`, exchange ? data.frames.length+' solved frames' : data.trials.length+' simulated trials');
 }

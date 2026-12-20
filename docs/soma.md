@@ -15,6 +15,26 @@ From the repository root, run `node tools/soma-live.mjs` or double-click `tools/
 - Drag to orbit and scroll to zoom. Change the layer, playback rate or inspected motor while watching the character. Rate affects wall time only. The inspector shows the selected axis's signed limits, actual angle and last substep's motor effort. During release the target and tracking readouts switch off. The actual angle stays live. Opposite limbs can use opposite signs.
 - For a self-contained offline replay open `out/soma.html`. The time slider scrubs solved samples. **T** and **U** select precomputed walks with interventions at 1.5 s. Arbitrary live pushes require the Python process.
 
+## Two-person deck exchange
+
+After [setup](#reproduce-the-setup), run `node tools/soma-live.mjs --exchange`. Add `--detour` for the longer approach around freight. **H** withholds or releases readiness before a push, **P** pauses, **V** switches to table height detail and **0** restarts. Drag to orbit and scroll to zoom. The readouts show cumulative normal contact impulse per right hand in N·s and the parcel's signed position relative to the table center in cm.
+
+The default test floor works without game files. To use your own compatible ship GLB locally, pass `--ship path/to/ship.glb` or put it at `out/qa/deck-source.glb`. The loader accepts the open deck, containers and a crate from specific baked triangle groups. It verifies all eight corners and the two triangles covering each face. It converts ship coordinates to (x, −z, y) in metres and recenters the station. The detour relocates one crate to the approach. The station, legs and 250 g parcel are native boxes. Their visible dimensions come from the compiled physics geoms. The viewer cuts away foreground containers for visibility and draws the deck top under the shadows. Leave local game assets, replays and checkpoints under ignored output paths.
+
+Two independent copies of the 98-axis actor share a 960 Hz MuJoCo simulation. The pretrained tracker runs at 30 Hz. A waypoint plan steers the walking references. Both solved pelvis positions and speeds gate the reach. The arm controller targets a closed-hand push with limited motors. The parcel is free in six dimensions. Each leg of the exchange requires measured hand contact and a settled parcel at least 45 mm beyond the center. A fall, obstructed path, drop, miss or timeout ends the trial. This is a fixed station task with privileged state. There is no ship motion, whole-level pathfinding, lifting or hand-to-hand grasp here.
+
+From the local SOMA Python environment, run these checks and optionally fit a policy and build a scrub-enabled replay.
+
+```sh
+python tools/exchange-check.py
+node tools/soma-live.mjs --exchange --check
+python tools/fit-exchange.py
+python tools/soma_exchange.py --policy out/exchange-policy.json --detour --record out/exchange.json
+node tools/soma.mjs --exchange
+```
+
+Add `--ship` to the Python check to test the local deck file. It also removes hand contact, withholds readiness and deliberately walks into the crate. Fitting searches target stroke and waypoint clearance in metres on both routes, checks a delayed signal and writes the results to `out/exchange-policy.json`. Use `--policy out/exchange-policy.json` in the live lab to load it. The tracker weights remain fixed. These trials test a specific layout and response to timing changes.
+
 ## Tabletop grasp lab
 
 Complete the [SOMA setup](#reproduce-the-setup) first. Download the [GraspXL](https://github.com/zdchan/GraspXL/tree/53ab112d05c55712030af58c10a6055e6f3da36a) right-hand checkpoint into the local output folder. The adapter checks its SHA-256 digest and loads tensors on the CPU.

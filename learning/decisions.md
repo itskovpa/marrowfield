@@ -162,9 +162,13 @@ Replaced by [L013](#l013).
 
 ## L013
 
+**Owner direction · 2026-12-20 · movement review.** Resume short local clips and stills for in-thread inspection. Show both full-body approach and contact detail. Inspect decoded frames for occlusion. Keep the simulation unchanged if the camera needs a cutaway. This updates the previous pause on clips and does not authorize sharing them elsewhere.
+
 **Owner direction · 2026-12-19 · project.** Supersedes [L008](#l008). Stop producing progress videos. Verify visible changes directly in the lab and with repeatable tests. Keep earlier material available. Resume video production only on explicit request.
 
 ## L014
+
+**Experiment · 2026-12-20 · paired movement.** Reaching while too close to the table caught the hand on the edge and tipped the receiver over. A successful parcel displacement also hid a large squat on withdrawal. Require stable arrival for both actors, check minimum pelvis height and verify each hand's impulse independently. [Remove hand contact, bypass the detour and withhold the readiness signal](../tools/exchange-check.py) in separate trials. When changing collision filters for a test, update the cached body masks and verify that the table still supports the prop.
 
 **Owner direction and experiment · 2026-12-19 · physical rig.** A rotation-only transfer left centimetre-scale gaps at the wrists and elbows. Calibrate the artwork to the physics skeleton once. Check distal bone positions against solved pivots, including a deliberately wrong segment length to prove the check can fail. The [SOMA replay](../tools/soma-check.mjs) keeps this separate from motion tracking error.
 

@@ -6,52 +6,23 @@ import numpy as np
 if __package__:
     from .grasp_xl import GraspXL, HandState
     from .protomotions import Tracker
+    from .soma_reach import Reach, admissible, anatomical_wrist, smooth, vec
 else:
     from grasp_xl import GraspXL, HandState
     from protomotions import Tracker
+    from soma_reach import Reach, admissible, anatomical_wrist, smooth, vec
 
 
-def vec(x):
-    return " ".join(map(str, x))
-
-
-def smooth(t, start, end):
-    u = min(1., max(0.,(t-start)/(end-start)))
-    return u**3*(10+u*(6*u-15))
-
-
-def anatomical_wrist(q):
-    """Right forearm turn, wrist flexion and deviation, radians.
-
-    Factor SOMA's Rx(-a) Ry(b) Rz(c) and the fixed Ry(pi/2) palm mount
-    into the authored hand order Ry(turn) Rz(flexion) Rx(-deviation).
-    """
-    from math import atan2, asin, cos, sin
-    a, b, c = q[-3:]
-    return (atan2(cos(a)*cos(b), -sin(b)), asin(-sin(a)*cos(b)),
-            c-atan2(sin(a)*sin(b), cos(a)))
-
-
-def admissible(q):
-    turn, flex, deviation = np.degrees(anatomical_wrist(q))
-    return 0 <= turn <= 125 and -45 <= flex <= 50 and -30 <= deviation <= 20
-
-
-class Tabletop:
+class Tabletop(Reach):
     top = .99
-    neck_clearance = .0035
     origin = np.array([.395, -.285])
-    arm = slice(16, 26)
-    fingers = slice(75, 98)
 
     def __init__(self, shape="cube", mass=.045, friction=1.1):
         self.shape, self.mass, self.friction = shape, mass, friction
         self.size = {"cube":[.026]*3, "ball":[.028], "cylinder":[.026, .031]}[shape]
         self.start = np.r_[self.origin, self.top+self.size[-1]]
         self.yaw = 13
-        a, b = np.radians([-72, self.yaw])
-        self.palm = np.array([[np.cos(b), -np.sin(b), 0.], [np.sin(b), np.cos(b), 0.], [0, 0, 1.]]) @ np.array(
-            [[0., -1., 0.], [np.cos(a), 0., -np.sin(a)], [np.sin(a), 0., np.cos(a)]])
+        self.orient(self.yaw)
         # Leave room for the opposed thumb pad above the tabletop.
         self.offset = np.array([.046, -.098, .009]) + self.palm.T @ [0, 0, -.024]
         self.pick = self.start-self.palm@self.offset
@@ -62,16 +33,7 @@ class Tabletop:
     def build(self, xml):
         world = xml.find("worldbody")
         ET.SubElement(world,"geom", name="table", type="box", pos=vec(self.table[:3]), size=vec(self.table[3:]))
-        # Neutral pronation. In SOMA's T pose the right fingers extend along
-        # -Y, the thumb points forward and the palm faces down. Mount only the
-        # hand geometry and its digit chains. All tracker hinges stay intact.
-        wrist = world.find(".//body[@name='RightHand']")
-        palm = ET.SubElement(wrist, "body", name="RightPalm", euler="0 90 0")
-        for child in list(wrist):
-            if child is not palm and child.tag in ("geom", "body"):
-                wrist.remove(child)
-                palm.append(child)
-        palm.find("geom").set("mass", "0")
+        self.mount(world)
         prop = ET.SubElement(world, "body", name="prop", pos=vec(self.start), euler=f"0 0 {self.yaw}")
         ET.SubElement(prop,"freejoint", name="prop")
         ET.SubElement(prop,"geom", name="prop", type={"cube":"box","ball":"sphere","cylinder":"cylinder"}[self.shape],
@@ -87,17 +49,7 @@ class Tabletop:
         m, d = t.model, t.data
         m.geom("prop").friction[:] = [self.friction, .003*self.friction, 0]
         m.geom("prop").solref[0] = .004
-        self.hand = m.body("RightPalm").id
-        self.scratch = mj.MjData(m)
-        self.jac = np.zeros((6, m.nv))
-        self.neck = m.geom("Neck1").id
-        self.shoulder = m.geom("RightShoulder").id
-        self.closest = np.empty(6)
-        self.point_jac = np.empty((3, m.nv))
-        self.damping = .0003*np.eye(7)
-        self.qa = t.qidx[self.arm]
-        self.va = t.vidx[self.arm]
-        self.bounds = m.jnt_range[t.joints[self.arm]]
+        self.setup(t)
         self.state = HandState(t)
         self.drop = False
         self.missed = False
@@ -107,7 +59,6 @@ class Tabletop:
         self.delta = np.zeros(23)
         self.limits = m.jnt_range[t.joints]
         # Select the lower elbow solution. Only reset sets initial joint angles.
-        self.rest = np.radians([12, -5, 19, -8, 12, -19, 74, 0, 15, 0])
         high = self.ik(t, self.pick+[0, 0, .095], self.rest, 40)
         self.target = self.ik(t, self.path(0), high, 30)
         if not admissible(self.target):
@@ -120,10 +71,6 @@ class Tabletop:
         self.turn = np.radians([3, 0, 0, 1, 4, 0, 0])
         mj.mj_forward(m, d)
         self.relaxed = d.ctrl[self.fingers].copy()
-        self.kp = np.array([380, 380, 380, 440, 440, 440, 320, 100, 100, 100])
-        m.actuator_gainprm[self.arm, 0] = self.kp
-        m.actuator_biasprm[self.arm, 1] = -self.kp
-        m.actuator_biasprm[self.arm, 2] = -np.array([10, 14, 12, 16, 20, 20, 12, 2, 2, 2])
         self.open = np.array([1.05, .455, .56, -.07, -.12, 0, .22, .35, .15, 0, .22, .35, .15,
                               .035, 0, .22, .35, .15, .06, 0, .22, .35, .15])
         # Excess finger torque forces the thumb MCP backwards against its stop.
@@ -151,40 +98,6 @@ class Tabletop:
         withdraw = smooth(now, 6.62, 7.95)
         return self.pick+[-.075*(1-reach+withdraw), .105*(carry-withdraw),
                           .115*(1-descend+clear)+.085*lift]
-
-    def ik(self, t, goal, seed, iterations):
-        s, m = self.scratch, t.model
-        s.qpos[:] = t.data.qpos
-        q = seed.copy()
-        for iteration in range(iterations):
-            s.qpos[self.qa] = q
-            mj.mj_kinematics(m, s)
-            mj.mj_comPos(m, s)
-            r = s.xmat[self.hand].reshape(3, 3)
-            err = np.r_[goal-s.xpos[self.hand], .5*np.cross(r.T, self.palm.T).sum(axis=0)]
-            mj.mj_jacBody(m, s, self.jac[:3], self.jac[3:], self.hand)
-            jac = self.jac[:, self.va]
-            jac[3:] *= .17
-            err[3:] *= .17
-            # Restore a relaxed posture only in directions redundant for
-            # this palm target. Do not solve the six wrist errors in isolation.
-            bias = .06*(self.rest-q)
-            # Add the distance gradient only when the clavicle approaches
-            # the neck. These two shapes are rigidly attached to their bones.
-            for g in ((self.neck, self.shoulder) if not iteration else (self.shoulder,)):
-                mj.mj_local2Global(s, s.geom_xpos[g], s.geom_xmat[g], m.geom_pos[g],
-                                   m.geom_quat[g], m.geom_bodyid[g], 0)
-            gap = mj.mj_geomDistance(m, s, self.neck, self.shoulder, .01, self.closest)
-            if gap < self.neck_clearance and abs(gap) > 1e-10:
-                a, b = self.closest[:3], self.closest[3:]
-                mj.mj_jac(m, s, self.point_jac, None, b, m.geom_bodyid[self.shoulder])
-                normal = (b-a)/gap
-                jac = np.vstack((jac, 4*normal @ self.point_jac[:, self.va]))
-                err = np.append(err, 4*(self.neck_clearance-gap))
-            n = len(err)
-            dq = bias + jac.T @ np.linalg.solve(jac@jac.T+self.damping[:n,:n], err-jac@bias)
-            q = np.clip(q+np.clip(dq, -.19, .19), self.bounds[:, 0]+.035, self.bounds[:, 1]-.035)
-        return q
 
     def advance(self, t):
         m, d = t.model, t.data

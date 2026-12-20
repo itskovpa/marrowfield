@@ -11,7 +11,13 @@ const { chromium } = require(require.resolve('playwright-core', { paths: [resolv
 const python = process.env.PM_PYTHON ?? (process.platform === 'win32' ?
   'out/pm-env/Scripts/python.exe' : 'out/pm-env/bin/python');
 const grasp = process.argv.includes('--grasp');
-const script = grasp ? ['tools/soma_table.py'] : ['tools/protomotions.py', '--stream'];
+const exchange = process.argv.includes('--exchange');
+if (exchange && (grasp || process.argv.includes('--record'))) {
+  throw new Error('Use --exchange alone for live play. Record with tools/soma_exchange.py.');
+}
+const script = exchange ? ['tools/soma_exchange.py', ...process.argv.slice(2).filter(
+  arg => !['--exchange','--check'].includes(arg))] :
+  grasp ? ['tools/soma_table.py'] : ['tools/protomotions.py', '--stream'];
 const worker = spawn(python, ['-B', ...script], { stdio: ['pipe', 'pipe', 'inherit'] });
 const lines = createInterface({ input: worker.stdout })[Symbol.asyncIterator]();
 async function receive() {
@@ -33,8 +39,27 @@ try {
     latest = await receive();
     return latest;
   });
-  await page.setContent(await somaPage(meta, grasp ? 'grasp' : 'soma'));
-  if (check && grasp) {
+  await page.setContent(await somaPage(meta, exchange ? 'exchange' : grasp ? 'grasp' : 'soma'));
+  if (check && exchange) {
+    const assert = (await import('node:assert/strict')).default;
+    await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) > .1);
+    await page.keyboard.press('h');
+    await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) > 3.4);
+    assert(latest.hold && latest.impulse.every(n => n === 0));
+    await page.keyboard.press('p');
+    await page.keyboard.press('v');
+    await page.setViewportSize({ width: 390, height: 800 });
+    assert((await page.locator('#stage').boundingBox()).height > 400);
+    await page.keyboard.press('h');
+    await page.keyboard.press('0');
+    await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) < .5);
+    await page.waitForFunction(() => document.querySelector('#play').textContent.includes('Retry'),
+      null, { timeout: 120000 });
+    assert.equal(latest.status, 'Exchange complete');
+    assert(latest.impulse.every(n => n > 0));
+    if (errors.length) throw errors[0];
+    console.log('Live deck, withheld signal, pause, close-up, portrait, restart and two contacts passed');
+  } else if (check && grasp) {
     const { checkGrasp } = await import('./grasp-ui-check.mjs');
     await checkGrasp(page, () => latest);
     if (errors.length) throw errors[0];
