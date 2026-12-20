@@ -68,6 +68,14 @@ try {
     assert(angle('Left:indexPip') > 1.4 && angle('Right:indexPip') < .5);
     assert(await page.locator('#palm').isVisible());
     await page.screenshot({path:'out/qa/soma-fist.png'});
+    await page.keyboard.press('x');
+    await until(latest.time + 1.15);
+    assert(latest.pads[0][1] > .1 && latest.pads[1][1] === 0);
+    assert.match(await page.textContent('#detailLoad'), /Pinch .* N/);
+    await page.screenshot({path:'out/qa/soma-pinch.png'});
+    await page.keyboard.press('x');
+    await until(latest.time + 1.15);
+    assert(latest.pads[0][1] === 0 && angle('Left:indexPip') > 1.4);
     await page.keyboard.press('h');
     await page.keyboard.press('o');
     await page.keyboard.press('2');

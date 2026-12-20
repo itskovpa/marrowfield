@@ -14,11 +14,15 @@ function digitSurface(model, envelope, side, group) {
 export function checkFist(model, envelope, side) {
   const groups = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'];
   const surfaces = groups.map(group => digitSurface(model, envelope, side, group));
-  return (frames, time, closed = time === 2.25) => {
+  return (frames, time, closed = time === 2.25, pinch = false) => {
     const mesh = envelope.deform(frames);
     const [thumb, ...fingers] = surfaces.map(inspect => inspect(mesh));
     for (const [index, finger] of fingers.entries()) {
       assert(!surfacesCross(thumb, finger), `${side} thumb crosses ${groups[index + 1]} at ${time} s`);
+    }
+    if (pinch) {
+      const gap = surfaceGap(thumb, fingers[0]).distance;
+      assert(gap < .0005 * model.body.scale, `${side} loaded pinch shows ${1000*gap} mm of daylight`);
     }
     if (!closed) return;
     const palm = frames[side + ':hand'];

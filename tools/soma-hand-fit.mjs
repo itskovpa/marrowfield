@@ -19,7 +19,7 @@ for (const [i,frame] of frames.entries()) {
     const [a,b,c] = transform(segmentFrames[id],parts.get(id).landmarks[0].point);
     peak = Math.max(peak, Math.hypot(a-x,b-y,c-z));
   }
-  for (const check of checks) check(segmentFrames,frame.time,i === 50);
+  for (const check of checks) check(segmentFrames,frame.time,frame.closed ?? i === 50,frame.pinch);
 }
 assert(peak < 4e-6, peak);
 console.log('Thumb clearance, fist order and 34 moving finger links passed. Max pivot gap',peak,'m');

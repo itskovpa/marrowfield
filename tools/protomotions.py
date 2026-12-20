@@ -128,6 +128,7 @@ class Tracker:
         robot, env = cfg["robot"], cfg["env"]
         self.model, self.passive, self.hands, self.tracked = make_model(robot, scene)
         self.scene = scene
+        self.hands.bind_pads(self.model)
         m = self.model
         self.joints = m.actuator_trnid[:, 0]
         self.qidx = m.jnt_qposadr[self.joints]
@@ -225,15 +226,17 @@ class Tracker:
         actions = self.decode(torch.cat((current, codes)))
         d.ctrl[:52] = self.offset + self.scale * actions.numpy()
 
-    def step(self, force=(0, 0, 0), drive=True, command=(0, 0, 0), hands=None):
+    def step(self, force=(0, 0, 0), drive=True, command=(0, 0, 0), hands=None, pinch=None):
         if not self.steering and self.frame >= self.end:
             raise StopIteration
         d, m = self.data, self.model
         if drive != self.driven:
             self.set_drive(drive)
         if drive:
+            d.ctrl[52:] = self.hands.targets(hands, self.hz, pinch)
+            if self.steering and self.scene is None:
+                self.steering.clear_hands(self.hands.request)
             self.command_motors(command)
-            d.ctrl[52:] = self.hands.targets(hands, self.hz)
         d.xfrc_applied[self.anchor, :3] = force
         if self.scene is not None and drive:
             self.scene.advance(self)
@@ -300,8 +303,10 @@ def stream(tracker):
             force = np.array(message.get("force", [0, 0, 0]), dtype=float)
             if force.shape != (3,) or not np.isfinite(force).all():
                 raise ValueError("Expected finite world force in N")
-            tracker.step(force, message.get("drive", True), message.get("command", (0, 0, 0)), message.get("hands"))
-        print(json.dumps(dict(**tracker.sample(), done=not tracker.steering and tracker.frame == tracker.end),
+            tracker.step(force, message.get("drive", True), message.get("command", (0, 0, 0)),
+                         message.get("hands"), message.get("pinch"))
+        pads = tracker.hands.feedback(tracker.model, tracker.data)
+        print(json.dumps(dict(**tracker.sample(), pads=pads, done=not tracker.steering and tracker.frame == tracker.end),
                          allow_nan=False, separators=(",", ":")), flush=True)
 
 

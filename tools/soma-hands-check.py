@@ -10,6 +10,58 @@ import torch
 from protomotions import Tracker
 
 
+def check_pinch(t):
+    t.reset("manual")
+    d, m = t.data, t.model
+    frames = []
+    previous = d.ctrl[52:].copy()
+    peak = 0.
+    # Approach from a fist, restore the fist, then repeat from open hands.
+    for i in range(185):
+        curl = 1. if i < 105 else 0.
+        pinch = 25 <= i < 68 or 130 <= i < 158
+        t.step(hands=[[curl]*5]*2, pinch=[pinch]*2, command=(.72, 0, 0))
+        peak = max(peak, np.max(abs(d.ctrl[52:]-previous)))
+        previous[:] = d.ctrl[52:]
+        pads = np.array(t.hands.feedback(m, d))
+        held = 56 <= i < 68 or 150 <= i < 158
+        if held:
+            assert np.all(abs(pads[:,0]) < .0002) and np.all(pads[:,1] > .1), (i, pads)
+        if i in (20, 100, 180):
+            assert np.all(pads[:,0] > .01) and not pads[:,1].any()
+        assert d.qpos[2] > .75
+        frames.append(dict(**t.sample(), closed=i in (20, 100), pinch=held,
+                           sites={n.lower(): d.body(n).xpos.tolist() for n in t.hands.links}))
+    assert d.qpos[0] > 3 and np.degrees(peak) < 10, np.degrees(peak)
+    subprocess.run(["node", str(Path(__file__).with_name("soma-hand-fit.mjs"))],
+                   input=json.dumps(dict(**t.describe(), frames=frames)), text=True, check=True)
+
+    # Break just one pinch with a real outward force at unchanged motor targets.
+    t.reset("manual")
+    d = t.data
+    a, b = t.hands.pads[0]
+    for i in range(60):
+        force = d.xfrc_applied[m.geom_bodyid[a], :3]
+        force[:] = 0
+        if 32 <= i < 43:
+            away = d.geom_xpos[a]-d.geom_xpos[b]
+            force[:] = 3*away/np.linalg.norm(away)
+        t.step(pinch=[True, True])
+        if i == 30:
+            fixed = d.ctrl[52:].copy()
+        if i >= 30:
+            np.testing.assert_array_equal(fixed, d.ctrl[52:])
+            left, right = t.hands.feedback(m, d)
+            assert right[1] > .1
+            if i in (30, 59):
+                assert left[1] > .1
+            if i == 40:
+                assert left[1] == 0 and left[0] > .004
+                print(f"3 N separated left pads by {1000*left[0]:.2f} mm, right retained {right[1]:.2f} N")
+    t.step(drive=False)
+    assert not t.effort.any()
+
+
 def check(t):
     m = t.model
     meta = t.describe()
@@ -76,4 +128,6 @@ def check(t):
 
 if __name__ == "__main__":
     torch.set_num_threads(2)
-    check(Tracker())
+    tracker = Tracker()
+    check(tracker)
+    check_pinch(tracker)

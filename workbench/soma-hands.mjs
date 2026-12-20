@@ -4,10 +4,11 @@ import { createRaster } from '../src/render/raster.mjs';
 
 export function handControls(el, rig, live, redraw) {
   const curls = [Array(5).fill(.24), Array(5).fill(.24)];
+  const pinch = [false, false];
   const canvas = el('palm'), raster = createRaster(canvas);
   const names = ['Thumb','Index','Middle','Ring','Little'];
   const parts = ['left','right'].map(side => rig.parts.filter(p => p.side === side && p.area === 'hand'));
-  let side = 0, yaw = -.3, pitch = -.18, drawLayers;
+  let side = 0, yaw = -.95, pitch = -.18, drawLayers;
   const title = () => side ? 'Right' : 'Left';
   el('handInput').hidden = !live;
   const sliders = names.map((name,i) => {
@@ -17,6 +18,7 @@ export function handControls(el, rig, live, redraw) {
     label.append((i+1)+' · '+name, slider, output);
     el('curls').append(label);
     slider.oninput = () => {
+      if (i < 2) pinch[side] = false;
       curls[side][i] = +slider.value/100;
       el('axis').value = title()+':'+name.toLowerCase()+'Mcp';
       refresh();
@@ -26,9 +28,10 @@ export function handControls(el, rig, live, redraw) {
   function refresh() {
     el('handSide').textContent = title()+' · H';
     el('handLabel').textContent = title()+' hand';
+    el('pinch').setAttribute('aria-pressed', pinch[side]);
     sliders.forEach(({slider,output},i) => {
       slider.value = Math.round(100*curls[side][i]);
-      output.value = slider.value+'%';
+      output.value = pinch[side] && i < 2 ? 'Auto' : slider.value+'%';
     });
     redraw();
   }
@@ -49,12 +52,19 @@ export function handControls(el, rig, live, redraw) {
     pitch += e.movementY*.015;
     redraw();
   };
-  el('grip').onclick = () => { curls[side].fill(1); refresh(); };
-  el('openHand').onclick = () => { curls[side].fill(0); refresh(); };
+  el('grip').onclick = () => { pinch[side] = false; curls[side].fill(1); refresh(); };
+  el('openHand').onclick = () => { pinch[side] = false; curls[side].fill(0); refresh(); };
+  el('pinch').onclick = () => {
+    pinch[side] = !pinch[side];
+    if (pinch[side] && el('detail').hidden) el('handZoom').click();
+    el('axis').value = title()+':thumbOppose';
+    refresh();
+  };
   function key(k) {
     if (k === 'h' || k === 'v') el(k === 'h' ? 'handSide' : 'handZoom').click();
     else if (!live || el('handInput').disabled) return false;
     else if (k === 'g' || k === 'o') el(k === 'g' ? 'grip' : 'openHand').click();
+    else if (k === 'x') el('pinch').click();
     else if (/^[1-5]$/.test(k)) {
       const { slider } = sliders[+k-1];
       slider.value = +slider.value >= 50 ? 0 : 100;
@@ -62,8 +72,13 @@ export function handControls(el, rig, live, redraw) {
     } else return false;
     return true;
   }
-  function draw(frames, mode, enabled) {
+  function draw(frames, mode, enabled, pads) {
     el('handInput').disabled = !enabled;
+    if (pads) {
+      const [gap, force] = pads[side];
+      el('padLoad').value = el('detailLoad').value = force > 0 ?
+        'Pinch '+force.toFixed(2)+' N' : 'Gap '+Math.max(0,1000*gap).toFixed(1)+' mm';
+    }
     if (el('detail').hidden) return;
     drawLayers ??= anatomyLayers(rig);
     const width = Math.max(1, Math.round(canvas.clientWidth*Math.min(devicePixelRatio,1.5)));
@@ -80,8 +95,9 @@ export function handControls(el, rig, live, redraw) {
     raster.finish();
   }
   function reset() {
+    pinch.fill(false);
     for (const hand of curls) hand.fill(.24);
     refresh();
   }
-  return { curls, draw, reset, key };
+  return { curls, pinch, draw, reset, key };
 }

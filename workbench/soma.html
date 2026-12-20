@@ -44,7 +44,10 @@ h2 + select{margin-bottom:8px}
 #handInput:disabled{opacity:.55}
 #curls label{display:grid;grid-template-columns:78px 1fr 38px;font-size:13px;margin:6px 0}
 #curls output{text-align:right}
-#handZoom[aria-pressed=true]{border-color:#87dfc6;color:#87dfc6}
+#handZoom[aria-pressed=true],#pinch[aria-pressed=true]{border-color:#87dfc6;color:#87dfc6}
+#pinchRow{margin-top:6px}
+#padLoad{font-size:13px;text-align:right}
+#detail output{position:absolute;bottom:6px;right:10px;font-size:12px;pointer-events:none}
 @media(max-width:740px){body{grid-template:46px minmax(0,49dvh) minmax(0,1fr)/100%}header{font-size:13px;padding:0 12px}aside{border-top:1px solid #354442;padding:0 16px}footer{font-size:11px}}
 </style>
 <script type="importmap">MODULES_JSON</script>
@@ -53,7 +56,7 @@ h2 + select{margin-bottom:8px}
 </head><body>
 <header><strong>Marrowfield &nbsp; / &nbsp; Motor lab</strong><b id="engine">ProtoMotions</b></header>
 <main><canvas id="stage" aria-label="Animated Marrowfield character"></canvas><div id="event"></div>
-<div id="detail" hidden><canvas id="palm" aria-label="Hand close-up"></canvas><span id="handLabel"></span></div>
+<div id="detail" hidden><canvas id="palm" aria-label="Hand close-up"></canvas><span id="handLabel"></span><output id="detailLoad"></output></div>
 <div id="legend"><span class="nvidia">● NVIDIA</span><span class="ours">● Marrowfield</span></div>
 <footer><span>Drag to orbit · Scroll to zoom</span><span id="time"></span></footer></main>
 <aside>
@@ -75,8 +78,9 @@ h2 + select{margin-bottom:8px}
 <div class="row"><button id="handSide">Left · H</button><button id="handZoom" aria-pressed="false">Close-up · V</button></div>
 <fieldset id="handInput">
 <div class="row"><button id="grip">Fist · G</button><button id="openHand">Open · O</button></div>
+<div class="row" id="pinchRow"><button id="pinch" aria-pressed="false">Pinch · X</button><output id="padLoad"></output></div>
 <div id="curls"></div>
-<p>Set target curl or press 1–5 to toggle each digit. Drag the close-up to rotate. Inspect solved angles below.</p>
+<p>X brings thumb and index together. Press again to restore their curls. Keys 1–5 toggle digits. Drag the close-up to rotate.</p>
 </fieldset>
 <h2>Rig fit · F</h2>
 <select id="fit" aria-label="Rig comparison"><option value="both">Both rigs</option><option value="soma">NVIDIA SOMA</option><option value="rig">Marrowfield</option><option value="off">Hide overlay</option></select>

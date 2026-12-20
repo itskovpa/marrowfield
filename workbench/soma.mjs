@@ -147,7 +147,7 @@ function draw() {
     el('pace').value = frame.speed.toFixed(2) + ' m/s';
   }
   const state = bind(frame);
-  hands.draw(state.segmentFrames, camera.mode, frame.driven && !frame.done);
+  hands.draw(state.segmentFrames, camera.mode, frame.driven && !frame.done, frame.pads);
   render(state, canvas.clientWidth, canvas.clientHeight, Math.min(1.5, devicePixelRatio));
   const mode = el('fit').value;
   el('legend').hidden = el('fitStats').hidden = mode === 'off';
@@ -171,7 +171,7 @@ async function advance(now) {
       const current = version, push = remaining > 0 && !reset;
       if (push) remaining--;
       const next = await window.somaStep(reset ? { reset: manual() ? 'manual' : index } :
-        { drive, command: command(), hands: hands.curls, force: [push ? 150 : 0, 0, 0] });
+        { drive, command: command(), hands: hands.curls, pinch: hands.pinch, force: [push ? 150 : 0, 0, 0] });
       if (current !== version) return requestAnimationFrame(advance);
       frame = next;
       frame.push = push;

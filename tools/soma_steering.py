@@ -18,6 +18,8 @@ class Steering:
         for sign, j in [(1, 23), (-1, 33)]:
             self.idle[j:j+10] = [sign*.22, -sign*.30, sign*.22, sign*.44, sign*.59,
                                 -sign*.66, sign*.46, sign*.06, -.19, sign*.05]
+        # Left, right. Only the standing / walking reference uses these cues.
+        self.hand_space = np.zeros(2)
         self.velocity = np.zeros(3)
         self.location = np.zeros(3)
         self.phase = 0.
@@ -27,6 +29,12 @@ class Steering:
         # A 270 ms response lets the loaded foot unload before a reversal.
         self.fade = np.exp(-self.times * 3.7)
         self.current = self.pose(self.location, self.velocity, self.phase)[0]
+
+    def clear_hands(self, pinch):
+        # Ease each upper arm outward by up to 0.13 rad to leave room for
+        # the fingertips beside a swinging thigh. The tracker supplies torque.
+        step = 3./self.hz
+        np.clip(pinch, self.hand_space-step, self.hand_space+step, out=self.hand_space)
 
     def pose(self, location, velocity, phase):
         x, y, yaw = location
@@ -42,6 +50,8 @@ class Steering:
         q[0] += .075 * cos(phase) * vx
         q[8] += .06*vx
         q[9] += .22*turn
+        q[20] -= .13*self.hand_space[1]
+        q[30] += .13*self.hand_space[0]
         for sign, leg, arm in [(1,36,19),(-1,44,29)]:
             # +1 on right. At the middle of stance the foot passes the hip.
             wave = sign * sin(phase)
