@@ -4,12 +4,17 @@ import xml.etree.ElementTree as ET
 import numpy as np
 import mujoco as mj
 from protomotions import Tracker, Hands, UPSTREAM
-from soma_reach import Reach, admissible
+from soma_reach import Reach, LeftReach, admissible
 
 
 class Mount:
+    def __init__(self, bilateral=False):
+        self.bilateral = bilateral
+
     def build(self, xml):
         Reach.mount(xml.find("worldbody"))
+        if self.bilateral:
+            Reach.mount(xml.find("worldbody"), "Left")
 
     def reset(self, t):
         pass
@@ -20,7 +25,7 @@ def assemble(template, fixtures):
     xml = ET.parse(UPSTREAM / "protomotions/data/assets/mjcf/anatomic_soma.xml")
     world = xml.find("worldbody")
     Hands(xml)
-    Reach.mount(world)
+    template.scene.build(xml)
     for section in ("worldbody", "actuator", "contact"):
         root = xml.find(section)
         for node in list(root):
@@ -59,6 +64,11 @@ class Player:
         t.hands, t.vel = copy(base.hands), base.vel.copy()
         self.reach = Reach()
         self.reach.setup(t)
+        self.arms = [self.reach]
+        if base.scene.bilateral:
+            self.left = LeftReach()
+            self.left.setup(t)
+            self.arms.append(self.left)
         self.reach.orient(180*index+8)
         m = t.model
         self.q = slice(index*m.nq, (index+1)*m.nq)
@@ -66,10 +76,10 @@ class Player:
         self.u = slice(index*m.nu, (index+1)*m.nu)
         self.lo, self.hi = m.jnt_range[t.joints].T
 
-    def spawn(self, d, x, y):
+    def spawn(self, d, x, y, yaw=None):
         t = self.t
         t.reset("manual")
-        t.steering.location[:] = [x, y, self.index*np.pi]
+        t.steering.location[:] = [x, y, self.index*np.pi if yaw is None else yaw]
         t.steering.pose(t.steering.location, np.zeros(3), 0.)
         d.qpos[self.q] = t.steering.scratch.qpos
         d.ctrl[self.u] = t.data.ctrl
@@ -113,13 +123,16 @@ class Player:
     def sample(self):
         t = self.t
         pose = np.column_stack((t.data.xpos,t.data.xquat))
-        return dict(pose=pose[t.semantic].round(6).tolist(), angle=t.data.qpos[t.qidx].round(6).tolist(),
-                    palm=pose[self.reach.hand].round(6).tolist())
+        sample = dict(pose=pose[t.semantic].round(6).tolist(), angle=t.data.qpos[t.qidx].round(6).tolist(),
+                      palm=pose[self.reach.hand].round(6).tolist())
+        if self.t.scene.bilateral:
+            sample["leftPalm"] = pose[self.left.hand].round(6).tolist()
+        return sample
 
 
 class Pair:
-    def __init__(self, fixtures):
-        template = Tracker(Mount())
+    def __init__(self, fixtures, bilateral=False):
+        template = Tracker(Mount(bilateral))
         template.reset("manual")
         self.people = [Player(template, i) for i in range(2)]
         self.model = assemble(template, fixtures)

@@ -4,7 +4,7 @@ import numpy as np
 import mujoco as mj
 from soma_deck import deck
 from soma_pair import Pair
-from soma_reach import smooth, vec, admissible
+from soma_reach import smooth, vec
 
 SPAN = .15
 YAW = 13
@@ -104,8 +104,8 @@ class Carry:
         self.case = case
         self.correction = correction
 
-    def configure(self, path, mass, fixtures, names):
-        self.pair = Pair(fixtures)
+    def configure(self, path, mass, fixtures, names, bilateral=False):
+        self.pair = Pair(fixtures, bilateral)
         m = self.model = self.pair.model
         for a in self.pair.people:
             a.reach.orient(180*a.index+YAW)
@@ -141,12 +141,12 @@ class Carry:
             a.neutral[16:23] = np.radians([-4,0,2,0,-5,0,9])
             if self.correction:
                 a.neutral[18] = -.10
-            a.seed = r.ik(a.t, self.offset[-1]+[0,0,.1], r.rest, 40)
-            a.seed = r.ik(a.t, self.offset[-1]+[-a.sign*.075,0,.115], a.seed, 30)
+            r.seed = r.ik(a.t, self.offset[-1]+[0,0,.1], r.rest, 40)
+            r.seed = r.ik(a.t, self.offset[-1]+[-a.sign*.075,0,.115], r.seed, 30)
             if not a.index:
-                d.qpos[a.q][r.qa] = a.seed
-                d.ctrl[a.u][r.arm] = a.seed
-                a.t.steering.idle[23:33] = a.seed
+                d.qpos[a.q][r.qa] = r.seed
+                d.ctrl[a.u][r.arm] = r.seed
+                a.t.steering.idle[23:33] = r.seed
         mj.mj_forward(p.model,d)
         for a in p.people:
             a.sense(d)
@@ -177,6 +177,12 @@ class Carry:
     def forward(self, a, t):
         return -.4 if a.index and 18.8 <= t < 19.8 else 0.
 
+    def arm_inputs(self, a, r, t):
+        return self.inputs(a,t)
+
+    def support(self, a, t, u):
+        pass
+
     def step(self):
         if self.result:
             return
@@ -184,12 +190,14 @@ class Carry:
         t = self.frame/p.hz-1
         self.loads.clear()
         for a in p.people:
-            v, _, reach, grip = self.inputs(a,t)
-            tracker, r = a.t, a.reach
+            v = self.inputs(a,t)[0]
+            tracker = a.t
             idle = tracker.steering.idle
             idle[16:23] = a.neutral[16:23]
             weight = self.blend(a,t)
-            idle[23:33] = weight*a.seed+(1-weight)*a.neutral[23:33]
+            for r in a.arms:
+                arm = slice(7+r.arm.start, 7+r.arm.stop)
+                idle[arm] = weight*r.seed+(1-weight)*a.neutral[arm]
             tracker.command_motors([self.forward(a,t),v,0.])
             u = d.ctrl[a.u]
             u[:52] = tracker.data.ctrl[:52]
@@ -201,26 +209,31 @@ class Carry:
                 u[11] -= pitch
                 u[15] += pitch
             u[52:] = tracker.hands.last
-            if self.drop:
-                grip = 0.
-            u[r.fingers] += reach*(r.open-u[r.fingers])+grip*(r.closed-r.open)
+            for r in a.arms:
+                _, _, reach, grip = self.arm_inputs(a,r,t)
+                if self.drop:
+                    grip = 0.
+                u[r.fingers] += reach*(r.open-u[r.fingers])+grip*(r.closed-r.open)
+            self.support(a,t,u)
             np.clip(u, a.lo, a.hi, out=u)
-            a.base = u[r.arm].copy()
+            for r in a.arms:
+                r.base = u[r.arm].copy()
         for j in range(4):
             for a in p.people:
-                tracker, r = a.t, a.reach
+                tracker = a.t
                 weight = self.blend(a,t)
                 if weight == 0:
                     continue
                 tracker.data.qpos[:] = d.qpos[a.q]
-                goal = self.inputs(a,t+j/(4*p.hz))[1]
-                q = r.ik(tracker, goal, a.seed, 3)
-                motor = np.clip(q+d.qfrc_bias[a.v][r.va]/r.kp, *r.bounds.T)
-                if admissible(q) and admissible(motor):
-                    a.seed = q
-                else:
-                    motor = a.seed
-                d.ctrl[a.u][r.arm] = weight*motor+(1-weight)*a.base
+                for r in a.arms:
+                    goal = self.arm_inputs(a,r,t+j/(4*p.hz))[1]
+                    q = r.ik(tracker, goal, r.seed, 3)
+                    motor = np.clip(q+d.qfrc_bias[a.v][r.va]/r.kp, *r.bounds.T)
+                    if r.valid(q) and r.valid(motor):
+                        r.seed = q
+                    else:
+                        motor = r.seed
+                    d.ctrl[a.u][r.arm] = weight*motor+(1-weight)*r.base
             for _ in range(p.steps//4):
                 mj.mj_step(m,d)
                 self.loads.sense(m,d)

@@ -1,4 +1,4 @@
-"""Reusable right-hand reach on a scratch SOMA skeleton. SI, +Z up."""
+"""Reusable arm reaches on a scratch SOMA skeleton. SI, +Z up."""
 import xml.etree.ElementTree as ET
 import mujoco as mj
 import numpy as np
@@ -31,6 +31,11 @@ def admissible(q):
 
 
 class Reach:
+    side = "Right"
+
+    def valid(self, q):
+        return admissible(q)
+
     # Right-hand motor targets in radians for a 52 mm opposed grip.
     open = np.array([1.05, .455, .56, -.07, -.12, 0, .22, .35, .15, 0, .22, .35, .15,
                      .035, 0, .22, .35, .15, .06, 0, .22, .35, .15])
@@ -45,12 +50,12 @@ class Reach:
     fingers = slice(75, 98)
 
     @staticmethod
-    def mount(world):
+    def mount(world, side="Right"):
         # Neutral pronation. In SOMA's T pose the right fingers extend along
         # -Y, the thumb points forward and the palm faces down. Mount only the
         # hand geometry and its digit chains. All tracker hinges stay intact.
-        wrist = world.find(".//body[@name='RightHand']")
-        palm = ET.SubElement(wrist, "body", name="RightPalm", euler="0 90 0")
+        wrist = world.find(f".//body[@name='{side}Hand']")
+        palm = ET.SubElement(wrist, "body", name=side+"Palm", euler="0 90 0")
         for child in list(wrist):
             if child is not palm and child.tag in ("geom", "body"):
                 wrist.remove(child)
@@ -64,11 +69,11 @@ class Reach:
 
     def setup(self, t):
         m = t.model
-        self.hand = m.body("RightPalm").id
+        self.hand = m.body(self.side+"Palm").id
         self.scratch = mj.MjData(m)
         self.jac = np.zeros((6, m.nv))
         self.neck = m.geom("Neck1").id
-        self.shoulder = m.geom("RightShoulder").id
+        self.shoulder = m.geom(self.side+"Shoulder").id
         self.closest = np.empty(6)
         self.point_jac = np.empty((3, m.nv))
         self.damping = .0003*np.eye(7)
@@ -114,3 +119,27 @@ class Reach:
             dq = bias + jac.T @ np.linalg.solve(jac@jac.T+self.damping[:n,:n], err-jac@bias)
             q = np.clip(q+np.clip(dq, -.19, .19), self.bounds[:, 0]+.035, self.bounds[:, 1]-.035)
         return q
+
+
+class LeftReach(Reach):
+    side = "Left"
+    arm = slice(26,36)
+    fingers = slice(52,75)
+    # Mirror axial vectors in the sagittal plane, then account for the
+    # opposing Y axes of the two shoulder mounts in SOMA.
+    signs = np.array([-1,-1,-1,-1,-1,-1,-1,-1,1,-1])
+    reflect = np.diag([1.,-1.,1.])
+
+    def setup(self,t):
+        super().setup(t)
+        self.rest *= self.signs
+
+    def orient(self,yaw):
+        super().orient(yaw)
+        self.palm = self.reflect @ self.palm @ self.reflect
+
+    def grip_center(self):
+        return self.palm @ [.046,.098,.009]+[0,0,-.024]
+
+    def valid(self,q):
+        return admissible(q*self.signs)

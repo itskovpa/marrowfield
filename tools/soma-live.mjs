@@ -13,7 +13,8 @@ const python = process.env.PM_PYTHON ?? (process.platform === 'win32' ?
 const grasp = process.argv.includes('--grasp');
 const carry = process.argv.includes('--carry');
 const duty = process.argv.includes('--duty');
-const exchange = duty || carry || process.argv.includes('--exchange');
+const freight = process.argv.includes('--freight');
+const exchange = duty || carry || freight || process.argv.includes('--exchange');
 if (exchange && (grasp || process.argv.includes('--record'))) {
   throw new Error('Use --exchange alone for live play. Record with tools/soma_exchange.py.');
 }
@@ -47,7 +48,16 @@ try {
     await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) > .1);
     await page.keyboard.press('h');
     await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) > 3.4);
-    assert(latest.hold && (duty ? !latest.powered : carry ? !latest.shared : latest.impulse.every(n => n === 0)));
+    assert(latest.hold && (freight ? latest.slide < .01 :
+      duty ? !latest.powered : carry ? !latest.shared : latest.impulse.every(n => n === 0)));
+    if (freight) {
+      await page.keyboard.press('b');
+      await page.waitForFunction(() => document.querySelector('#status').textContent === 'Waiting for door',
+        null, { timeout: 90000 });
+      assert(latest.slide < .01 && latest.force.slice(0,2).every(n => n > 0));
+      await page.keyboard.press('g');
+      await page.waitForFunction(() => document.querySelector('#status').textContent === 'Dropped');
+    }
     if (duty) {
       await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) > 5);
       assert.equal(latest.progress, 0);
@@ -65,7 +75,7 @@ try {
       await page.waitForFunction(() => document.querySelector('#status').textContent === 'Dropped');
       assert(latest.prop[2] < .15);
     }
-    if (!carry) await page.keyboard.press('p');
+    if (!carry && !freight) await page.keyboard.press('p');
     await page.keyboard.press('v');
     await page.setViewportSize({ width: 390, height: 800 });
     assert((await page.locator('#stage').boundingBox()).height > 400);
@@ -73,9 +83,10 @@ try {
     await page.keyboard.press('0');
     await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) < .5);
     await page.waitForFunction(() => document.querySelector('#play').textContent.includes('Retry'),
-      null, { timeout: 120000 });
-    assert.equal(latest.status, duty ? 'Station ready' : carry ? 'Delivered' : 'Exchange complete');
-    assert(duty ? latest.stocked && latest.powered :
+      null, { timeout: freight ? 240000 : 120000 });
+    assert.equal(latest.status, duty ? 'Station ready' : carry || freight ? 'Delivered' : 'Exchange complete');
+    assert(freight ? latest.crossed && latest.slide > 1.90 && latest.force[3] > 0 :
+      duty ? latest.stocked && latest.powered :
       carry ? latest.transferred && latest.force[3] > 0 : latest.impulse.every(n => n > 0));
     if (errors.length) throw errors[0];
     console.log('Live deck, withheld signal, close-up, portrait, restart and two contacts passed');

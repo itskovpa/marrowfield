@@ -104,7 +104,7 @@ export function somaBinding(rig, bodies, rest, axes) {
   const hipCenter = sides[0].hipOffset.map((v,i) => (v+sides[1].hipOffset[i])/2);
   const pelvis = link(identity,[0,hip[1],0],spine[0].pivot,minus(offset('Hips','Spine1'),hipCenter));
 
-  return function bind({ pose, angle, palm }) {
+  return function bind({ pose, angle, palm, leftPalm }) {
     const source = name => pose[index.get(name)];
     const frame = name => orientation(source(name));
     const joint = name => point(source(name));
@@ -146,7 +146,8 @@ export function somaBinding(rig, bodies, rest, axes) {
       frames[prefix+'humerus'] = frames[prefix+'hinge'] = placed(side+'Arm',s.arm);
       frames[prefix+'ulna'] = placed(side+'ForeArm',s.lower);
       const hand = side+'Hand';
-      const handRotation = side === 'Right' && palm ? orientation(palm) : frame(hand);
+      const mount = side === 'Right' ? palm : leftPalm;
+      const handRotation = mount ? orientation(mount) : frame(hand);
       const handFrame = attach(compose(compose(handRotation,reflect),lowerBind),wrist,joint(hand));
       frames[prefix+'hand'] = handFrame;
       // Resolve longitudinal rotation from the actual palm about the solved

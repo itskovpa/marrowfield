@@ -15,6 +15,28 @@ From the repository root, run `node tools/soma-live.mjs` or double-click `tools/
 - Drag to orbit and scroll to zoom. Change the layer, playback rate or inspected motor while watching the character. Rate affects wall time only. The inspector shows the selected axis's signed limits, actual angle and last substep's motor effort. During release the target and tracking readouts switch off. The actual angle stays live. Opposite limbs can use opposite signs.
 - For a self-contained offline replay open `out/soma.html`. The time slider scrubs solved samples. **T** and **U** select precomputed walks with interventions at 1.5 s. Arbitrary live pushes require the Python process.
 
+## Two-handed freight through the ship
+
+After [setup](#reproduce-the-setup), run the joint controllers with a free case and a passive sliding door.
+
+```sh
+node tools/soma-live.mjs --freight --kg 2
+python tools/freight-check.py
+python tools/freight-check.py --ship
+python tools/soma_exchange.py --freight --kg 2 --record out/freight.json
+node tools/soma.mjs --freight
+```
+
+The last command builds a standalone replay at `out/freight.html`. Use **V** for both grips, **B** for the door, **M** for the planned route, **T** for posture, **P** to pause and **0** to restart. In live mode press **H** before the helper pushes to delay the door and press it again to proceed. **G** opens the grips. The two force readings are signed vertical loads on the case, averaged over one tracker interval.
+
+The [freight scene](../tools/soma_freight.py) reads local lower-deck collision boxes from `out/qa/ship_boxes.json` or `--ship PATH`. Use the JSON export for freight and the existing GLB for tabletop and supply trials. Omit the file for a standalone passage with a matching obstacle. The local import selects axis-aligned floors, walls, frames, fixtures and crates for the lab and corridor. The stand, two-handle case and 4.25 kg sliding assembly are authored physics boxes. The viewer cuts away foreground walls and the header to keep the carry visible. Collision stays active.
+
+The helper pushes the yellow handle along a damped rail. The carrier waits for hand impulse and 1.90 m of opening, then resumes at the same gait phase. A three-lane clearance check chooses the sidestep past the crates or rejects the route. The start, destination region and gait schedule are known. This covers one passage on one deck. It does not provide free exploration or write to a live game.
+
+The carrier uses measured pelvis motion, paired arm IK and a pitch correction for the estimated load moment. Both wrists have independent finger motors. The left arm mirrors the sagittal frame with the SOMA hinge signs. A higher pitch drive gain leaves room for torque within the original target angles. The original force limits remain. A friction impedance ratio of 100 reduces numerical creep during prolonged contact. The case is supported only by contact, with no grasp constraints.
+
+The [checks](../tools/freight-check.py) cover a 2 kg delivery, deliberate opening and a delayed 1.5 kg trial. They measure hand support, clearance, all hinge and wrist ranges, contact with obstacles, door impulse and settled release. The known route advances 10 m with 1.51 m of lateral motion. The 2 kg ship run measured 9.80 and 9.81 N mean hand support. A 2.5 kg stress trial lost grip during the corridor walk. Entering a mass in the 0.2–5 kg experiment range does not imply the grip can sustain it.
+
 ## Supply and breaker practice
 
 After [setup](#reproduce-the-setup), put local, metre-scale GLBs in `out/qa` or pass `--props DIRECTORY`. All trials require `power_box_01.glb` plus the selected prop. The [deck](#two-person-deck-exchange) is optional. These assets and replays stay local.

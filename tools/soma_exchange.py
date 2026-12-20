@@ -159,10 +159,11 @@ class Exchange:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--ship", type=Path, default=LOCAL if LOCAL.exists() else None)
+    parser.add_argument("--ship", type=Path)
     parser.add_argument("--detour", action="store_true")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--carry", choices=("bar", "case"))
+    mode.add_argument("--freight", action="store_true")
     mode.add_argument("--duty", choices=("bottle", "vial", "beaker", "cap"))
     parser.add_argument("--kg", type=float)
     parser.add_argument("--metres", type=float)
@@ -171,12 +172,18 @@ def main():
     parser.add_argument("--record", type=Path)
     args = parser.parse_args()
     torch.set_num_threads(2)
-    if not args.duty and any(v is not None for v in (args.kg,args.metres,args.props)):
-        parser.error("Use --kg, --metres and --props with --duty")
-    handling = args.carry or args.duty
+    if not args.freight and not args.ship and LOCAL.exists():
+        args.ship = LOCAL
+    if not args.duty and (args.metres is not None or args.props or (args.kg is not None and not args.freight)):
+        parser.error("Use --kg with --freight or --duty, --metres and --props with --duty")
+    handling = args.carry or args.duty or args.freight
     if handling and (args.policy or args.detour):
         parser.error("Use --detour and --policy with the tabletop push only")
-    if args.duty:
+    if args.freight:
+        from soma_freight import Freight, SHIP
+        path = args.ship or (SHIP if SHIP.exists() else None)
+        trial = Freight(path, 1. if args.kg is None else args.kg)
+    elif args.duty:
         from soma_duties import Duties, LOCAL_PROPS
         trial = Duties(args.ship, args.duty, args.kg, args.props or LOCAL_PROPS,
                        .96 if args.metres is None else args.metres)
