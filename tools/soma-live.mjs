@@ -100,6 +100,18 @@ try {
     await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) > .3);
     assert.equal(latest.heading, 0);
     assert(await page.locator('#legend').isVisible());
+    await page.keyboard.down('Shift');
+    await page.keyboard.down('w');
+    await until(4.3);
+    assert.equal(await page.getAttribute('#sprint','aria-pressed'), 'true');
+    assert(latest.pose[0][0] > 9 && latest.pose[0][2] > .8);
+    await page.keyboard.up('w');
+    await page.keyboard.up('Shift');
+    await page.selectOption('#gait', 'precision');
+    await page.waitForFunction(() => parseFloat(document.querySelector('#time').innerText) < .5);
+    assert(await page.locator('#sprint').isHidden());
+    await page.selectOption('#gait', 'field');
+    await until(.35);
     await page.keyboard.down('w');
     await until(1.7);
     assert(latest.pose[0][0] > .7 && latest.pose[0][2] > .75);

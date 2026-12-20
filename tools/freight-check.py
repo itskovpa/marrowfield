@@ -34,7 +34,7 @@ def check(trial, delay=0, drop=False):
             assert abs(data.joint("slide").qpos[0]) < 1e-6
 
     trial.loads.sense = observe
-    transit, poses = [], []
+    transit, poses, chest = [], [], []
     while not trial.result:
         assert d.time < 50
         if d.time > delay:
@@ -43,6 +43,7 @@ def check(trial, delay=0, drop=False):
             trial.drop = True
         trial.step()
         poses.append(trial.stance)
+        chest.append(d.body("peer/Chest").xquat.copy())
         p = d.body("cargo").xpos
         if trial.status == "Waiting for door":
             assert p[0] < -2.35
@@ -59,6 +60,7 @@ def check(trial, delay=0, drop=False):
         print("Grip release dropped the case")
         return
     assert trial.result == "Delivered" and trial.crossed and trial.placed, trial.result
+    assert d.time < 34+trial.wait/trial.pair.hz
     assert trial.loads.force[3] > .9*trial.weight and not any(trial.loads.grasp)
     if delay:
         assert trial.wait >= trial.pair.hz
@@ -70,6 +72,17 @@ def check(trial, delay=0, drop=False):
     assert abs(forces.sum()/trial.weight-1) < .03
     poses = np.array(poses)
     assert poses[:,:,0].min() > .90 and poses[:,:,1].max() < 12 and poses[:,:,2].max() < 30
+    # Fourth differences reject smooth turns. Normalize by 16 for a
+    # unit alternating signal and by 2 rad per unit quaternion displacement.
+    q = np.array(chest)
+    q[1:] *= np.cumprod(np.where((q[1:]*q[:-1]).sum(1)<0,-1.,1.))[:,None]
+    def shake(start, stop):
+        diff = np.diff(q[round(start*trial.pair.hz):round(stop*trial.pair.hz)], n=4, axis=0)
+        return np.degrees(np.sqrt(np.mean((diff*diff).sum(1))))/8
+    pushing = shake(3,9)
+    idle = shake(15+delay,30+delay)
+    print("Helper chest high-frequency RMS degrees",pushing,idle)
+    assert pushing < .15 and idle < .05
     print(trial.mass,"kg",trial.result,round(d.time,2),"s, N per hand",forces.round(3),
           "door impulse N s",round(trial.loads.impulse,3),"hip min",poses[:,:,0].min(),
           "peak lean, head tilt, neck offset",poses[:,:,1:].max(axis=(0,1)),flush=True)

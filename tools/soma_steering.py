@@ -5,6 +5,31 @@ import numpy as np
 
 
 class Steering:
+    max_forward = 1.
+    cadence = 1.
+    stride_scale = 1.
+    acceleration = None
+    patrol = 2.2
+    stop_point = None
+
+    def stop_at(self, point):
+        """Brake on a straight approach to world XY in metres. None cancels."""
+        if point is None:
+            self.stop_point = None
+            return
+        p = np.array(point,dtype=float)
+        if not self.acceleration or p.shape != (2,) or not np.isfinite(p).all():
+            raise ValueError("Expected finite XY for a field approach")
+        self.stop_point = p
+
+    def field(self, cadence=1.45, stride=.65, acceleration=2.7, chase=3.2, elbow=.85):
+        """Ground travel profile. Speeds in m/s, acceleration in m/s²."""
+        self.max_forward = chase
+        self.cadence = cadence
+        self.stride_scale = stride
+        self.acceleration = acceleration
+        self.elbow = elbow
+
     def __init__(self, tracker):
         self.model, self.hz = tracker.model, tracker.hz
         self.scratch = mj.MjData(self.model)
@@ -52,12 +77,19 @@ class Steering:
         q[9] += .22*turn
         q[20] -= .13*self.hand_space[1]
         q[30] += .13*self.hand_space[0]
+        if self.acceleration:
+            clearance = .08*min(1.,max(0.,vx)/2.)
+            q[20] -= clearance
+            q[30] += clearance
+            bend = self.elbow*max(0., min(1., (vx-1.)/2.))
+            q[22] += bend
+            q[32] -= bend
         for sign, leg, arm in [(1,36,19),(-1,44,29)]:
             # +1 on right. At the middle of stance the foot passes the hip.
             wave = sign * sin(phase)
             swing = max(0., wave)
             travel = -sign * cos(phase) * .24
-            stride = vx + sign * .112 * turn
+            stride = vx*self.stride_scale + sign * .112 * turn
             dx = stride * travel - .034
             dy = -.04*sign - sway + vy * travel
             dz = height - .0843 - .047 - .088 * swing**2 * weight
@@ -75,20 +107,51 @@ class Steering:
         mj.mj_kinematics(self.model, d)
         return d.xpos[self.tracked], d.xmat[self.tracked].reshape(-1,3,3)
 
-    def preview(self, command):
+    def preview(self, command, chase=True):
         command = np.asarray(command, dtype=float)
         if command.shape != (3,) or not np.isfinite(command).all() or np.max(abs(command)) > 1:
             raise ValueError("Invalid steering vector")
         forward, left, turn = command
+        if self.acceleration:
+            if np.linalg.norm(self.velocity) < 1e-4:
+                # The resting pose is phase invariant. Start on a reproducible
+                # support leg regardless of how long the actor has waited.
+                self.phase = .9
+            # Limit lateral acceleration during the first steps of a turn.
+            turn *= min(1., 1.65/max(1., self.velocity[0]))
+        limit = self.patrol if self.acceleration and not chase else self.max_forward
         scale = max(1., np.hypot(forward, left))
-        goal = np.array([forward * (1 if forward > 0 else .7)/scale, left*.5/scale, turn*1.1])
+        if self.acceleration and (left or abs(self.velocity[1]) > .1):
+            # Keep the lead leg available for lateral support. Constrain
+            # forward input before normalizing the diagonal command.
+            forward = min(forward, 1.85*scale/limit)
+            scale = max(1., np.hypot(forward, left))
+        goal = np.array([forward * (limit if forward > 0 else .7)/scale, left*.5/scale, turn*1.1])
         speed = goal + (self.velocity - goal) * self.fade
+        if self.acceleration:
+            # Forecast the same bounded acceleration the next tick can use.
+            # Allow the stance foot to unload before changing direction.
+            target = min(goal[0], self.max_forward-(self.max_forward-1.6)*abs(command[2]))
+            change = self.acceleration*self.times[:,0]
+            speed[:,0] = self.velocity[0]+np.clip(target-self.velocity[0],-change,change)
+            if self.stop_point is not None and target > 0 and self.velocity[0] >= 0:
+                # Project the remaining leg onto the current heading. Forecast
+                # the braking ramp in every pose, including on short legs
+                # where there is not enough room to reach cruising speed.
+                dx, dy = self.stop_point-self.location[:2]
+                yaw = self.location[2]
+                remaining = max(0., dx*cos(yaw)+dy*sin(yaw))
+                v, a = self.velocity[0], self.acceleration
+                peak = max(v,min(target,sqrt(a*remaining+.5*v*v)))
+                coast = max(0., remaining-(peak*peak-.5*v*v)/a)/max(.001,peak)
+                end = (2*peak-v)/a+coast
+                speed[:,0] = np.minimum(speed[:,0],np.maximum(0.,a*end-change))
         delta = (speed[1:] + speed[:-1]) * (.5/self.hz)
         yaw = self.location[2] + np.cumsum(delta[:,2]) - .5 * delta[:,2]
         c, s = np.cos(yaw), np.sin(yaw)
         delta[:,0], delta[:,1] = c*delta[:,0]-s*delta[:,1], s*delta[:,0]+c*delta[:,1]
         path = self.location + np.cumsum(delta, axis=0)
-        rate = 2*pi / self.hz
+        rate = 2*pi*self.cadence / self.hz
         poses = [self.pose(path[i-1], speed[i], self.phase+rate*i) for i in self.samples]
         self.location, self.velocity = path[0], speed[1]
         self.phase = (self.phase + rate) % (2*pi)

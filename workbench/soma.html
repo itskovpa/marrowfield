@@ -27,7 +27,7 @@ p{font-size:13px;color:#b1c8c3}
 h2 + select{margin-bottom:8px}
 #pad{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:6px 0}
 #pad button{touch-action:none;user-select:none;padding:6px 0;font-weight:600}
-#pad button[aria-pressed=true]{background:#86e6cf;color:#132224}
+#pad button[aria-pressed=true],#sprint[aria-pressed=true]{background:#86e6cf;color:#132224}
 #manual[hidden]{display:none}
 #manual p{margin:4px 0 10px}
 #legend{position:absolute;top:17px;right:14px;display:flex;gap:12px;background:#0b171bcc;padding:5px 9px;border-radius:6px;font-size:13px;pointer-events:none}
@@ -67,7 +67,9 @@ h2 + select{margin-bottom:8px}
 <button data-key="q">Q ↶</button><button data-key="w">W ↑</button><button data-key="e">E ↷</button>
 <button data-key="a">A ←</button><button data-key="s">S ↓</button><button data-key="d">D →</button>
 </div>
-<p>Hold WASD to walk or sidestep. Q and E turn. Release to stop.</p>
+<label>Gait<select id="gait"><option value="field">Patrol</option><option value="precision">Precision</option></select></label>
+<p>WASD moves. Q and E turn. Release to brake. Changing gait restarts.</p>
+<button id="sprint" aria-pressed="false" style="touch-action:none">Hold to chase · Shift</button>
 <label>Pelvis speed <output id="pace"></output></label>
 </div>
 <input type="range" id="scrub" min="0" value="0" aria-label="Frame">

@@ -134,6 +134,9 @@ class Tracker:
         self.qidx = m.jnt_qposadr[self.joints]
         self.vidx = m.jnt_dofadr[self.joints]
         self.contacts = m.opt.cone, m.opt.impratio, m.geom_solref[:, 0].copy()
+        self.cup = np.array([m.actuator(i).trnid[0] for i in range(52,m.nu)
+                             if m.actuator(i).name.endswith("Cup")])
+        self.cup_margin = m.jnt_margin[self.cup].copy()
         if (m.nu != 98 or len(self.tracked) != 53 or
                 [m.actuator(i).name for i in range(52, m.nu)] != self.hands.names):
             raise ValueError("Unexpected SOMA body or hand layout")
@@ -173,15 +176,20 @@ class Tracker:
 
     def reset(self, clip):
         self.set_drive(True)
-        manual = clip == "manual"
+        field = clip == "field"
+        manual = field or clip == "manual"
         self.steering = None
         m = self.model
         m.opt.cone, m.opt.impratio, m.geom_solref[:, 0] = self.contacts
+        m.jnt_margin[self.cup] = self.cup_margin
         if manual:
             # Use a firmer, less compliant friction constraint for side steps.
             m.opt.cone = mj.mjtCone.mjCONE_ELLIPTIC
-            m.opt.impratio = 10
-            m.geom_solref[:, 0] = .009
+            m.opt.impratio = 100 if field else 10
+            m.geom_solref[:, 0] = .005 if field else .009
+            if field:
+                # Leave room to brake at a hand/thigh impact during a sprint.
+                m.jnt_margin[self.cup] = np.deg2rad(2.5)
             # Only use the initial relaxed upper body as a bind pose.
             clip = 1
         if not np.isclose(self.pack["motion_dt"][clip], 1 / self.hz):
@@ -202,6 +210,8 @@ class Tracker:
             raise ValueError("Body order or bind pose mismatch")
         if manual:
             self.steering = Steering(self)
+            if field:
+                self.steering.field()
             d.qpos[:] = self.steering.scratch.qpos
             d.qvel[:] = 0
             d.ctrl[:] = d.qpos[self.qidx]
@@ -210,13 +220,13 @@ class Tracker:
             self.scene.reset(self)
 
     @torch.inference_mode()
-    def command_motors(self, command):
+    def command_motors(self, command, chase=True):
         d, m = self.data, self.model
         for i, row in enumerate(self.vel):
             mj.mj_objectVelocity(m, d, mj.mjtObj.mjOBJ_XBODY, self.tracked[i], row, 0)
         state = d.xpos[self.tracked], d.xmat[self.tracked].reshape(-1, 3, 3), self.vel[:, 3:], self.vel[:, :3]
         if self.steering:
-            future = self.steering.preview(command)
+            future = self.steering.preview(command, chase)
         else:
             indices = np.minimum(self.frame + self.future, self.end)
             future = (x[indices] for x in self.ref)
@@ -225,8 +235,13 @@ class Tracker:
         codes = torch.round(torch.tanh(self.encode(targets)) * (4.5 * .9999))
         actions = self.decode(torch.cat((current, codes)))
         d.ctrl[:52] = self.offset + self.scale * actions.numpy()
+        if self.steering and self.steering.acceleration:
+            # Head-local forward projected onto world up. Use the existing
+            # pitch motor and its effort limit to counter nod during braking.
+            d.ctrl[15] += .55*d.body("Head").xmat[6]
 
-    def step(self, force=(0, 0, 0), drive=True, command=(0, 0, 0), hands=None, pinch=None):
+    def step(self, force=(0, 0, 0), drive=True, command=(0, 0, 0), hands=None, pinch=None,
+             *, chase=True, observe=None):
         if not self.steering and self.frame >= self.end:
             raise StopIteration
         d, m = self.data, self.model
@@ -236,10 +251,14 @@ class Tracker:
             d.ctrl[52:] = self.hands.targets(hands, self.hz, pinch)
             if self.steering and self.scene is None:
                 self.steering.clear_hands(self.hands.request)
-            self.command_motors(command)
+            self.command_motors(command, chase)
         d.xfrc_applied[self.anchor, :3] = force
         if self.scene is not None and drive:
             self.scene.advance(self)
+        elif observe is not None:
+            for _ in range(self.substeps):
+                mj.mj_step(m, d)
+                observe(m, d)
         else:
             mj.mj_step(m, d, nstep=self.substeps)
         self.effort = d.qfrc_actuator[self.vidx]
@@ -301,10 +320,12 @@ def stream(tracker):
             tracker.reset(message["reset"])
         else:
             force = np.array(message.get("force", [0, 0, 0]), dtype=float)
+            if "stopAt" in message and tracker.steering:
+                tracker.steering.stop_at(message["stopAt"])
             if force.shape != (3,) or not np.isfinite(force).all():
                 raise ValueError("Expected finite world force in N")
             tracker.step(force, message.get("drive", True), message.get("command", (0, 0, 0)),
-                         message.get("hands"), message.get("pinch"))
+                         message.get("hands"), message.get("pinch"), chase=message.get("chase", False))
         pads = tracker.hands.feedback(tracker.model, tracker.data)
         print(json.dumps(dict(**tracker.sample(), pads=pads, done=not tracker.steering and tracker.frame == tracker.end),
                          allow_nan=False, separators=(",", ":")), flush=True)

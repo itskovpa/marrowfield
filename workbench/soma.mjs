@@ -28,6 +28,10 @@ let previous = performance.now(), pending = 0, version = 0;
 const hands = handControls(el, rig, live, () => dirty = true);
 const manual = () => live && index === names.length;
 const keys = new Set(), pointers = new Map(), pad = [...el('pad').children];
+const sprint = el('sprint');
+sprint.dataset.key = 'shift';
+pad.push(sprint);
+el('gait').onchange = () => select(names.length);
 let orbit = 0;
 function updateKeys() {
   for (const button of pad) button.setAttribute('aria-pressed', keys.has(button.dataset.key) ||
@@ -64,6 +68,7 @@ function select(i) {
   index = clip.selectedIndex = (i + clip.length) % clip.length;
   clearInput();
   el('manual').hidden = !manual();
+  sprint.hidden = el('gait').value !== 'field';
   orbit = 0;
   version++;
   tick = pending = remaining = 0;
@@ -93,9 +98,15 @@ window.onkeydown = event => {
   if (event.ctrlKey || event.altKey || event.metaKey || event.repeat) return;
   const key = event.key.toLowerCase(), button = { p: 'play', '0': 'reset', t: 'push', u: 'off' }[key];
   if (hands.key(key)) { event.preventDefault(); return; }
+  if (live && manual() && key === 'shift') {
+    keys.add(key);
+    updateKeys();
+    return;
+  }
   if (live && ['w','a','s','d','q','e'].includes(key)) {
     event.preventDefault();
     if (!manual()) select(names.length);
+    if (event.shiftKey) keys.add('shift');
     keys.add(key);
     updateKeys();
     return;
@@ -170,8 +181,10 @@ async function advance(now) {
     if (live) {
       const current = version, push = remaining > 0 && !reset;
       if (push) remaining--;
-      const next = await window.somaStep(reset ? { reset: manual() ? 'manual' : index } :
-        { drive, command: command(), hands: hands.curls, pinch: hands.pinch, force: [push ? 150 : 0, 0, 0] });
+      const chase = keys.has('shift') || [...pointers.values()].includes('shift');
+      const gait = el('gait').value === 'field' ? 'field' : 'manual';
+      const next = await window.somaStep(reset ? { reset: manual() ? gait : index } :
+        { drive, command: command(), chase, hands: hands.curls, pinch: hands.pinch, force: [push ? 150 : 0, 0, 0] });
       if (current !== version) return requestAnimationFrame(advance);
       frame = next;
       frame.push = push;

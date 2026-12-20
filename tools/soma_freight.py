@@ -12,7 +12,9 @@ SHIP = Path(__file__).resolve().parents[1]/"out/qa/ship_boxes.json"
 START = np.array([-3.,-.54,0.])
 GRIP = np.array([.395,0,1.016])
 SPAN = .255
-ARRIVE = 33.2
+CRUISE = .8
+CHANGE = 10.2+4/CRUISE
+ARRIVE = CHANGE+3+6/CRUISE
 
 
 def plan(boxes):
@@ -22,7 +24,8 @@ def plan(boxes):
                  if name.startswith("Crate") and pos[0]+half[0] > 1 and pos[0]-half[0] < 7.6]
     for shift in (0.,-.55,-.95):
         if all(abs(y-entry-shift) > half+.48 for y,half in obstacles):
-            return [(4.7,3.5,0,.96), (9.2,8.,4.,0.), (18.2,2.,0,shift), (21.2,12.,6.,0.)]
+            return [(4.7,3.5,0,.96), (9.2,4/CRUISE,4.,0.),
+                    (CHANGE,2.,0,shift), (CHANGE+3,6/CRUISE,6.,0.)]
     raise ValueError("No clear lane to the receiving stand")
 
 
@@ -116,9 +119,24 @@ class FreightLoads(Loads):
 
 
 class Freight(Carry):
+    def arm_drive(self, actor, reach, blend):
+        # A free arm gets policy targets at 30 Hz. Leaving the 120 Hz reach
+        # stiffness active there excites a two-tick shoulder/chest oscillation.
+        # Keep damping proportional to sqrt(stiffness) through release.
+        arm = slice(actor.u.start+reach.arm.start, actor.u.start+reach.arm.stop)
+        ratio = .05+.95*blend
+        self.model.actuator_gainprm[arm,0] = reach.kp*ratio
+        self.model.actuator_biasprm[arm,1] = -reach.kp*ratio
+        self.model.actuator_biasprm[arm,2] = actor.t.model.actuator_biasprm[reach.arm,2]*ratio**.5
+
     def support(self,a,t,u):
+        blend = self.blend(a,t)
+        for r in a.arms:
+            self.arm_drive(a,r,blend)
         if a.index:
             return
+        # Bias the gaze towards neutral while retaining tracker feedback.
+        u[9:16] += (a.neutral[16:23]-u[9:16])*(1-1/3)
         scale = smooth(t,3.55,3.95)-smooth(t-ARRIVE,1.8,2.25)
         torque = self.weight*GRIP[0]*scale
         pitch = a.t.data.body("Neck1").xpos[0]-a.t.data.qpos[0]
@@ -139,8 +157,12 @@ class Freight(Carry):
         self.model.opt.impratio = 100
         self.model.actuator_gainprm[2:9:3,0] *= 3
         self.model.actuator_biasprm[2:9:3,1] *= 3
+        self.model.actuator_gainprm[9:16,0] *= 3
+        self.model.actuator_biasprm[9:16,1] *= 3
+        self.model.actuator_biasprm[9:16,2] *= 3**.5
         a,b = self.pair.people
         b.arms = [b.reach]
+        self.arm_drive(b,b.left,0.)
         b.reach.orient(YAW)
         a.left.orient(YAW)
         for r in a.arms:
@@ -152,6 +174,7 @@ class Freight(Carry):
     def reset(self,hold=False):
         super().reset(hold)
         a,b = self.pair.people
+        a.t.steering.stride_scale = .9
         r = a.left
         self.other = START+GRIP+[0,SPAN,0]-r.grip_center()
         seed = r.ik(a.t,self.other+[0,0,.1],r.rest,40)
@@ -186,8 +209,12 @@ class Freight(Carry):
         pos,v = route(self.legs,t)
         z = .115*(1-smooth(t,1.3,2.8)+smooth(s,3.05,3.95))+.13*smooth(t,3.6,4.6)-.135*smooth(s,.85,2.17)
         goal = self.offset[0]+pos+[-.075*(1-reach)-.28*smooth(s,3.7,5.2),0,z]
-        feedback = np.array([1.,.1])*(smooth(t,3.55,4.2)-smooth(s,.25,1.7))
+        # Feed only part of each pelvis correction into the two hand goals.
+        # Passing the full fore-aft sway through jolts the case at heel strike.
+        feedback = np.array([.25,.1])*(smooth(t,3.55,4.2)-smooth(s,.25,1.7))
         goal[:2] += feedback*(a.t.data.qpos[:2]-START[:2]-pos[:2])
+        # Tuck the load after lift, then reach out before setting it down.
+        goal[0] -= .030*(smooth(t,3.8,4.7)-smooth(s,.1,1.))
         return v[1],goal,reach,grip
 
     def arm_inputs(self,a,r,t):
@@ -248,7 +275,7 @@ class Freight(Carry):
                 self.status = "Through doorway"
             else:
                 self.crossed = True
-                self.status = "Changing lanes" if 18.2 <= t < 21.2 else "Corridor"
+                self.status = "Changing lanes" if CHANGE <= t < CHANGE+3 else "Corridor"
         else:
             self.placed |= bool(end > .2 and any(self.loads.grasp))
             if not self.placed and not secure:
@@ -275,7 +302,7 @@ class Freight(Carry):
             g = self.model.geom(name)
             data["boxes"].append(dict(name=name,half=g.size.tolist(),pose=np.r_[g.pos,g.quat].tolist(),door=True))
         data.update(freight=True,route=[(START+GRIP+route(self.legs,t)[0]).tolist()
-                                      for t in (0,9.2,18.2,21.2,ARRIVE+1)])
+                                      for t in (0,9.2,CHANGE,CHANGE+3,ARRIVE+1)])
         return data
 
     def sample(self):
