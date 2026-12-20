@@ -17,9 +17,9 @@ From the repository root, run `node tools/soma-live.mjs` or double-click `tools/
 
 ## Patrol, chase and braking
 
-Live free control starts in **Patrol**. Hold **W** to move forward or **Shift + W** to chase. Touch users can hold the chase button while steering. Choose **Precision** for the original slower gait. Switching gait restarts free control. The playback rate is independent of the gait.
+Live free control starts in **Trained patrol**. Choose **Original patrol** for the prior controller. Hold **W** to move forward or **Shift + W** to chase. Touch users can hold the chase button while steering. Choose **Precision** for the original slower gait. Switching gait restarts free control. The playback rate is independent of the gait.
 
-The field controller asks the tracker for 2.2 m/s on patrol or 3.2 m/s in pursuit. It predicts steps at 1.45 cycles/s, limits forward acceleration to 2.7 m/s², bends the elbows as speed increases and reserves time to transfer support before accelerating out of a sidestep. Turning reduces the forward request. The motor controller feeds head pitch back into the existing hinge drive. The field profile uses elliptic contacts with impedance ratio 100 and a 5 ms contact time constant. Braking at the ring and little finger cup stops starts 2.5° inside the unchanged joint ranges.
+The original field controller asks the tracker for 2.2 m/s on patrol or 3.2 m/s in pursuit. It predicts steps at 1.45 cycles/s, limits forward acceleration to 2.7 m/s², bends the elbows as speed increases and reserves time to transfer support before accelerating out of a sidestep. Turning reduces the forward request. The motor controller feeds head pitch back into the existing hinge drive. The field profile uses elliptic contacts with impedance ratio 100 and a 5 ms contact time constant. Braking at the ring and little finger cup stops starts 2.5° inside the unchanged joint ranges.
 
 For the [stream](../tools/protomotions.py), send `{"reset":"field"}` and then one command per tick. A forward chase towards a known stop can start with `{"command":[1,0,0],"chase":true,"stopAt":[10,0]}`. Continue sending the command and chase flag. The stop stays active until `"stopAt":null` or reset. The caller supplies heading and world XY in metres. The controller projects the point onto the reference heading to preview braking on a straight leg. It does not navigate around obstacles or correct for large position errors after impacts.
 
@@ -28,6 +28,30 @@ Run `python tools/soma-pace-check.py --practice --stress` in the optional enviro
 On the reference flat-ground trial, precision, patrol and chase crossed 10 m in 10.27, 5.00 and 3.77 s of simulation time from rest. Chase took 1.30 s to cover the first 2 m. Sudden release used another 2.01 m to brake. Planned stops at 2, 4, 10 and 20 m overshot by less than 9 cm and settled within 4 cm. Force-weighted tangential contact speed during pursuit was 0.19 m/s, including impacts at 960 Hz. These are isolated travel checks. They do not measure combat, game frame rate or group navigation.
 
 Add `--opponent PATROL CHASE` with two speeds in m/s to require every straight run to match a constant-speed opponent at **both** 2 m and 10 m. The command exits unsuccessfully if the actor trails at either distance. The comparison assumes immediate opponent acceleration and measures crossing time. Use the separate approach trials to check stops.
+
+### Learning acceleration, touchdown and braking
+
+The [runner](../tools/soma_runner.py) uses a single 53-parameter tanh network for both legs. It observes measured forward speed, requested speed, sine and cosine of stride phase, and foot and head pitch cues. Four hidden units produce corrections for the hip, knee and ankle plus launch and braking rates. Blend the joint corrections around predicted touchdown. The original NVIDIA weights stay frozen. All motion still goes through limited joint torques and contact.
+
+Use `{"reset":"field","trained":true}` for this profile. The live indicator shows **Neural stride** during a straight launch from rest, steady travel and braking. Changing pace while moving, giving a turn or sidestep command, reversing or supplying a stopping point returns to the ordinary tracker until a fresh start. The profile also uses fixed rules for stance phase, acceleration bounds, speed-dependent turn and sidestep demand, head pitch and roll, and a 4.5° braking margin inside the little finger spread limits. These settings are separate from the learned corrections. Planned stops use the existing approach preview.
+
+Run in the optional Python environment from the project root.
+
+```sh
+python tools/soma-pace-check.py --trained --stress
+python tools/train-runner.py --epochs 2 --workers 4
+node tools/soma-live.mjs --weights out/runner/best.json
+```
+
+[Training](../tools/train-runner.py) uses mirrored perturbations of all weights and the mean of the top candidates. By default each epoch tests 11 networks on paired patrol and pursuit runs with randomized start and release times. The next invocation resumes from the latest epoch's search mean. Each winner separately competes with the current best or the bundled weights. For a fresh search pass a new `--out` directory. Use `--candidate PATH` to recheck saved weights. Use `--baseline` in a separate directory for an explicit comparison with the original field profile.
+
+The promotion checks require eight fixed trials, four planned approaches and 51 seeded sequences of mixed commands. On straight runs, mean 2 m and 10 m times, maximum braking excursion averaged across trials, loaded contact speed and mean peak floor load must all hold or improve. At least one of the first four must improve. A trained incumbent also protects turn progress within 5 cm per trial. Rejected weights stay in the epoch file. Only a passing candidate writes `best.json`, so use the default live command if the output folder has no winner yet. This is bounded offline practice. Passing a regression suite cannot guarantee improvements on new commands.
+
+### Host comparison
+
+The [race worker](../tools/soma-race.py) reads JSON lines and returns a rig description first. Send `{"reset":"trained"}` or `{"reset":"base"}`, optionally with `"stopAt":[10,0]`. For each `{"forward":1,"chase":true}`, apply the two successive solved pelvis displacements to the host at 60 Hz. The returned samples are positions in metres, not deltas. Use zero forward demand to brake. Sum both components of `slip` during travel, then divide the first by the second to get load-weighted tangential contact speed in m/s including impacts.
+
+Give both actors clear parallel lanes, identical start ticks and a common command clock. Test both a fly-through followed by release and a known stopping point. Swap lanes. Reject invalid support, contact correction or a missed finish. Report the first 2 m, the 10 m crossing, peak travel past the line and time to remain inside the target separately. The host supplies the opponent, collision checks and objective. This bridge assumes flat ground and has no collision feedback from the host. The private game adapter and replays stay local.
 
 ## Two-handed freight through the ship
 

@@ -11,9 +11,11 @@ import mujoco as mj
 import numpy as np
 import torch
 if __package__:
+    from .soma_runner import Runner, DEFAULT
     from .soma_steering import Steering
     from .soma_hands import Hands
 else:
+    from soma_runner import Runner, DEFAULT
     from soma_steering import Steering
     from soma_hands import Hands
 
@@ -124,6 +126,7 @@ def make_model(robot, scene=None):
 
 class Tracker:
     def __init__(self, scene=None):
+        self.runner = None
         cfg = json.loads((BUNDLE / "resolved_configs.json").read_text())["configs"]
         robot, env = cfg["robot"], cfg["env"]
         self.model, self.passive, self.hands, self.tracked = make_model(robot, scene)
@@ -137,6 +140,9 @@ class Tracker:
         self.cup = np.array([m.actuator(i).trnid[0] for i in range(52,m.nu)
                              if m.actuator(i).name.endswith("Cup")])
         self.cup_margin = m.jnt_margin[self.cup].copy()
+        self.little = np.array([m.actuator(i).trnid[0] for i in range(52,m.nu)
+                                if m.actuator(i).name.endswith(":littleSpread")])
+        self.little_margin = m.jnt_margin[self.little].copy()
         if (m.nu != 98 or len(self.tracked) != 53 or
                 [m.actuator(i).name for i in range(52, m.nu)] != self.hands.names):
             raise ValueError("Unexpected SOMA body or hand layout")
@@ -175,6 +181,8 @@ class Tracker:
         self.driven = enabled
 
     def reset(self, clip):
+        if self.runner is not None:
+            self.runner.active = False
         self.set_drive(True)
         field = clip == "field"
         manual = field or clip == "manual"
@@ -182,6 +190,7 @@ class Tracker:
         m = self.model
         m.opt.cone, m.opt.impratio, m.geom_solref[:, 0] = self.contacts
         m.jnt_margin[self.cup] = self.cup_margin
+        m.jnt_margin[self.little] = self.little_margin
         if manual:
             # Use a firmer, less compliant friction constraint for side steps.
             m.opt.cone = mj.mjtCone.mjCONE_ELLIPTIC
@@ -190,6 +199,9 @@ class Tracker:
             if field:
                 # Leave room to brake at a hand/thigh impact during a sprint.
                 m.jnt_margin[self.cup] = np.deg2rad(2.5)
+                if self.runner is not None:
+                    # Outer fingers can brush the thigh in a fast change of direction.
+                    m.jnt_margin[self.little] = np.deg2rad(4.5)
             # Only use the initial relaxed upper body as a bind pose.
             clip = 1
         if not np.isclose(self.pack["motion_dt"][clip], 1 / self.hz):
@@ -226,7 +238,18 @@ class Tracker:
             mj.mj_objectVelocity(m, d, mj.mjtObj.mjOBJ_XBODY, self.tracked[i], row, 0)
         state = d.xpos[self.tracked], d.xmat[self.tracked].reshape(-1, 3, 3), self.vel[:, 3:], self.vel[:, :3]
         if self.steering:
-            future = self.steering.preview(command, chase)
+            s = self.steering
+            if self.runner is not None and s.acceleration:
+                # Restore the base settings on every tick, including when a
+                # turn or a stop point hands control back to the tracker.
+                base = s.acceleration, s.start_phase
+                try:
+                    self.runner.prepare(s,d,command,chase)
+                    future = s.preview(command,chase,corner=True)
+                finally:
+                    s.acceleration, s.start_phase = base
+            else:
+                future = s.preview(command, chase)
         else:
             indices = np.minimum(self.frame + self.future, self.end)
             future = (x[indices] for x in self.ref)
@@ -239,6 +262,8 @@ class Tracker:
             # Head-local forward projected onto world up. Use the existing
             # pitch motor and its effort limit to counter nod during braking.
             d.ctrl[15] += .55*d.body("Head").xmat[6]
+            if self.runner is not None:
+                self.runner.apply(self.steering,d.ctrl)
 
     def step(self, force=(0, 0, 0), drive=True, command=(0, 0, 0), hands=None, pinch=None,
              *, chase=True, observe=None):
@@ -311,12 +336,13 @@ def export(tracker):
     (ROOT / "out/soma.json").write_text(json.dumps(output, allow_nan=False, separators=(",", ":")))
 
 
-def stream(tracker):
+def stream(tracker, weights=DEFAULT):
     # One request per policy tick. No sockets or external scene access.
     print(json.dumps(tracker.describe()), flush=True)
     for line in sys.stdin:
         message = json.loads(line)
         if "reset" in message:
+            tracker.runner = Runner.load(weights) if message.get("trained") and message["reset"] == "field" else None
             tracker.reset(message["reset"])
         else:
             force = np.array(message.get("force", [0, 0, 0]), dtype=float)
@@ -327,13 +353,19 @@ def stream(tracker):
             tracker.step(force, message.get("drive", True), message.get("command", (0, 0, 0)),
                          message.get("hands"), message.get("pinch"), chase=message.get("chase", False))
         pads = tracker.hands.feedback(tracker.model, tracker.data)
-        print(json.dumps(dict(**tracker.sample(), pads=pads, done=not tracker.steering and tracker.frame == tracker.end),
+        print(json.dumps(dict(**tracker.sample(), pads=pads,
+                         trained=bool(tracker.driven and tracker.runner and tracker.runner.active),
+                         done=not tracker.steering and tracker.frame == tracker.end),
                          allow_nan=False, separators=(",", ":")), flush=True)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stream", action="store_true")
+    parser.add_argument("--weights",type=Path,default=DEFAULT)
     args = parser.parse_args()
     torch.set_num_threads(2)
-    (stream if args.stream else export)(Tracker())
+    if args.stream:
+        stream(Tracker(),args.weights)
+    else:
+        export(Tracker())

@@ -11,6 +11,7 @@ class Steering:
     acceleration = None
     patrol = 2.2
     stop_point = None
+    start_phase = .9
 
     def stop_at(self, point):
         """Brake on a straight approach to world XY in metres. None cancels."""
@@ -107,7 +108,7 @@ class Steering:
         mj.mj_kinematics(self.model, d)
         return d.xpos[self.tracked], d.xmat[self.tracked].reshape(-1,3,3)
 
-    def preview(self, command, chase=True):
+    def preview(self, command, chase=True, *, corner=False):
         command = np.asarray(command, dtype=float)
         if command.shape != (3,) or not np.isfinite(command).all() or np.max(abs(command)) > 1:
             raise ValueError("Invalid steering vector")
@@ -116,8 +117,14 @@ class Steering:
             if np.linalg.norm(self.velocity) < 1e-4:
                 # The resting pose is phase invariant. Start on a reproducible
                 # support leg regardless of how long the actor has waited.
-                self.phase = .9
+                self.phase = self.start_phase
             # Limit lateral acceleration during the first steps of a turn.
+            if corner and turn:
+                # A fast diagonal cut first needs to shed forward speed.
+                # Preserve the raw turn request below for the braking ramp.
+                support = max(0.,min(1.,(self.velocity[0]-1.7)/1.2))
+                left *= 1-support*.75
+                turn *= 1-support*.5
             turn *= min(1., 1.65/max(1., self.velocity[0]))
         limit = self.patrol if self.acceleration and not chase else self.max_forward
         scale = max(1., np.hypot(forward, left))

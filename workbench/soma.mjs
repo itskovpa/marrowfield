@@ -68,7 +68,7 @@ function select(i) {
   index = clip.selectedIndex = (i + clip.length) % clip.length;
   clearInput();
   el('manual').hidden = !manual();
-  sprint.hidden = el('gait').value !== 'field';
+  sprint.hidden = el('gait').value === 'precision';
   orbit = 0;
   version++;
   tick = pending = remaining = 0;
@@ -182,11 +182,13 @@ async function advance(now) {
       const current = version, push = remaining > 0 && !reset;
       if (push) remaining--;
       const chase = keys.has('shift') || [...pointers.values()].includes('shift');
-      const gait = el('gait').value === 'field' ? 'field' : 'manual';
-      const next = await window.somaStep(reset ? { reset: manual() ? gait : index } :
+      const mode = el('gait').value;
+      const gait = mode === 'precision' ? 'manual' : 'field';
+      const next = await window.somaStep(reset ? { reset: manual() ? gait : index, trained: mode === 'trained' } :
         { drive, command: command(), chase, hands: hands.curls, pinch: hands.pinch, force: [push ? 150 : 0, 0, 0] });
       if (current !== version) return requestAnimationFrame(advance);
       frame = next;
+      el('engine').textContent = next.trained ? 'Live · Neural stride' : 'Live · MuJoCo';
       frame.push = push;
       tick = Math.round(frame.time * hz);
       if (frame.done) play(false);

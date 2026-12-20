@@ -21,6 +21,11 @@ if (exchange && (grasp || process.argv.includes('--record'))) {
 const script = exchange ? ['tools/soma_exchange.py', ...process.argv.slice(2).filter(
   arg => !['--exchange','--check'].includes(arg))] :
   grasp ? ['tools/soma_table.py'] : ['tools/protomotions.py', '--stream'];
+if (!exchange && !grasp && process.argv.includes('--weights')) {
+  const path = process.argv[process.argv.indexOf('--weights') + 1];
+  if (!path) throw new Error('Expected --weights PATH');
+  script.push('--weights', path);
+}
 const worker = spawn(python, ['-B', ...script], { stdio: ['pipe', 'pipe', 'inherit'] });
 const lines = createInterface({ input: worker.stdout })[Symbol.asyncIterator]();
 async function receive() {
@@ -104,6 +109,7 @@ try {
     await page.keyboard.down('w');
     await until(4.3);
     assert.equal(await page.getAttribute('#sprint','aria-pressed'), 'true');
+    assert(latest.trained);
     assert(latest.pose[0][0] > 9 && latest.pose[0][2] > .8);
     await page.keyboard.up('w');
     await page.keyboard.up('Shift');
@@ -114,6 +120,7 @@ try {
     await until(.35);
     await page.keyboard.down('w');
     await until(1.7);
+    assert.equal(latest.trained, false);
     assert(latest.pose[0][0] > .7 && latest.pose[0][2] > .75);
     await page.keyboard.up('w');
     await page.keyboard.down('a');
